@@ -1819,3 +1819,5 @@ fn el_archivo_se_escribe_entero() {
 
 #[path = "pruebas_compartir.rs"]
 mod compartir;
+#[path = "pruebas_organizaciones.rs"]
+mod organizaciones;

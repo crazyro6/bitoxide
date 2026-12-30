@@ -28,6 +28,7 @@ impl App {
         self.lista.borrow_mut().clear();
         self.carpetas.borrow_mut().clear();
         self.envios.borrow_mut().clear();
+        self.compartido.take();
         self.soltar_panel();
         self.ver(|e| {
             e.set_dialogo("".into());
@@ -40,6 +41,11 @@ impl App {
             e.set_seccion("todo".into());
             e.set_tipo(0);
             e.set_carpeta(0);
+            e.set_dueno(0);
+            e.set_compartir_colecciones(ModelRc::default());
+            e.set_compartir_organizaciones(ModelRc::default());
+            e.set_compartir_fijas("".into());
+            e.set_de_quien("".into());
             e.set_solo_favoritas(false);
             e.set_generado("".into());
             e.set_resultado(ModelRc::default());
@@ -208,6 +214,7 @@ impl App {
                 e.set_minusculas(true);
             }
         });
+        self.cumplir_norma_generador();
         self.leer_generador();
         let g = self.ajustes.borrow().generador.clone();
         let (correo, dominio) = self.ver(|e| (e.get_usuario_correo(), e.get_usuario_dominio()));
@@ -399,6 +406,8 @@ impl App {
             a.idioma = e.get_ajuste_idioma();
             a.tema = e.get_ajuste_tema();
             a.bloqueo = e.get_ajuste_bloqueo();
+            a.minutos = u32::try_from(e.get_ajuste_minutos()).unwrap_or(1);
+            a.al_bloquear = e.get_ajuste_al_bloquear();
             a.portapapeles = e.get_ajuste_portapapeles();
             a.minimizar_al_copiar = e.get_ajuste_minimizar();
         });
@@ -414,6 +423,7 @@ impl App {
                 e.set_ajuste_idioma(a.idioma);
                 e.set_ajuste_tema(a.tema);
                 e.set_ajuste_bloqueo(a.bloqueo);
+                e.set_ajuste_al_bloquear(a.al_bloquear);
                 e.set_ajuste_portapapeles(a.portapapeles);
             });
         }

@@ -6,6 +6,9 @@ const CADUCADA: &str = "la sesion ha caducado: hay que entrar otra vez";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Fallo {
+    /// Tiene un adjunto sin clave propia, y asi no se puede compartir.
+    #[error("antes hay que renovar sus adjuntos antiguos")]
+    AdjuntoAntiguo,
     #[error("la contrasena maestra no es correcta")]
     ClaveIncorrecta,
     #[error("la boveda esta bloqueada")]

@@ -4,7 +4,7 @@ import { Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
 import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
-import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
+import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
 
 export { Estado, Acciones, Textos, Tema }
 
@@ -44,8 +44,8 @@ export component Ventana inherits Window {
                 MenuItem { title: Textos.t("typeDriversLicense"); enabled: root.libre; activated => { Acciones.nueva(7); } }
                 MenuItem { title: Textos.t("typePassport"); enabled: root.libre; activated => { Acciones.nueva(8); } }
             }
-            MenuItem { title: Textos.t("sendDeTexto"); enabled: root.libre; activated => { Acciones.envio-nuevo(false); } }
-            MenuItem { title: Textos.t("sendDeArchivo"); enabled: root.libre; activated => { Acciones.envio-nuevo(true); } }
+            MenuItem { title: Textos.t("sendDeTexto"); enabled: root.libre && !Estado.sin-envios; activated => { Acciones.envio-nuevo(false); } }
+            MenuItem { title: Textos.t("sendDeArchivo"); enabled: root.libre && !Estado.sin-envios; activated => { Acciones.envio-nuevo(true); } }
             MenuItem { title: Textos.t("newFolder"); enabled: root.libre; activated => { Acciones.carpeta-nueva(); } }
             MenuSeparator { }
             MenuItem { title: Textos.t("importData"); enabled: root.libre; activated => { Acciones.importar-abrir(); } }
@@ -130,6 +130,7 @@ export component Ventana inherits Window {
         if Estado.dialogo == "pregunta": DialogoPregunta { }
         if Estado.dialogo == "clave": DialogoClave { }
         if Estado.dialogo == "carpeta": DialogoCarpeta { }
+        if Estado.dialogo == "compartir": DialogoCompartir { }
         if Estado.dialogo == "generador": DialogoGenerador { }
         if Estado.dialogo == "generadas": DialogoLista { }
         if Estado.dialogo == "antiguas": DialogoLista { antiguas: true; }

@@ -69,6 +69,8 @@ pub(crate) struct Cuenta {
     /// Que partes de la cuenta trae la copia local. Si falta alguna, se vuelve a pedir todo.
     #[serde(default)]
     pub partes: u32,
+    #[serde(default)]
+    pub organizaciones: crate::organizaciones::Organizaciones,
 }
 
 /// Datos de esta instalacion.

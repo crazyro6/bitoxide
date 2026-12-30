@@ -21,6 +21,7 @@ mod fallo;
 mod fichas;
 mod guardado;
 mod nucleo;
+mod organizaciones;
 #[cfg(test)]
 mod pruebas;
 mod servidor;
@@ -30,7 +31,9 @@ mod utiles;
 pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
 pub use adjuntos::MAXIMO_ARCHIVO;
 pub use avisos::{Aviso, Escucha};
-pub use bitwarden_core::UserId;
+pub use bitwarden_collections::collection::CollectionId;
+pub use bitwarden_core::{OrganizationId, UserId};
+pub use bitwarden_policies::{PasswordGeneratorPolicyData, PasswordGeneratorType};
 pub use bitwarden_send as envio;
 pub use bitwarden_vault as boveda;
 pub use copias::{
@@ -41,6 +44,9 @@ pub use entradas::{Carpeta, Entrada, Lista};
 pub use envios::{Envio, Envios};
 pub use fallo::{ArchivoMalo, Fallo, Resultado};
 pub use nucleo::{CuentaGuardada, Nucleo};
+pub use organizaciones::{
+    Bloqueo, Coleccion, Normas, Organizacion, se_puede_borrar, se_puede_restaurar,
+};
 pub use servidor::Servidor;
 pub use sesion::{Sesion, Sincronizacion};
 pub use utiles::{

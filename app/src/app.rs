@@ -30,6 +30,7 @@ use crate::{
     copias::Importando,
     cuentas::Cuenta,
     formulario::Borrador,
+    organizaciones::Compartido,
     sistema,
     sistema::Portapapeles,
     textos,
@@ -69,6 +70,7 @@ pub struct App {
     pub importando: RefCell<Option<Importando>>,
     pub envios: RefCell<Vec<Envio>>,
     pub envio_abierto: RefCell<Option<EnvioAbierto>>,
+    pub compartido: RefCell<Compartido>,
 
     /// Cambia al bloquear o cerrar: lo que llegue de antes se tira.
     pub epoca: Cell<u64>,
@@ -110,6 +112,8 @@ pub struct Edicion {
     /// `None` si es nueva.
     pub antes: Option<CipherView>,
     pub borrador: Borrador,
+    /// Solo se puede cambiar la carpeta y la estrella.
+    pub solo_lo_propio: bool,
     /// Como estaba el formulario al abrirlo, para saber si hay cambios.
     pub huella: String,
 }
@@ -145,6 +149,7 @@ impl App {
             importando: RefCell::default(),
             envios: RefCell::default(),
             envio_abierto: RefCell::default(),
+            compartido: RefCell::default(),
             epoca: Cell::new(0),
             actividad: Cell::new(sistema::reloj()),
             tanda: Cell::new(0),
@@ -196,6 +201,8 @@ impl App {
             e.set_ajuste_idioma(a.idioma);
             e.set_ajuste_tema(a.tema);
             e.set_ajuste_bloqueo(a.bloqueo);
+            e.set_ajuste_minutos(a.minutos as i32);
+            e.set_ajuste_al_bloquear(a.al_bloquear);
             e.set_ajuste_portapapeles(a.portapapeles);
             e.set_ajuste_minimizar(a.minimizar_al_copiar);
             e.set_encima(a.encima);
@@ -445,13 +452,7 @@ impl App {
             let ultima = ahora.saturating_sub(quieto);
             self.actividad.set(self.actividad.get().max(ultima));
         }
-        let Some(minutos) = self.ajustes.borrow().minutos() else {
-            return;
-        };
-        let quieto = ahora.saturating_sub(self.actividad.get());
-        if quieto >= Duration::from_secs(minutos * 60) && self.hay_alguna_abierta() {
-            self.bloquear_todas();
-        }
+        self.caducar(ahora.saturating_sub(self.actividad.get()));
     }
 
     pub fn cambiar_zoom(&self, paso: i32) {
@@ -565,6 +566,11 @@ impl App {
             on_importar_elegir => importar_elegir(),
             on_importar_clave => importar_clave(clave),
             on_importar => importar(),
+            on_clonar => clonar(),
+            on_dueno_cambiado => dueno_cambiado(),
+            on_compartir_abrir => compartir_abrir(),
+            on_compartir_organizacion => compartir_organizacion(),
+            on_compartir_guardar => compartir_guardar(),
             on_archivar => archivar(),
             on_desarchivar => desarchivar(),
             on_adjunto_anadir => adjunto_anadir(),

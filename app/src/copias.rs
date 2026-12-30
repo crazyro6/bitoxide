@@ -129,6 +129,9 @@ impl App {
     // Exportar
 
     pub fn exportar_abrir(&self) {
+        if self.impedido(|n| n.sin_exportar, "personalVaultExportPolicyInEffect") {
+            return;
+        }
         self.ver(|e| {
             e.set_problema("".into());
             e.set_exportar_formato(0);
@@ -233,6 +236,10 @@ impl App {
     // Importar
 
     pub fn importar_abrir(&self) {
+        let norma = "personalOwnershipPolicyInEffectImports";
+        if self.impedido(|n| n.nada_personal.is_some(), norma) {
+            return;
+        }
         self.importando.take();
         self.ver(|e| {
             e.set_problema("".into());

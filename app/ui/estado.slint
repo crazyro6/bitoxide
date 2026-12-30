@@ -25,6 +25,9 @@ export struct Dato {
 
 export struct Adjunto { id: string, nombre: string, peso: string, antiguo: bool }
 
+/// Algo de una lista que se puede marcar.
+export struct Marca { id: string, nombre: string, marcado: bool }
+
 export struct FilaEnvio { id: string, nombre: string, detalle: string, de-archivo: bool }
 
 export struct CuentaVista { id: string, correo: string, servidor: string, abierta: bool, activa: bool }
@@ -83,6 +86,10 @@ export global Estado {
     in-out property <[string]> tipos;
     in-out property <int> carpeta;
     in-out property <[string]> carpetas;
+    /// De quien son. Vacio si no hay organizaciones.
+    in-out property <[string]> duenos;
+    in-out property <int> dueno;
+    in-out property <[bool]> tipos-permitidos;
     in-out property <bool> solo-favoritas;
     in-out property <[FilaCarpeta]> lista-carpetas;
     in-out property <string> sincronizada;
@@ -100,6 +107,13 @@ export global Estado {
     in-out property <bool> archivada;
     in-out property <[Adjunto]> adjuntos;
     in-out property <string> solo-lectura;
+    in-out property <bool> solo-lo-propio;
+    in-out property <bool> borrable: true;
+    in-out property <bool> restaurable: true;
+    in-out property <bool> compartible;
+    in-out property <bool> clonable;
+    in-out property <bool> de-organizacion;
+    in-out property <string> de-quien;
     in-out property <[Seccion]> secciones;
     in-out property <string> codigo;
     in-out property <int> codigo-quedan;
@@ -133,6 +147,8 @@ export global Estado {
     in-out property <int> envio-usos;
     in-out property <bool> envio-ocultar-correo;
     in-out property <string> envio-nota;
+    in-out property <bool> sin-envios;
+    in-out property <bool> envio-con-correo;
 
     // Dialogos
     in-out property <string> pregunta-titulo;
@@ -142,11 +158,20 @@ export global Estado {
     in-out property <string> texto-carpeta;
     in-out property <[Generada]> generadas;
 
+    // Compartir
+    in-out property <[string]> compartir-organizaciones;
+    in-out property <int> compartir-organizacion;
+    in-out property <[Marca]> compartir-colecciones;
+    /// Las que no se pueden quitar.
+    in-out property <string> compartir-fijas;
+
     // Generador
     /// 0 contrasena, 1 frase, 2 usuario
     in-out property <int> generar-que;
     in-out property <string> generado;
     in-out property <string> generador-para;
+    /// Una organizacion exige un minimo.
+    in-out property <bool> norma-generador;
     in-out property <int> largo: 14;
     in-out property <bool> mayusculas: true;
     in-out property <bool> minusculas: true;
@@ -170,6 +195,10 @@ export global Estado {
     in-out property <int> ajuste-idioma;
     in-out property <int> ajuste-tema;
     in-out property <int> ajuste-bloqueo;
+    /// Si el anterior es "a medida".
+    in-out property <int> ajuste-minutos: 15;
+    /// 0 bloquear, 1 cerrar la sesion
+    in-out property <int> ajuste-al-bloquear;
     in-out property <int> ajuste-portapapeles;
     in-out property <bool> ajuste-minimizar;
     in-out property <bool> encima;
@@ -225,6 +254,8 @@ export global Acciones {
     // Editar
     callback nueva(int);
     callback editar();
+    callback clonar();
+    callback dueno-cambiado();
     callback guardar();
     callback descartar();
     callback anadir(int, int);
@@ -235,6 +266,10 @@ export global Acciones {
     callback restaurar();
     callback borrar();
     callback ver-nueva();
+
+    callback compartir-abrir();
+    callback compartir-organizacion();
+    callback compartir-guardar();
 
     callback archivar();
     callback desarchivar();

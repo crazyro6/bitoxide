@@ -548,6 +548,7 @@ async fn abrir(
         premium: false,
         envios_no_entendidos: 0,
         partes: 0,
+        organizaciones: Default::default(),
     };
     Sesion::nueva(interior.clone(), cuenta, metodo).await
 }

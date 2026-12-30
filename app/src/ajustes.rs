@@ -13,6 +13,10 @@ pub struct Ajustes {
     pub tema: i32,
     /// Puesto en [`MINUTOS`]
     pub bloqueo: i32,
+    /// Los que ha escrito el usuario, si `bloqueo` es [`A_MEDIDA`]
+    pub minutos: u32,
+    /// 0 bloquear, 1 cerrar la sesion
+    pub al_bloquear: i32,
     /// Puesto en [`SEGUNDOS`]
     pub portapapeles: i32,
     pub minimizar_al_copiar: bool,
@@ -50,6 +54,11 @@ pub struct Generador {
     pub usuario_mayuscula: bool,
     pub usuario_numero: bool,
 }
+
+/// Puesto que sigue a los de [`MINUTOS`].
+pub const A_MEDIDA: i32 = MINUTOS.len() as i32;
+/// Una semana.
+pub const MAXIMO_MINUTOS: u32 = 7 * 24 * 60;
 
 /// Minutos sin actividad hasta el bloqueo. El ultimo es "al cerrar el programa".
 pub const MINUTOS: [Option<u64>; 7] = [
@@ -106,6 +115,8 @@ impl Default for Ajustes {
             idioma: 0,
             tema: 0,
             bloqueo: 2,
+            minutos: 15,
+            al_bloquear: 0,
             portapapeles: 4,
             minimizar_al_copiar: false,
             encima: false,
@@ -159,6 +170,9 @@ impl Ajustes {
     }
 
     pub fn minutos(&self) -> Option<u64> {
+        if self.bloqueo == A_MEDIDA {
+            return Some(self.minutos.clamp(1, MAXIMO_MINUTOS).into());
+        }
         elegir(&MINUTOS, self.bloqueo, 2)
     }
 
@@ -176,6 +190,25 @@ fn elegir(lista: &[Option<u64>], puesto: i32, fabrica: usize) -> Option<u64> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn el_plazo_nunca_queda_sin_limite_por_error() {
+        let con = |bloqueo, minutos| {
+            let a = Ajustes {
+                bloqueo,
+                minutos,
+                ..Ajustes::default()
+            };
+            a.minutos()
+        };
+        assert_eq!(con(1, 90), Some(5));
+        assert_eq!(con(6, 90), None);
+        assert_eq!(con(A_MEDIDA, 90), Some(90));
+        assert_eq!(con(A_MEDIDA, 0), Some(1));
+        assert_eq!(con(A_MEDIDA, u32::MAX), Some(MAXIMO_MINUTOS.into()));
+        assert_eq!(con(99, 90), Some(15));
+        assert_eq!(con(-1, 90), Some(15));
+    }
 
     #[test]
     fn la_ventana_siempre_cabe() {

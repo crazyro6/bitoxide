@@ -10,6 +10,7 @@ mod cuentas;
 mod editar;
 mod entrar;
 mod formulario;
+mod organizaciones;
 mod otros;
 #[cfg(test)]
 mod pruebas;

@@ -125,6 +125,11 @@ component Detalle inherits VerticalLayout {
                 VerticalLayout { alignment: center; Icono { source: @image-url("iconos/carpeta.svg"); width: 15px; height: 15px; } }
                 Text { text: Estado.nombre-carpeta; color: Tema.suave; overflow: elide; horizontal-stretch: 1; }
             }
+            if Estado.de-quien != "": HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout { alignment: start; Icono { source: @image-url("iconos/edificio.svg"); width: 15px; height: 15px; } }
+                Text { text: Estado.de-quien; color: Tema.suave; wrap: word-wrap; horizontal-stretch: 1; accessible-role: text; }
+            }
         }
     }
     if Estado.solo-lectura != "": HorizontalLayout {
@@ -189,6 +194,7 @@ component Formulario inherits VerticalLayout {
                             model: c.opciones;
                             current-index <=> c.elegida;
                             accessible-label: c.etiqueta;
+                            selected => { if (c.clave == "dueno") { Acciones.dueno-cambiado(); } }
                         }
                         if c.clase == 4: CheckBox { horizontal-stretch: 1; text: c.etiqueta; checked <=> c.marcado; }
                         if c.clase == 5: Text { horizontal-stretch: 1; text: c.valor; color: Tema.texto; wrap: char-wrap; vertical-alignment: center; accessible-role: text; accessible-label: c.etiqueta; accessible-value: c.valor; }
@@ -259,8 +265,8 @@ export component Panel inherits Rectangle {
             Problema { texto: Estado.dialogo == "" ? Estado.problema : ""; }
             HorizontalLayout {
                 spacing: 8px;
-                if Estado.panel == "ver" && !Estado.borrada && Estado.solo-lectura == "": Boton { texto: Textos.t("edit"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.editar(); } }
-                if Estado.panel == "ver" && Estado.borrada && Estado.solo-lectura == "": Boton { texto: Textos.t("restore"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.restaurar(); } }
+                if Estado.panel == "ver" && !Estado.borrada && (Estado.solo-lectura == "" || Estado.solo-lo-propio): Boton { texto: Textos.t("edit"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.editar(); } }
+                if Estado.panel == "ver" && Estado.borrada && Estado.restaurable: Boton { texto: Textos.t("restore"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.restaurar(); } }
                 if Estado.panel == "editar": Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.guardar(); } }
                 if Estado.panel == "editar" && Estado.conflicto: Boton { texto: Textos.t("verNueva"); clicked => { Acciones.ver-nueva(); } }
                 if Estado.panel == "editar": Boton { texto: Textos.t("cancel"); clicked => { Acciones.descartar(); } }
@@ -269,10 +275,12 @@ export component Panel inherits Rectangle {
                 if Estado.panel == "envio": Boton { texto: Textos.t("cancel"); clicked => { Acciones.cerrar-panel(); } }
                 Rectangle { horizontal-stretch: 1; }
                 if Estado.panel == "envio" && Estado.envio-enlace != "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("deleteSend"); activo: !Estado.ocupado; clicked => { Acciones.envio-borrar(Estado.elegida); } }
+                if Estado.panel == "ver" && !Estado.borrada && Estado.clonable: BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("clone"); activo: !Estado.ocupado; clicked => { Acciones.clonar(); } }
+                if Estado.panel == "ver" && !Estado.borrada && Estado.compartible: BotonIcono { icono: @image-url("iconos/edificio.svg"); etiqueta: Estado.de-organizacion ? Textos.t("addToSharedFolder") : Textos.t("moveToOrganization"); activo: !Estado.ocupado; clicked => { Acciones.compartir-abrir(); } }
                 if Estado.panel == "ver" && !Estado.borrada && !Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/archivo.svg"); etiqueta: Textos.t("archiveVerb"); activo: !Estado.ocupado; clicked => { Acciones.archivar(); } }
                 if Estado.panel == "ver" && !Estado.borrada && Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/restaurar.svg"); etiqueta: Textos.t("unArchive"); activo: !Estado.ocupado; clicked => { Acciones.desarchivar(); } }
-                if Estado.panel == "ver" && !Estado.borrada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("delete"); activo: !Estado.ocupado; clicked => { Acciones.a-la-papelera(); } }
-                if Estado.panel == "ver" && Estado.borrada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("permanentlyDelete"); activo: !Estado.ocupado; clicked => { Acciones.borrar(); } }
+                if Estado.panel == "ver" && !Estado.borrada && Estado.borrable: BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("delete"); activo: !Estado.ocupado; clicked => { Acciones.a-la-papelera(); } }
+                if Estado.panel == "ver" && Estado.borrada && Estado.borrable: BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("permanentlyDelete"); activo: !Estado.ocupado; clicked => { Acciones.borrar(); } }
             }
         }
     }

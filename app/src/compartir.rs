@@ -352,6 +352,9 @@ impl App {
     // Envios: el formulario
 
     pub fn envio_nuevo(&self, de_archivo: bool) {
+        if self.impedido(|n| n.sin_envios, "sendDisabledWarning") {
+            return;
+        }
         self.si_no_hay_cambios(move |app| {
             app.soltar_panel();
             app.ver(|e| {
@@ -436,6 +439,10 @@ impl App {
                     .unwrap_or_default()
                     .into(),
             );
+            // Los que ya hay solo se pueden copiar y borrar.
+            if e.get_sin_envios() {
+                e.set_envio_solo_lectura(t("sendDisabledWarning").into());
+            }
             e.set_envio_nombre(v.map(|v| &*v.name).unwrap_or_default().into());
             let contenido = texto.and_then(|t| t.text.as_deref());
             e.set_envio_texto(contenido.unwrap_or_default().into());
@@ -450,7 +457,8 @@ impl App {
             let maximo = v.and_then(|v| v.max_access_count).map(|m| m.to_string());
             e.set_envio_maximo(maximo.unwrap_or_default().into());
             e.set_envio_usos(v.map_or(0, |v| v.access_count) as i32);
-            e.set_envio_ocultar_correo(v.is_some_and(|v| v.hide_email));
+            let ocultar = v.is_some_and(|v| v.hide_email) && !e.get_envio_con_correo();
+            e.set_envio_ocultar_correo(ocultar);
             let nota = v.and_then(|v| v.notes.as_deref());
             e.set_envio_nota(nota.unwrap_or_default().into());
             e.set_panel("envio".into());

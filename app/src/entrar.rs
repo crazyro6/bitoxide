@@ -386,7 +386,7 @@ impl App {
         self.cerrar_sesion("falloCaducada");
     }
 
-    fn cerrar_sesion(&self, motivo: &'static str) {
+    pub fn cerrar_sesion(&self, motivo: &'static str) {
         let Some(s) = self.sesion.take() else { return };
         self.limpiar();
         self.quitar_cuenta(s.usuario());

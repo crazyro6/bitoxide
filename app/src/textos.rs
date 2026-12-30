@@ -63,6 +63,7 @@ pub fn fallo(f: &Fallo) -> String {
             ArchivoMalo::Grande => t("maxFileSize"),
             ArchivoMalo::Repetido => t("duplicateAttachmentNameError"),
         },
+        Fallo::AdjuntoAntiguo => t("falloAdjuntoAntiguo"),
         Fallo::Incierto => t("importarIncierto"),
         Fallo::Otro(e) => format!("{} {e:#}", t("falloOtro")),
     }
@@ -70,9 +71,7 @@ pub fn fallo(f: &Fallo) -> String {
 
 /// Por que no se puede modificar una entrada. El nucleo lo da en una frase fija.
 pub fn motivo(m: &str) -> String {
-    t(if m.contains("organizacion") {
-        "soloLecturaOrganizacion"
-    } else if m.contains("permiso") {
+    t(if m.contains("permiso") {
         "soloLecturaPermiso"
     } else if m.contains("oculta") {
         "soloLecturaProtegida"

@@ -4,12 +4,16 @@
 //! debe dejarla identica, tambien si trae valores que este programa no conoce.
 
 use chrono::{DateTime, Local, NaiveDate, Utc};
-use nucleo::boveda::{
-    BankAccountView, CardView, CipherCreateRequest, CipherRepromptType, CipherType, CipherView,
-    CipherViewType, DriversLicenseView, FieldType, FieldView, FolderId, IdentityView, LoginUriView,
-    LoginView, PassportView, SecureNoteType, SecureNoteView, SshKeyView, UriMatchType,
+use nucleo::{
+    CollectionId, OrganizationId,
+    boveda::{
+        BankAccountView, CardView, CipherCreateRequest, CipherRepromptType, CipherType, CipherView,
+        CipherViewType, DriversLicenseView, FieldType, FieldView, FolderId, IdentityView,
+        LoginUriView, LoginView, PassportView, SecureNoteType, SecureNoteView, SshKeyView,
+        UriMatchType,
+    },
 };
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{Campo, Dato, Seccion, SeccionForm, textos::t};
 
@@ -40,6 +44,15 @@ pub fn puesto_del_tipo(tipo: CipherType) -> usize {
     TIPOS.iter().position(|t| t.0 == tipo).unwrap_or(0)
 }
 
+/// Entre que se puede elegir al escribir una entrada.
+#[derive(Default)]
+pub struct Elegibles {
+    pub carpetas: Vec<(FolderId, String)>,
+    /// `None` es la propia cuenta.
+    pub duenos: Vec<(Option<OrganizationId>, String)>,
+    pub colecciones: Vec<(OrganizationId, CollectionId, String)>,
+}
+
 /// Lo que se puede cambiar de una entrada.
 pub struct Borrador {
     pub nombre: String,
@@ -49,6 +62,12 @@ pub struct Borrador {
     pub reprompt: CipherRepromptType,
     pub campos: Vec<FieldView>,
     pub datos: CipherViewType,
+    /// De quien sera. En una que ya existe no se cambia desde el formulario.
+    pub organizacion: Option<OrganizationId>,
+    pub colecciones: Vec<CollectionId>,
+    nueva: bool,
+    /// Las claves y los campos ocultos no se pueden ver ni cambiar.
+    sin_claves: bool,
 }
 
 /// Un hueco de la entrada que se escribe en una linea de texto.
@@ -454,10 +473,19 @@ pub fn valor(v: &CipherView, clave: &str) -> Option<String> {
         "d" => {
             let mut datos = datos_de(v)?;
             let d = grupos(v.r#type).iter().flat_map(|g| g.campos).nth(n?)?;
+            if d.etiqueta == "password" && !v.view_password {
+                return None;
+            }
             texto_de((d.hueco)(&mut datos)?)
         }
         "uri" => login?.uris.as_ref()?.get(n?)?.uri.clone()?,
-        "campo" => v.fields.as_ref()?.get(n?)?.value.clone()?,
+        "campo" => {
+            let c = v.fields.as_ref()?.get(n?)?;
+            if c.r#type == FieldType::Hidden && !v.view_password {
+                return None;
+            }
+            c.value.clone()?
+        }
         "usuario" => match v.r#type {
             CipherType::Login => login?.username.clone()?,
             CipherType::Identity => v.identity.as_ref()?.username.clone()?,
@@ -577,7 +605,9 @@ pub fn detalle(v: &CipherView, visible: &dyn Fn(&str) -> bool) -> Vec<Seccion> {
             vec![dato("notas".into(), t("notes"), n, LARGO)],
         );
     }
-    let campos = v.fields.iter().flatten().enumerate().map(|(n, c)| {
+    let campos = v.fields.iter().flatten().enumerate();
+    let campos = campos.filter(|c| v.view_password || c.1.r#type != FieldType::Hidden);
+    let campos = campos.map(|(n, c)| {
         let clave = format!("campo.{n}");
         let nombre = c.name.clone().unwrap_or_default();
         let texto = c.value.clone().unwrap_or_default();
@@ -665,6 +695,10 @@ impl Borrador {
             reprompt: CipherRepromptType::None,
             campos: Vec::new(),
             datos: datos_vacios(tipo),
+            organizacion: None,
+            colecciones: Vec::new(),
+            nueva: true,
+            sin_claves: false,
         }
     }
 
@@ -677,7 +711,23 @@ impl Borrador {
             reprompt: v.reprompt,
             campos: v.fields.clone().unwrap_or_default(),
             datos: datos_de(v).unwrap_or_else(|| datos_vacios(v.r#type)),
+            organizacion: v.organization_id,
+            colecciones: v.collection_ids.clone(),
+            nueva: false,
+            sin_claves: !v.view_password,
         }
+    }
+
+    /// Una entrada nueva con lo mismo que `v`, sin sus claves de acceso.
+    pub fn copia_de(v: &CipherView) -> Self {
+        let mut b = Self::de(v);
+        b.nueva = true;
+        b.nombre = format!("{} - {}", v.name, t("clone"));
+        if let CipherViewType::Login(l) = &mut b.datos {
+            l.fido2_credentials = None;
+            l.password_revision_date = None;
+        }
+        b
     }
 
     pub fn tipo(&self) -> CipherType {
@@ -729,8 +779,8 @@ impl Borrador {
 
     pub fn peticion(&self) -> CipherCreateRequest {
         CipherCreateRequest {
-            organization_id: None,
-            collection_ids: Vec::new(),
+            organization_id: self.organizacion,
+            collection_ids: self.colecciones.clone(),
             folder_id: self.carpeta,
             name: self.nombre.clone(),
             notes: self.notas.clone(),
@@ -755,18 +805,15 @@ impl Borrador {
     }
 
     /// Pasa lo escrito al borrador. Si algo no vale, dice que.
-    pub fn aplicar(
-        &mut self,
-        escritos: &[Escrito],
-        carpetas: &[(FolderId, String)],
-    ) -> Result<(), String> {
+    pub fn aplicar(&mut self, escritos: &[Escrito], sitio: &Elegibles) -> Result<(), String> {
         for e in escritos {
-            self.aplicar_uno(e, carpetas)?;
+            self.aplicar_uno(e, sitio)?;
         }
         Ok(())
     }
 
-    fn aplicar_uno(&mut self, e: &Escrito, carpetas: &[(FolderId, String)]) -> Result<(), String> {
+    fn aplicar_uno(&mut self, e: &Escrito, sitio: &Elegibles) -> Result<(), String> {
+        let carpetas = &sitio.carpetas;
         let partes: Vec<&str> = e.clave.split('.').collect();
         let n = partes.get(1).and_then(|n| n.parse::<usize>().ok());
         let elegida = usize::try_from(e.elegida).unwrap_or(0);
@@ -781,6 +828,26 @@ impl Borrador {
                     } else {
                         CipherRepromptType::None
                     };
+                }
+            }
+            ("dueno", ..) if self.nueva && elegida != self.puesto_dueno(sitio) => {
+                self.organizacion = sitio.duenos.get(elegida).and_then(|d| d.0);
+                self.colecciones = match self.suyas(sitio).as_slice() {
+                    [unica] => vec![unica.0],
+                    _ => Vec::new(),
+                };
+            }
+            ("coleccion", ..) if self.nueva => {
+                // Las de otra organizacion, elegidas antes de cambiar de dueno, ya no cuentan.
+                let cual = self.suyas(sitio).into_iter().map(|c| c.0);
+                let cual = cual
+                    .into_iter()
+                    .find(|c| partes.get(1) == Some(&&*c.to_string()));
+                if let Some(c) = cual {
+                    self.colecciones.retain(|x| *x != c);
+                    if e.marcado {
+                        self.colecciones.push(c);
+                    }
                 }
             }
             ("carpeta", ..) if elegida != self.puesto_carpeta(carpetas) => {
@@ -868,6 +935,29 @@ impl Borrador {
             .map_or(0, |i| i + 1)
     }
 
+    fn puesto_dueno(&self, sitio: &Elegibles) -> usize {
+        let puesto = sitio.duenos.iter().position(|d| d.0 == self.organizacion);
+        puesto.unwrap_or(0)
+    }
+
+    /// Las carpetas compartidas de la organizacion elegida.
+    fn suyas(&self, sitio: &Elegibles) -> Vec<(CollectionId, String)> {
+        let todas = sitio.colecciones.iter();
+        todas
+            .filter(|c| Some(c.0) == self.organizacion)
+            .map(|c| (c.1, c.2.clone()))
+            .collect()
+    }
+
+    /// La unica seccion cuando no se puede modificar lo demas.
+    pub fn lo_propio(&self, sitio: &Elegibles, visible: &dyn Fn(&str) -> bool) -> SeccionForm {
+        let todas = self.secciones(sitio, visible);
+        let mut primera = todas.into_iter().next().unwrap_or_default();
+        let campos = primera.campos.iter().filter(|c| c.clave != "nombre");
+        primera.campos = modelo(campos.collect());
+        primera
+    }
+
     pub fn anadir_web(&mut self) {
         if let CipherViewType::Login(l) = &mut self.datos {
             l.uris.get_or_insert_default().push(web_vacia());
@@ -920,11 +1010,8 @@ impl Borrador {
     }
 
     /// Las secciones del formulario.
-    pub fn secciones(
-        &self,
-        carpetas: &[(FolderId, String)],
-        visible: &dyn Fn(&str) -> bool,
-    ) -> Vec<SeccionForm> {
+    pub fn secciones(&self, sitio: &Elegibles, visible: &dyn Fn(&str) -> bool) -> Vec<SeccionForm> {
+        let carpetas = &sitio.carpetas;
         let base = |clave: &str, etiqueta: String, clase: i32| Campo {
             clave: clave.into(),
             etiqueta: etiqueta.into(),
@@ -958,20 +1045,24 @@ impl Borrador {
 
         let mut nombres = vec![t("noneFolder")];
         nombres.extend(carpetas.iter().map(|c| c.1.clone()));
-        let mut todas = vec![seccion(
-            "itemDetails",
-            vec![
-                texto("nombre", t("name"), TEXTO, &self.nombre),
-                lista(
-                    "carpeta",
-                    t("folder"),
-                    nombres,
-                    self.puesto_carpeta(carpetas),
-                ),
-                marca("favorita", t("favorite"), self.favorita),
-            ],
-            "",
-        )];
+        let puesto = self.puesto_carpeta(carpetas);
+        let mut detalles = vec![
+            texto("nombre", t("name"), TEXTO, &self.nombre),
+            lista("carpeta", t("folder"), nombres, puesto),
+            marca("favorita", t("favorite"), self.favorita),
+        ];
+        // Con un solo dueno posible, que es uno mismo, no hay nada que elegir.
+        if self.nueva && sitio.duenos.iter().any(|d| d.0.is_some()) {
+            let nombres = sitio.duenos.iter().map(|d| d.1.clone()).collect();
+            let puesto = self.puesto_dueno(sitio);
+            detalles.push(lista("dueno", t("owner"), nombres, puesto));
+            for (id, nombre) in self.suyas(sitio) {
+                let puesta = self.colecciones.contains(&id);
+                let nombre = format!("{}: {nombre}", t("sharedFolder"));
+                detalles.push(marca(&format!("coleccion.{id}"), nombre, puesta));
+            }
+        }
+        let mut todas = vec![seccion("itemDetails", detalles, "")];
 
         let mut datos = self.datos.clone();
         let mut n = 0;
@@ -983,6 +1074,9 @@ impl Borrador {
                 let Some(h) = (d.hueco)(&mut datos) else {
                     continue;
                 };
+                if self.sin_claves && matches!(d.etiqueta, "password" | "authenticatorKey") {
+                    continue;
+                }
                 let mut etiqueta = t(d.etiqueta);
                 if matches!(h, Hueco::Fecha(_)) {
                     etiqueta = format!("{etiqueta} ({})", t("formatoFecha"));
@@ -1048,6 +1142,9 @@ impl Borrador {
         ));
         let mut campos = Vec::new();
         for (n, f) in self.campos.iter().enumerate() {
+            if self.sin_claves && f.r#type == FieldType::Hidden {
+                continue;
+            }
             let nombre = f.name.clone().unwrap_or_default();
             let mut c = texto(&format!("campo.{n}.n"), t("fieldLabel"), TEXTO, &nombre);
             c.quitable = true;

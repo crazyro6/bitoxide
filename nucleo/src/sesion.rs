@@ -38,6 +38,7 @@ use crate::{
     fichas::{Fichas, Portero},
     guardado::{Archivo, Cuenta},
     nucleo::{Interior, Reserva},
+    organizaciones::Organizaciones,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +50,8 @@ pub enum Sincronizacion {
 }
 
 /// Sube cuando la copia local empieza a guardar algo nuevo. 1: envios y si la cuenta es de pago.
-const PARTES: u32 = 1;
+/// 2: organizaciones.
+const PARTES: u32 = 2;
 
 pub struct Sesion {
     pub(crate) pm: PasswordManagerClient,
@@ -169,6 +171,10 @@ impl Sesion {
     /// archivos. Quien decide es el servidor; esto solo sirve para explicarlo antes.
     pub async fn premium(&self) -> bool {
         self.cuenta.ver().await.premium
+    }
+
+    pub(crate) async fn de_organizaciones(&self) -> Organizaciones {
+        self.cuenta.ver().await.organizaciones.clone()
     }
 
     pub(crate) async fn lista_generadas(&self) -> Vec<bitwarden_vault::PasswordHistory> {
@@ -323,6 +329,10 @@ impl Sesion {
             subir = es_nuevo(e) && !es_nuevo(&ahora.estado);
         }
         let descifrado = claves.user_decryption;
+        let organizaciones = Organizaciones::de(r);
+        if !self.bloqueada() {
+            organizaciones.abrir(&self.pm).await;
+        }
         let en_prueba = perfil
             .premium_trial_end_date
             .as_deref()
@@ -334,6 +344,7 @@ impl Sesion {
             .cambiar(|c| {
                 c.sello = sello.or(c.sello.take());
                 c.premium = premium;
+                c.organizaciones = organizaciones;
                 if let Some(e) = estado {
                     c.estado = e;
                 }
@@ -475,7 +486,9 @@ async fn abrir_boveda(
                 CryptoError::Decrypt,
             )) if con_contrasena => Fallo::ClaveIncorrecta,
             e => Fallo::de(e),
-        })
+        })?;
+    cuenta.organizaciones.abrir(pm).await;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ impl Mesa {
     }
 
     /// Crea una entrada desde el formulario.
-    fn crear(&self, nombre: &str) {
+    pub(super) fn crear(&self, nombre: &str) {
         Acciones::get(&self.v).invoke_nueva(1);
         self.quieto(50);
         self.escribir("Nombre", nombre);
@@ -29,13 +29,13 @@ impl Mesa {
         self.esperar("en la lista", |m| m.nombres().contains(&nombre.to_owned()));
     }
 
-    fn activa(&self) -> String {
+    pub(super) fn activa(&self) -> String {
         let todas = self.e().get_cuentas();
         let c = todas.iter().find(|c| c.activa);
         c.map(|c| c.correo.into()).unwrap_or_default()
     }
 
-    fn abiertas(&self) -> usize {
+    pub(super) fn abiertas(&self) -> usize {
         let todas = self.e().get_cuentas();
         todas.iter().filter(|c| c.abierta).count()
     }

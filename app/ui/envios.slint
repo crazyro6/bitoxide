@@ -213,7 +213,7 @@ export component FormularioEnvio inherits VerticalLayout {
                     LineEdit { text <=> Estado.envio-maximo; accessible-label: Textos.t("limitSendViews"); placeholder-text: Textos.t("sinLimite"); }
                     Text { text: Textos.t("limitSendViewsHint") + (root.nuevo ? "" : " " + Textos.t("yaVisto") + " " + Estado.envio-usos); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
                 }
-                CheckBox { text: Textos.t("ocultarMiCorreo"); checked <=> Estado.envio-ocultar-correo; }
+                CheckBox { text: Textos.t("ocultarMiCorreo"); enabled: !Estado.envio-con-correo; checked <=> Estado.envio-ocultar-correo; }
                 VerticalLayout {
                     spacing: 4px;
                     Etiqueta { text: Textos.t("privateNote"); }

@@ -33,12 +33,15 @@ zeroize = { version = "1", features = ["serde"] }
 # SDK oficial, fijado a una version exacta. Nunca se activa `bitwarden-license`.
 bitwarden-api-api = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-api-base = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-collections = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-core = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["internal"] }
 bitwarden-crypto = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-crypto-sync-handler = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-encoding = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-generators = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-organizations = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-pm = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-policies = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-send = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-ssh = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-state = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }

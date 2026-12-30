@@ -84,6 +84,30 @@ export component DialogoCarpeta inherits Caja {
     }
 }
 
+export component DialogoCompartir inherits Caja {
+    titulo: Estado.de-organizacion ? Textos.t("addToSharedFolder") : Textos.t("moveToOrganization");
+    ancho: 500px;
+    if !Estado.de-organizacion: Text { text: Textos.t("compartirExplica"); color: Tema.texto; wrap: word-wrap; }
+    if Estado.compartir-organizaciones.length > 0: Etiqueta { text: Textos.t("organization"); }
+    if Estado.compartir-organizaciones.length > 0: ComboBox { model: Estado.compartir-organizaciones; current-index <=> Estado.compartir-organizacion; accessible-label: Textos.t("organization"); selected => { Acciones.compartir-organizacion(); } }
+    Etiqueta { text: Textos.t("sharedFolders"); }
+    ListView {
+        height: min(240px, max(1, Estado.compartir-colecciones.length) * 34px);
+        for c in Estado.compartir-colecciones: Rectangle {
+            height: 34px;
+            CheckBox { x: 0px; width: parent.width; text: c.nombre; checked <=> c.marcado; }
+        }
+    }
+    if Estado.compartir-fijas != "": Text { text: Textos.t("compartirFijas") + " " + Estado.compartir-fijas; color: Tema.suave; wrap: word-wrap; accessible-role: text; }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Estado.de-organizacion ? Textos.t("save") : Textos.t("moverBoton"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.compartir-guardar(); } }
+    }
+}
+
 component Opcion inherits HorizontalLayout {
     in property <string> texto;
     spacing: 12px;
@@ -136,6 +160,7 @@ export component DialogoGenerador inherits Caja {
             VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("copy"); clicked => { Acciones.copiar-generado(); } } }
         }
     }
+    if Estado.norma-generador && Estado.generar-que != 2: Text { text: Textos.t("generatorPolicyInEffect"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
     Problema { texto: Estado.problema; }
     if Estado.generar-que == 0: Tarjeta { VerticalLayout {
         padding: 14px; spacing: 10px;
@@ -203,7 +228,9 @@ export component DialogoAjustes inherits Caja {
     ancho: 520px;
     Opcion { texto: Textos.t("language"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), "Español", "English"]; current-index <=> Estado.ajuste-idioma; accessible-label: Textos.t("language"); selected => { Acciones.guardar-ajustes(); } } }
     Opcion { texto: Textos.t("theme"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), Textos.t("light"), Textos.t("dark")]; current-index <=> Estado.ajuste-tema; accessible-label: Textos.t("theme"); selected => { Acciones.guardar-ajustes(); } } }
-    Opcion { texto: Textos.t("bloquearTras"); ComboBox { width: 200px; model: [Textos.t("oneMinute"), Textos.t("fiveMinutes"), Textos.t("fifteenMinutes"), Textos.t("thirtyMinutes"), Textos.t("oneHour"), Textos.t("fourHours"), Textos.t("onRestart")]; current-index <=> Estado.ajuste-bloqueo; accessible-label: Textos.t("bloquearTras"); selected => { Acciones.guardar-ajustes(); } } }
+    Opcion { texto: Textos.t("bloquearTras"); ComboBox { width: 200px; model: [Textos.t("oneMinute"), Textos.t("fiveMinutes"), Textos.t("fifteenMinutes"), Textos.t("thirtyMinutes"), Textos.t("oneHour"), Textos.t("fourHours"), Textos.t("onRestart"), Textos.t("custom")]; current-index <=> Estado.ajuste-bloqueo; accessible-label: Textos.t("bloquearTras"); selected => { Acciones.guardar-ajustes(); } } }
+    if Estado.ajuste-bloqueo == 7: Opcion { texto: Textos.t("minutes"); SpinBox { width: 200px; minimum: 1; maximum: 10080; value <=> Estado.ajuste-minutos; accessible-label: Textos.t("minutes"); edited => { Acciones.guardar-ajustes(); } } }
+    Opcion { texto: Textos.t("alPasarElTiempo"); ComboBox { width: 200px; model: [Textos.t("lock"), Textos.t("logOut")]; current-index <=> Estado.ajuste-al-bloquear; accessible-label: Textos.t("alPasarElTiempo"); selected => { Acciones.guardar-ajustes(); } } }
     Opcion { texto: Textos.t("clearClipboard"); ComboBox { width: 200px; model: [Textos.t("never"), Textos.t("tenSeconds"), Textos.t("twentySeconds"), Textos.t("thirtySeconds"), Textos.t("oneMinute"), Textos.t("twoMinutes"), Textos.t("fiveMinutes")]; current-index <=> Estado.ajuste-portapapeles; accessible-label: Textos.t("clearClipboard"); selected => { Acciones.guardar-ajustes(); } } }
     CheckBox { text: Textos.t("minimizeOnCopyToClipboard"); checked <=> Estado.ajuste-minimizar; toggled => { Acciones.guardar-ajustes(); } }
     Text { text: Textos.t("portapapelesExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }

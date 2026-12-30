@@ -1,8 +1,8 @@
 //! Varias cuentas a la vez: cambiar de una a otra, anadir, y lo que pasa en las que no se ven.
 
-use std::{rc::Rc, sync::Arc};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
-use nucleo::{Aviso, Fallo, Servidor, Sesion, Sincronizacion, UserId};
+use nucleo::{Aviso, Bloqueo, Fallo, Servidor, Sesion, Sincronizacion, UserId};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use tokio::task::AbortHandle;
 
@@ -23,6 +23,8 @@ pub struct Cuenta {
     /// `None` hasta que se entra en ella por primera vez desde que se abrio el programa.
     pub sesion: Option<Arc<Sesion>>,
     escucha: Option<AbortHandle>,
+    /// Lo mas tarde que la dejan bloquear sus organizaciones.
+    limite: Option<Bloqueo>,
 }
 
 impl Drop for Cuenta {
@@ -50,6 +52,7 @@ impl App {
                 servidor: Some(c.servidor),
                 sesion: None,
                 escucha: None,
+                limite: None,
             })
             .collect();
         cuentas.sort_by(|a, b| a.correo.cmp(&b.correo));
@@ -159,6 +162,7 @@ impl App {
                 servidor: None,
                 sesion: Some(s.clone()),
                 escucha: None,
+                limite: None,
             }),
         }
     }
@@ -229,16 +233,67 @@ impl App {
         }
     }
 
-    pub fn hay_alguna_abierta(&self) -> bool {
-        let abierta = |c: &Cuenta| c.sesion.as_ref().is_some_and(|s| !s.bloqueada());
-        self.cuentas.borrow().iter().any(abierta)
+    pub fn limitar_cuenta(&self, usuario: UserId, limite: Option<Bloqueo>) {
+        for c in &mut *self.cuentas.borrow_mut() {
+            if c.usuario == usuario {
+                c.limite = limite;
+            }
+        }
+    }
+
+    /// Bloquea, o cierra si asi se ha elegido, las cuentas que llevan demasiado tiempo quietas.
+    pub fn caducar(&self, quieto: Duration) {
+        let (elegidos, cerrar) = {
+            let a = self.ajustes.borrow();
+            (a.minutos(), a.al_bloquear == 1)
+        };
+        let (mut a_bloquear, mut a_cerrar) = (Vec::new(), Vec::new());
+        for c in &*self.cuentas.borrow() {
+            if c.sesion.as_ref().is_none_or(|s| s.bloqueada()) {
+                continue;
+            }
+            let limite = c.limite.and_then(|l| {
+                // Aun no se sabe cuando se bloquea Windows: mientras tanto, un plazo corto.
+                l.minutos.or(l.con_windows.then_some(5))
+            });
+            let minutos = match (elegidos, limite) {
+                (Some(a), Some(b)) => a.min(b),
+                (a, b) => match a.or(b) {
+                    Some(m) => m,
+                    None => continue,
+                },
+            };
+            if quieto >= Duration::from_secs(minutos.max(1) * 60) {
+                if cerrar || c.limite.is_some_and(|l| l.cerrar_sesion) {
+                    a_cerrar.push(c.usuario);
+                } else {
+                    a_bloquear.push(c.usuario);
+                }
+            }
+        }
+        if !a_bloquear.is_empty() {
+            self.bloquear_cuentas(&a_bloquear);
+        }
+        for u in a_cerrar {
+            if self.activa() == Some(u) {
+                self.cerrar_sesion("");
+            } else {
+                self.cerrar_de_fondo(u, "cerradaPorTiempo");
+            }
+        }
     }
 
     pub fn bloquear_todas(&self) {
+        let todas: Vec<_> = self.cuentas.borrow().iter().map(|c| c.usuario).collect();
+        self.bloquear_cuentas(&todas);
+    }
+
+    fn bloquear_cuentas(&self, cuales: &[UserId]) {
         let activa = self.activa();
         let mut otras = Vec::new();
         for c in &mut *self.cuentas.borrow_mut() {
             if Some(c.usuario) != activa
+                && cuales.contains(&c.usuario)
                 && let Some(s) = c.sesion.as_ref().filter(|s| !s.bloqueada())
             {
                 otras.push(s.clone());
@@ -246,7 +301,8 @@ impl App {
             }
         }
         // Primero la que se ve.
-        if self.sesion().is_some_and(|s| !s.bloqueada()) {
+        let vista = self.sesion();
+        if vista.is_some_and(|s| !s.bloqueada() && cuales.contains(&s.usuario())) {
             self.bloquear();
         }
         if !otras.is_empty() {
@@ -336,17 +392,23 @@ impl App {
             return self.al_avisar(aviso);
         }
         match aviso {
-            Aviso::CerrarSesion => self.cerrar_de_fondo(usuario),
+            Aviso::CerrarSesion => self.cerrar_de_fondo(usuario, "falloCaducada"),
             Aviso::Conectado | Aviso::Cambios => {
                 self.tarea(
-                    async move { s.sincronizar(false).await },
-                    move |app, r| match r {
-                        Err(Fallo::SesionCaducada) => app.cerrar_de_fondo(usuario),
+                    async move {
+                        let r = s.sincronizar(false).await;
+                        (r, s.normas().await.bloqueo)
+                    },
+                    move |app, (r, limite)| match r {
+                        Err(Fallo::SesionCaducada) => {
+                            app.cerrar_de_fondo(usuario, "falloCaducada");
+                        }
                         Ok(Sincronizacion::HayQueDesbloquear) => {
                             app.callar(usuario);
                             app.poner_cuentas();
                         }
-                        _ => {}
+                        Ok(_) => app.limitar_cuenta(usuario, limite),
+                        Err(_) => {}
                     },
                 );
             }
@@ -355,8 +417,8 @@ impl App {
         }
     }
 
-    /// El servidor ha cerrado la sesion de una cuenta que no se esta viendo.
-    fn cerrar_de_fondo(&self, usuario: UserId) {
+    /// Cierra la sesion de una cuenta que no se esta viendo.
+    fn cerrar_de_fondo(&self, usuario: UserId, motivo: &str) {
         let correo = {
             let cuentas = self.cuentas.borrow();
             let c = cuentas.iter().find(|c| c.usuario == usuario);
@@ -366,7 +428,7 @@ impl App {
             return;
         };
         self.poner_cuentas();
-        self.avisar(&format!("{correo}: {}", t("falloCaducada")));
+        self.avisar(&format!("{correo}: {}", t(motivo)));
         self.tarea(
             async move { s.cerrar_sesion().await },
             |app: &Rc<App>, r| {

@@ -28,6 +28,11 @@ pub struct Entrada {
 }
 
 impl Entrada {
+    /// No se puede modificar, pero si cambiar su carpeta y su estrella, que son de cada cual.
+    pub fn solo_lo_propio(&self) -> bool {
+        self.solo_lectura == Some(SIN_PERMISO)
+    }
+
     /// Le faltan datos que no se pueden descifrar.
     pub(crate) fn danada(&self) -> bool {
         self.solo_lectura == Some(DANADA)
@@ -49,15 +54,12 @@ pub struct Lista {
 }
 
 const DANADA: &str = "tiene datos que no se pueden descifrar";
-const DE_ORGANIZACION: &str = "es de una organizacion, y eso aun no lo admitimos";
 const PROTEGIDA: &str = "el servidor oculta parte de sus datos";
 const SIN_PERMISO: &str = "no tienes permiso para modificarla";
 
 pub(crate) fn motivo_solo_lectura(v: &CipherView) -> Option<&'static str> {
     if v.partial {
         Some(PROTEGIDA)
-    } else if v.organization_id.is_some() {
-        Some(DE_ORGANIZACION)
     } else if !v.edit {
         Some(SIN_PERMISO)
     } else if v
@@ -150,7 +152,6 @@ impl Sesion {
         mut despues: CipherView,
     ) -> Resultado<CipherView> {
         self.exigir_abierta()?;
-        let id = antes.id.context("la entrada no tiene identificador")?;
         if despues.id != antes.id
             || despues.r#type != antes.r#type
             || despues.organization_id != antes.organization_id
@@ -158,10 +159,21 @@ impl Sesion {
         {
             return Err(anyhow::anyhow!("el cambio no corresponde a esta entrada").into());
         }
+        let _turno = self.turno.lock().await;
+        let vista = self.sin_cambios(antes).await?;
+        despues.revision_date = vista.revision_date;
+        let cambio = CipherEditRequest::try_from(despues).map_err(Fallo::de)?;
+        let ciphers = self.pm.vault().ciphers();
+        ciphers.edit(cambio).await.map_err(Fallo::de)
+    }
+
+    /// Pide la entrada al servidor y comprueba que es la que se estaba viendo, que se entiende
+    /// entera y que se puede modificar. Hay que tener el turno.
+    pub(crate) async fn sin_cambios(&self, antes: &CipherView) -> Resultado<CipherView> {
+        let id = antes.id.context("la entrada no tiene identificador")?;
         if let Some(m) = motivo_solo_lectura(antes) {
             return Err(Fallo::SoloLectura(m.into()));
         }
-        let _turno = self.turno.lock().await;
         let texto = self.pedir_entrada(id).await?;
         let actual = self.apuntar(id, sin_perder(&texto)?).await?;
         if !puede_ser_la_misma(actual.revision_date, antes.revision_date) {
@@ -179,9 +191,7 @@ impl Sesion {
         if vista.revision_date != antes.revision_date && !mismo_contenido(&vista, antes)? {
             return Err(Fallo::Conflicto);
         }
-        despues.revision_date = vista.revision_date;
-        let cambio = CipherEditRequest::try_from(despues).map_err(Fallo::de)?;
-        ciphers.edit(cambio).await.map_err(Fallo::de)
+        Ok(vista)
     }
 
     /// La entrada tal como la tiene ahora el servidor.

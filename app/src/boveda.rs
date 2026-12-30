@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use nucleo::{
-    Entrada, Fallo,
+    CollectionId, Entrada, Fallo, OrganizationId,
     boveda::{CipherId, CipherRepromptType, CipherType, CipherView, FolderId},
 };
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -26,7 +26,8 @@ pub struct Resumen {
     favorita: bool,
     pub borrada: bool,
     archivada: bool,
-    organizacion: bool,
+    pub organizacion: Option<OrganizationId>,
+    pub colecciones: Vec<CollectionId>,
     adjuntos: bool,
     usuario: bool,
     clave: bool,
@@ -52,7 +53,8 @@ impl Resumen {
             favorita: v.favorite,
             borrada: v.deleted_date.is_some(),
             archivada: v.archived_date.is_some(),
-            organizacion: v.organization_id.is_some(),
+            organizacion: v.organization_id,
+            colecciones: v.collection_ids.clone(),
             adjuntos: v.attachments.as_ref().is_some_and(|a| !a.is_empty()),
             usuario: formulario::valor(&v, "usuario").is_some(),
             clave: formulario::valor(&v, "clave").is_some(),
@@ -94,6 +96,7 @@ impl App {
         tipos.extend(TIPOS.iter().map(|x| t(x.1)));
         let mut carpetas = vec![t("todasLasCarpetas"), t("noneFolder")];
         carpetas.extend(self.carpetas.borrow().iter().map(|c| c.nombre.clone()));
+        let duenos = self.nombres_de_duenos();
         let con_enlace = self.edicion.borrow().as_ref().map(|e| e.borrador.tipo());
         self.ver(|e| {
             // Cambiar la lista de opciones no debe cambiar la elegida.
@@ -102,6 +105,9 @@ impl App {
             e.set_carpetas(textos_modelo(carpetas));
             e.set_tipo(tipo);
             e.set_carpeta(carpeta);
+            let dueno = e.get_dueno();
+            e.set_duenos(textos_modelo(duenos));
+            e.set_dueno(dueno);
             let campos = formulario::tipos_de_campo(con_enlace.unwrap_or(CipherType::Login));
             e.set_tipos_campo(textos_modelo(campos));
         });
@@ -129,10 +135,17 @@ impl App {
                 .collect();
             carpetas.sort_by_key(|c| sin_acentos(&c.nombre));
             let envios = s.envios().await?;
-            Ok((resumen, carpetas, faltan, envios, s.premium().await))
+            let compartido = (
+                s.organizaciones().await,
+                s.colecciones().await?,
+                s.normas().await,
+            );
+            let premium = s.premium().await;
+            Ok((resumen, carpetas, faltan, envios, premium, compartido))
         };
         self.tarea(trabajo, |app, r| match r {
-            Ok((lista, carpetas, faltan, envios, premium)) => {
+            Ok((lista, carpetas, faltan, envios, premium, (orgs, colecciones, normas))) => {
+                app.recibir_compartido(orgs, colecciones, normas);
                 app.recibir(lista, carpetas);
                 app.recibir_envios(envios);
                 app.ver(|e| {
@@ -188,6 +201,7 @@ impl App {
                 e.get_solo_favoritas(),
             )
         });
+        let dueno = self.dueno_elegido();
         let palabras: Vec<&str> = texto.split_whitespace().collect();
         let tipo = usize::try_from(tipo - 1).ok().and_then(|i| TIPOS.get(i));
         let filas: Vec<Fila> = lista
@@ -207,6 +221,7 @@ impl App {
                     .is_some_and(|c| Some(c.id) == r.carpeta),
             })
             .filter(|r| !favoritas || r.favorita)
+            .filter(|r| dueno.incluye(r))
             .filter(|r| palabras.iter().all(|p| r.buscable.contains(p)))
             .map(|r| Fila {
                 id: r.id.to_string().into(),
@@ -216,7 +231,7 @@ impl App {
                 carpeta: nombre_carpeta(r.carpeta).into(),
                 favorita: r.favorita,
                 adjuntos: r.adjuntos,
-                organizacion: r.organizacion,
+                organizacion: r.organizacion.is_some(),
                 usuario: r.usuario,
                 clave: r.clave,
             })
@@ -250,6 +265,7 @@ impl App {
                 e.set_texto_buscado("".into());
                 e.set_tipo(0);
                 e.set_carpeta(0);
+                e.set_dueno(0);
                 e.set_solo_favoritas(false);
             });
             app.filtrar();
@@ -341,7 +357,17 @@ impl App {
         let carpetas = self.carpetas.borrow();
         let carpeta = carpetas.iter().find(|c| Some(c.id) == v.folder_id);
         let carpeta = carpeta.map_or_else(|| t("noneFolder"), |c| c.nombre.clone());
-        let motivo = a.entrada.solo_lectura.map(textos::motivo);
+        let suspendida = v.organization_id.is_some_and(|o| !self.esta_activa(o));
+        let motivo = if suspendida {
+            Some(t("organizacionSuspendida"))
+        } else {
+            a.entrada.solo_lectura.map(textos::motivo)
+        };
+        let propio = !suspendida && a.entrada.solo_lo_propio();
+        let borrable = !suspendida && !v.partial && nucleo::se_puede_borrar(v);
+        let restaurable = !suspendida && !v.partial && nucleo::se_puede_restaurar(v);
+        let compartible = motivo.is_none() && self.se_puede_compartir(v);
+        let de_quien = self.de_quien(v);
         let antiguas = v.password_history.as_ref().map_or(0, Vec::len);
         let tipo = TIPOS[formulario::puesto_del_tipo(v.r#type)];
         self.ver(|e| {
@@ -353,6 +379,13 @@ impl App {
             e.set_borrada(v.deleted_date.is_some());
             e.set_archivada(v.archived_date.is_some());
             e.set_solo_lectura(motivo.unwrap_or_default().into());
+            e.set_solo_lo_propio(propio);
+            e.set_borrable(borrable);
+            e.set_restaurable(restaurable);
+            e.set_compartible(compartible);
+            e.set_clonable(v.view_password && !v.partial);
+            e.set_de_organizacion(v.organization_id.is_some());
+            e.set_de_quien(de_quien.into());
             e.set_cuantas_antiguas(if v.view_password { antiguas as i32 } else { 0 });
             e.set_secciones(ModelRc::new(VecModel::from(secciones)));
         });
@@ -510,8 +543,8 @@ impl App {
 
     pub fn a_la_papelera(&self) {
         let Some(id) = self.id_abierta() else { return };
-        let (dialogo, fija) = self.ver(|e| (e.get_dialogo(), e.get_solo_lectura()));
-        if self.edicion.borrow().is_some() || !dialogo.is_empty() || !fija.is_empty() {
+        let (dialogo, puede) = self.ver(|e| (e.get_dialogo(), e.get_borrable()));
+        if self.edicion.borrow().is_some() || !dialogo.is_empty() || !puede {
             return;
         }
         if self.abierta.borrow().as_ref().is_some_and(borrada) {
@@ -644,6 +677,7 @@ impl App {
         self.ver(|e| {
             e.set_seccion("todo".into());
             e.set_carpeta(puesto.map_or(0, |p| p as i32 + 2));
+            e.set_dueno(0);
         });
         self.filtrar();
     }

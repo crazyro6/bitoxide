@@ -1027,24 +1027,36 @@ fn guardar_sin_tocar_no_cambia_nada() {
         j.as_object_mut()
             .unwrap()
             .extend(r.as_object().unwrap().clone());
-        let v: nucleo::boveda::CipherView = serde_json::from_value(j).unwrap();
-        let mut b = formulario::Borrador::de(&v);
-        // Las carpetas que se conocen no incluyen la suya.
-        let carpetas = [];
-        let escrito: Vec<_> = b
-            .secciones(&carpetas, &|_| false)
-            .iter()
-            .flat_map(|s| s.campos.iter().collect::<Vec<_>>())
-            .map(|c| formulario::Escrito {
-                clave: c.clave.into(),
-                texto: c.valor.into(),
-                elegida: c.elegida,
-                marcado: c.marcado,
-            })
-            .collect();
-        b.aplicar(&escrito, &carpetas).unwrap();
-        let igual = |v: &nucleo::boveda::CipherView| serde_json::to_value(v).unwrap();
-        assert_eq!(igual(&b.sobre(&v)), igual(&v), "{:?}", v.r#type);
+        let mut v: nucleo::boveda::CipherView = serde_json::from_value(j).unwrap();
+        // Con las claves a la vista, y sin permiso para verlas.
+        for ver in [true, false] {
+            v.view_password = ver;
+            let mut b = formulario::Borrador::de(&v);
+            // Las carpetas que se conocen no incluyen la suya.
+            let sitio = formulario::Elegibles::default();
+            let secciones = b.secciones(&sitio, &|_| false);
+            let campos = secciones
+                .iter()
+                .flat_map(|s| s.campos.iter().collect::<Vec<_>>());
+            let escrito: Vec<_> = campos
+                .map(|c| formulario::Escrito {
+                    clave: c.clave.into(),
+                    texto: c.valor.into(),
+                    elegida: c.elegida,
+                    marcado: c.marcado,
+                })
+                .collect();
+            if !ver {
+                let secretos = [" con espacios ", "a\r\nb"];
+                let ocultos = escrito.iter().filter(|e| e.clave != "notas");
+                for e in ocultos {
+                    assert!(!secretos.contains(&&*e.texto), "{}", e.clave);
+                }
+            }
+            b.aplicar(&escrito, &sitio).unwrap();
+            let igual = |v: &nucleo::boveda::CipherView| serde_json::to_value(v).unwrap();
+            assert_eq!(igual(&b.sobre(&v)), igual(&v), "{:?}", v.r#type);
+        }
         // El detalle no ensena lo oculto y no falla con nada.
         for s in formulario::detalle(&v, &|_| false) {
             for d in s.datos.iter().filter(|d| d.clase == formulario::OCULTO) {
@@ -1261,3 +1273,5 @@ fn muchas_entradas() {
 
 #[path = "pruebas_compartir.rs"]
 mod compartir;
+#[path = "pruebas_organizaciones.rs"]
+mod organizaciones;

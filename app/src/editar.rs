@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use nucleo::boveda::{CipherId, FolderId};
+use nucleo::boveda::{CipherId, CipherView};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{
@@ -12,11 +12,6 @@ use crate::{
 };
 
 impl App {
-    fn carpetas_para_elegir(&self) -> Vec<(FolderId, String)> {
-        let todas = self.carpetas.borrow();
-        todas.iter().map(|c| (c.id, c.nombre.clone())).collect()
-    }
-
     /// Lo que hay escrito ahora mismo en el formulario.
     fn escrito(&self) -> Vec<Escrito> {
         let secciones = self.ver(|e| e.get_formulario());
@@ -68,7 +63,11 @@ impl App {
         let Some(tipo) = usize::try_from(tipo - 1).ok().and_then(|i| TIPOS.get(i)) else {
             return;
         };
+        if self.tipo_prohibido(tipo.0) {
+            return;
+        }
         self.si_no_hay_cambios(move |app| {
+            let (organizacion, colecciones) = app.dueno_de_lo_nuevo();
             // Se empieza en la carpeta que se esta mirando.
             let puesto = usize::try_from(app.ver(|e| e.get_carpeta()) - 2).ok();
             let carpeta = puesto.and_then(|p| app.carpetas.borrow().get(p).map(|c| c.id));
@@ -76,7 +75,10 @@ impl App {
             app.soltar_panel();
             app.ver(|e| e.set_seccion("todo".into()));
             app.filtrar();
-            app.empezar_edicion(None, Borrador::nuevo(tipo.0, carpeta, favorita));
+            let mut borrador = Borrador::nuevo(tipo.0, carpeta, favorita);
+            borrador.organizacion = organizacion;
+            borrador.colecciones = colecciones;
+            app.empezar_edicion(None, borrador, false);
         });
     }
 
@@ -84,19 +86,68 @@ impl App {
         if self.edicion.borrow().is_some() {
             return;
         }
+        let (fija, solo_lo_propio) = self.ver(|e| (e.get_solo_lectura(), e.get_solo_lo_propio()));
         let vista = {
             let abierta = self.abierta.borrow();
             let Some(a) = abierta.as_ref() else { return };
-            if a.entrada.solo_lectura.is_some() || a.entrada.vista.deleted_date.is_some() {
+            let se_puede = fija.is_empty() || solo_lo_propio;
+            if !se_puede || a.entrada.vista.deleted_date.is_some() {
                 return;
             }
             a.entrada.vista.clone()
         };
         let borrador = Borrador::de(&vista);
-        self.empezar_edicion(Some(vista), borrador);
+        self.empezar_edicion(Some(vista), borrador, solo_lo_propio);
     }
 
-    fn empezar_edicion(&self, antes: Option<nucleo::boveda::CipherView>, borrador: Borrador) {
+    /// Empieza una entrada nueva igual que la abierta. Las claves de acceso no se copian.
+    pub fn clonar(&self) {
+        let vista = {
+            let abierta = self.abierta.borrow();
+            let Some(a) = abierta.as_ref() else { return };
+            // Sin ver la clave no se puede copiar.
+            if a.entrada.vista.partial || !a.entrada.vista.view_password {
+                return;
+            }
+            a.entrada.vista.clone()
+        };
+        if self.edicion.borrow().is_some() || self.tipo_prohibido(vista.r#type) {
+            return;
+        }
+        let login = vista.login.as_ref();
+        let con_llaves = login
+            .and_then(|l| l.fido2_credentials.as_ref())
+            .is_some_and(|f| !f.is_empty());
+        let seguir = move |app: &Rc<App>| app.empezar_clon(&vista);
+        if con_llaves {
+            let texto = "passkeyNotCopiedAlert";
+            self.preguntar("passkeyNotCopied", texto, "clone", false, seguir);
+        } else {
+            seguir(&self.yo());
+        }
+    }
+
+    fn empezar_clon(&self, vista: &CipherView) {
+        let mut b = Borrador::copia_de(vista);
+        let sitio = self.elegibles();
+        let cabe = |o: &nucleo::OrganizationId| sitio.duenos.iter().any(|d| d.0 == Some(*o));
+        b.organizacion = vista.organization_id.filter(cabe);
+        b.colecciones = vista.collection_ids.clone();
+        b.colecciones
+            .retain(|c| sitio.colecciones.iter().any(|x| x.1 == *c));
+        if b.organizacion.is_none() {
+            (b.organizacion, b.colecciones) = self.dueno_de_lo_nuevo();
+        }
+        self.soltar_panel();
+        self.empezar_edicion(None, b, false);
+    }
+
+    /// Al cambiar de dueno cambian las carpetas compartidas que se pueden elegir.
+    pub fn dueno_cambiado(&self) {
+        self.cambiar_borrador(false, |_| {});
+    }
+
+    fn empezar_edicion(&self, antes: Option<CipherView>, borrador: Borrador, propio: bool) {
         let tipo = TIPOS[formulario::puesto_del_tipo(borrador.tipo())];
         let titulo = if antes.is_some() {
             "editItem"
@@ -106,6 +157,7 @@ impl App {
         *self.edicion.borrow_mut() = Some(Edicion {
             antes,
             borrador,
+            solo_lo_propio: propio,
             huella: String::new(),
         });
         self.poner_opciones();
@@ -124,9 +176,10 @@ impl App {
 
     /// Pinta el borrador. Las secciones que no cambian no se tocan.
     fn poner_formulario(&self, visible: &dyn Fn(&str) -> bool) {
-        let carpetas = self.carpetas_para_elegir();
+        let sitio = self.elegibles();
         let nuevas = match &*self.edicion.borrow() {
-            Some(e) => e.borrador.secciones(&carpetas, visible),
+            Some(e) if e.solo_lo_propio => vec![e.borrador.lo_propio(&sitio, visible)],
+            Some(e) => e.borrador.secciones(&sitio, visible),
             None => return,
         };
         let modelo = self.ver(|e| e.get_formulario());
@@ -153,9 +206,9 @@ impl App {
 
     /// Pasa lo escrito al borrador. Si algo esta mal lo dice y devuelve `false`.
     fn recoger(&self) -> bool {
-        let (escrito, carpetas) = (self.escrito(), self.carpetas_para_elegir());
+        let (escrito, sitio) = (self.escrito(), self.elegibles());
         let r = match &mut *self.edicion.borrow_mut() {
-            Some(e) => e.borrador.aplicar(&escrito, &carpetas),
+            Some(e) => e.borrador.aplicar(&escrito, &sitio),
             None => return false,
         };
         self.ver(|e| e.set_problema(r.clone().err().unwrap_or_default().into()));
@@ -253,13 +306,21 @@ impl App {
         {
             return self.volver_al_detalle();
         }
-        let (antes, despues, peticion) = {
+        let nada_personal = self.compartido.borrow().normas.nada_personal.is_some();
+        let (antes, despues, peticion, propio) = {
             let mut edicion = self.edicion.borrow_mut();
             let Some(e) = &mut *edicion else { return };
             let falta = if e.borrador.nombre.trim().is_empty() {
                 Some("nameRequired")
             } else if e.borrador.sin_llave() {
                 Some("faltaLlave")
+            } else if e.antes.is_none()
+                && e.borrador.organizacion.is_some()
+                && e.borrador.colecciones.is_empty()
+            {
+                Some("faltaCompartida")
+            } else if e.antes.is_none() && e.borrador.organizacion.is_none() && nada_personal {
+                Some("personalOwnershipSubmitError")
             } else {
                 None
             };
@@ -268,23 +329,29 @@ impl App {
             }
             e.borrador.limpiar();
             let despues = e.antes.as_ref().map(|a| e.borrador.sobre(a));
-            (e.antes.clone(), despues, e.borrador.peticion())
+            let peticion = e.borrador.peticion();
+            (e.antes.clone(), despues, peticion, e.solo_lo_propio)
+        };
+        let nueva = |vista| nucleo::Entrada {
+            vista,
+            solo_lectura: None,
         };
         self.con_sesion(
-            |s| async move {
+            move |s| async move {
                 match (antes, despues) {
-                    (Some(a), Some(d)) => s.editar(&a, d).await.map(|v| (v, "editedItem")),
-                    _ => s.crear(peticion).await.map(|v| (v, "addedItem")),
+                    (Some(a), Some(d)) if propio => {
+                        let id = a.id.ok_or(nucleo::Fallo::NoExiste)?;
+                        s.cambiar_lo_propio(id, d.folder_id, d.favorite).await?;
+                        Ok((s.entrada(id).await?, "editedItem"))
+                    }
+                    (Some(a), Some(d)) => s.editar(&a, d).await.map(|v| (nueva(v), "editedItem")),
+                    _ => s.crear(peticion).await.map(|v| (nueva(v), "addedItem")),
                 }
             },
-            |app, (v, aviso)| {
+            |app, (entrada, aviso)| {
                 app.edicion.take();
                 app.avisar(&t(aviso));
-                if let Some(id) = v.id {
-                    let entrada = nucleo::Entrada {
-                        vista: v,
-                        solo_lectura: None,
-                    };
+                if let Some(id) = entrada.vista.id {
                     app.ensenar(id, entrada);
                 }
                 app.recargar();
