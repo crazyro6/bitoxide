@@ -184,7 +184,7 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 
 **Falta a propósito:**
 
-- Fase 3: editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
+- Fase 3: editar entradas de organizaciones, iconos de los sitios y más idiomas (ya hechos) y alias de correo (pendiente).
 - Fase 4: icono junto al reloj, Windows Hello, bloqueo al bloquear Windows y extensión del navegador.
 
 **Sin comprobar o por pulir:**
@@ -244,7 +244,7 @@ Distinto de la oficial, o pendiente:
 
 Distinto de la oficial, o pendiente:
 
-- **Sin probar:** nada de esto con bitwarden.com, ni las llaves con una de verdad.
+- **Sin probar:** nada de esto con bitwarden.com, ni las llaves con una de verdad. Tampoco el SSO de punta a punta en un navegador: la página del servidor de pruebas se abre bien con nuestro enlace, pero no sigue sin `https`; el resto del camino se probó con un programa que hace de navegador.
 - **Duo:** solo vuelve por enlaces `bitwarden://`. Pasa a la fase 4.
 - **Cuentas de empresa sin contraseña maestra** (dispositivos de confianza o servidor de claves): no se pueden abrir. El programa lo dice.
 - Entrar con una llave de acceso en vez de la contraseña no está.
