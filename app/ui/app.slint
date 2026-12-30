@@ -4,7 +4,7 @@ import { Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
 import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
-import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca } from "dialogos.slint";
+import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
 
 export { Estado, Acciones, Textos, Tema }
 
@@ -44,6 +44,9 @@ export component Ventana inherits Window {
                 MenuItem { title: Textos.t("typePassport"); enabled: root.libre; activated => { Acciones.nueva(8); } }
             }
             MenuItem { title: Textos.t("newFolder"); enabled: root.libre; activated => { Acciones.carpeta-nueva(); } }
+            MenuSeparator { }
+            MenuItem { title: Textos.t("importData"); enabled: root.libre; activated => { Acciones.importar-abrir(); } }
+            MenuItem { title: Textos.t("exportarTitulo"); enabled: root.libre; activated => { Acciones.exportar-abrir(); } }
             MenuSeparator { }
             MenuItem { title: Textos.t("syncNow"); enabled: root.libre; activated => { Acciones.sincronizar(); } }
             MenuSeparator { }
@@ -124,6 +127,10 @@ export component Ventana inherits Window {
         if Estado.dialogo == "huella": DialogoHuella { }
         if Estado.dialogo == "solicitud": DialogoSolicitud { }
         if Estado.dialogo == "acerca": DialogoAcerca { }
+        if Estado.dialogo == "exportar": DialogoExportar { }
+        if Estado.dialogo == "importar": DialogoImportar { }
+        if Estado.dialogo == "trabajando": DialogoTrabajando { }
+        if Estado.dialogo == "resultado": DialogoResultado { }
         if Estado.aviso != "": Rectangle {
             y: root.height - 90px;
             height: 44px;

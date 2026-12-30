@@ -289,6 +289,188 @@ impl Mesa {
     }
 }
 
+/// Lo que dice el dialogo del final.
+fn resultado(m: &Mesa) -> String {
+    let l: Vec<String> = m.e().get_resultado().iter().map(Into::into).collect();
+    l.join("\n")
+}
+
+/// Importar de un navegador, copia cifrada, abrirla otra vez, y todo lo que puede salir mal.
+#[test]
+#[ignore = "necesita el servidor de pruebas"]
+fn copias() {
+    let m = Mesa::nueva("copias");
+    let (_, clave) = m.dentro();
+    m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
+    let a = Acciones::get(&m.v);
+    let archivo = |nombre: &str, texto: &str| -> PathBuf {
+        let ruta = m.carpeta.join(nombre);
+        std::fs::write(&ruta, texto).unwrap();
+        ruta
+    };
+    let elegir = |ruta: &Path| {
+        *m.app.archivo_de_prueba.borrow_mut() = Some(ruta.to_owned());
+        m.pulsar("Elegir archivo");
+        m.esperar("leido", |m| !m.e().get_ocupado());
+    };
+    a.invoke_carpeta_guardar("Casa".into());
+    m.esperar("carpeta", |m| {
+        m.e().get_lista_carpetas().iter().count() == 1
+    });
+    m.quitar_avisos();
+
+    // Un archivo que no sirve, uno roto y cerrar la ventana de elegir. Nada cambia.
+    a.invoke_importar_abrir();
+    m.quieto(50);
+    m.foto("importar");
+    m.pulsar("Elegir archivo");
+    m.esperar("cancelado", |m| !m.e().get_ocupado());
+    assert_eq!(
+        (m.e().get_problema(), m.e().get_importar_paso()),
+        ("".into(), 0)
+    );
+    elegir(&archivo("fotos.csv", "a,b\n1,2\n"));
+    assert!(m.e().get_problema().starts_with("Este archivo no es de"));
+    elegir(&archivo(
+        "roto.csv",
+        "name,url,username,password\nx,y,z,\"sin cerrar\n",
+    ));
+    assert!(
+        m.e().get_problema().contains("línea 2"),
+        "{}",
+        m.e().get_problema()
+    );
+
+    // De Chrome, con una linea que no cuadra, a una carpeta.
+    let chrome = "name,url,username,password,note\n\
+        Uno,https://uno.test/,ana,\"c,1\",\n\
+        Dos,https://dos.test/,eva,c2,nota\n\
+        Tres,https://tres.test/,x,y,z,sobra\n";
+    elegir(&archivo("Contraseñas de Chrome.csv", chrome));
+    assert_eq!(
+        (m.e().get_importar_paso(), m.e().get_importar_cuantas()),
+        (2, 2)
+    );
+    assert!(m.hay("Chrome o parecido · Elementos: 2 · Carpetas: 0"));
+    assert!(m.hay("la línea 4 tiene más datos que columnas"));
+    m.foto("importar-resumen");
+    m.e().set_importar_destino(1);
+    m.pulsar("Importar");
+    m.esperar("importado", |m| m.e().get_dialogo() == "resultado");
+    assert!(m.e().get_resultado_bien());
+    let r = resultado(&m);
+    assert!(
+        r.contains("importados: 2") && r.contains("no se han podido leer: 1"),
+        "{r}"
+    );
+    assert!(r.contains("No olvides eliminar") && r.contains("Contraseñas de Chrome.csv"));
+    m.foto("importado");
+    m.pulsar("Aceptar");
+    m.esperar("en la lista", |m| m.nombres() == ["Dos", "Uno"]);
+    assert!(m.e().get_filas().iter().all(|f| f.carpeta == "Casa"));
+
+    // Copia cifrada. Primero, lo que no deja seguir.
+    let copia = m.carpeta.join("copia.json");
+    let exportar = |una: &str, otra: &str| {
+        a.invoke_exportar_abrir();
+        m.quieto(50);
+        m.escribir("Contraseña del archivo", una);
+        m.escribir("Confirma la contraseña del archivo", otra);
+        m.pulsar("Exportar");
+    };
+    exportar("", "");
+    assert_eq!(m.e().get_problema(), "Falta la contraseña del archivo.");
+    m.foto("exportar");
+    exportar("ñ1", "ñ2");
+    assert!(m.e().get_problema().contains("no coinciden"));
+    exportar("ñ1", "ñ1");
+    assert_eq!(m.e().get_dialogo(), "clave");
+    m.escribir("Contraseña maestra", "no es esta");
+    m.pulsar("Aceptar");
+    m.esperar("no pasa", |m| m.e().get_problema() != "");
+    assert_eq!(m.e().get_dialogo(), "clave");
+    assert!(!copia.exists());
+    // Sin elegir sitio no se escribe nada.
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Aceptar");
+    m.esperar("cancelado", |m| m.e().get_dialogo() == "");
+    assert!(!m.e().get_ocupado());
+    exportar("ñ1", "ñ1");
+    *m.app.archivo_de_prueba.borrow_mut() = Some(copia.clone());
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Aceptar");
+    m.esperar("exportado", |m| m.e().get_dialogo() == "resultado");
+    let r = resultado(&m);
+    assert!(m.e().get_resultado_bien(), "{r}");
+    assert!(
+        r.contains("Elementos: 2 · Carpetas: 1") && r.contains("copia.json"),
+        "{r}"
+    );
+    m.foto("exportado");
+    m.pulsar("Aceptar");
+    let texto = std::fs::read_to_string(&copia).unwrap();
+    assert!(texto.contains("passwordProtected") && !texto.contains("uno.test"));
+
+    // Se abre con su contrasena. La carpeta no se repite.
+    a.invoke_importar_abrir();
+    m.quieto(50);
+    elegir(&copia);
+    assert_eq!(m.e().get_importar_paso(), 1);
+    m.escribir("Contraseña del archivo", "otra");
+    m.pulsar("Continuar");
+    m.esperar("clave mala", |m| m.e().get_problema() != "");
+    m.foto("importar-clave");
+    m.escribir("Contraseña del archivo", "ñ1");
+    m.pulsar("Continuar");
+    m.esperar("abierta", |m| m.e().get_importar_paso() == 2);
+    m.pulsar("Importar");
+    m.esperar("importado", |m| m.e().get_dialogo() == "resultado");
+    m.pulsar("Aceptar");
+    m.esperar("dobles", |m| m.nombres() == ["Dos", "Dos", "Uno", "Uno"]);
+    assert_eq!(m.e().get_lista_carpetas().iter().count(), 1);
+
+    // Sin cifrar avisa, y dice lo que no cabe. Un sitio imposible no deja nada a medias.
+    let id = m.e().get_filas().row_data(0).unwrap().id;
+    a.invoke_ver(id);
+    m.esperar("abierta", |m| m.e().get_panel() == "ver");
+    a.invoke_a_la_papelera();
+    a.invoke_confirmar();
+    m.esperar("a la papelera", |m| m.nombres().len() == 3);
+    for (ruta, bien) in [("no/existe/a.csv", false), ("claro.csv", true)] {
+        a.invoke_exportar_abrir();
+        m.e().set_exportar_formato(2);
+        m.quieto(50);
+        if bien {
+            m.foto("exportar-csv");
+        }
+        m.pulsar("Exportar");
+        *m.app.archivo_de_prueba.borrow_mut() = Some(m.carpeta.join(ruta));
+        m.escribir("Contraseña maestra", &clave);
+        m.pulsar("Aceptar");
+        m.esperar("fin", |m| m.e().get_dialogo() == "resultado");
+        assert_eq!(m.e().get_resultado_bien(), bien, "{}", resultado(&m));
+        if bien {
+            assert!(resultado(&m).contains("Elementos de la papelera: 1"));
+        }
+        m.pulsar("Aceptar");
+    }
+    assert!(
+        std::fs::read_to_string(m.carpeta.join("claro.csv"))
+            .unwrap()
+            .contains("\"c,1\"")
+    );
+
+    // Al bloquear no queda nada del archivo en la app.
+    a.invoke_importar_abrir();
+    m.quieto(50);
+    elegir(&m.carpeta.join("claro.csv"));
+    assert!(m.app.importando.borrow().is_some());
+    a.invoke_bloquear();
+    m.esperar("bloqueada", |m| m.e().get_pantalla() == "bloqueo");
+    assert!(m.app.importando.borrow().is_none());
+    assert_eq!(m.e().get_importar_resumen().iter().count(), 0);
+}
+
 /// Un dia normal: entrar, crear, copiar, editar, buscar, carpetas, papelera, bloquear y salir.
 #[test]
 #[ignore = "necesita el servidor de pruebas"]

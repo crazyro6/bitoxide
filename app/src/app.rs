@@ -26,6 +26,7 @@ use crate::{
     Acciones, Estado, Textos, Ventana,
     ajustes::{Ajustes, Hueco},
     boveda::Resumen,
+    copias::Importando,
     formulario::Borrador,
     sistema,
     sistema::Portapapeles,
@@ -60,6 +61,7 @@ pub struct App {
     pub generador_para: RefCell<String>,
     pub ultima_generada: RefCell<Option<slint::SharedString>>,
     pub solicitud: RefCell<Option<Solicitud>>,
+    pub importando: RefCell<Option<Importando>>,
 
     /// Cambia al bloquear o cerrar: lo que llegue de antes se tira.
     pub epoca: Cell<u64>,
@@ -68,6 +70,8 @@ pub struct App {
     pub tanda: Cell<u32>,
     /// En las pruebas, las paginas se apuntan aqui en vez de abrirse.
     pub webs_abiertas: RefCell<Option<Vec<String>>>,
+    /// En las pruebas, el archivo que se elige.
+    pub archivo_de_prueba: RefCell<Option<PathBuf>>,
     /// Escala que hemos puesto y la parte de ella que es zoom.
     escala: Cell<f32>,
     zoom_puesto: Cell<f32>,
@@ -130,10 +134,12 @@ impl App {
             generador_para: RefCell::default(),
             ultima_generada: RefCell::default(),
             solicitud: RefCell::default(),
+            importando: RefCell::default(),
             epoca: Cell::new(0),
             actividad: Cell::new(sistema::reloj()),
             tanda: Cell::new(0),
             webs_abiertas: RefCell::new(en_pruebas.then(Vec::new)),
+            archivo_de_prueba: RefCell::default(),
             escala: Cell::new(0.),
             zoom_puesto: Cell::new(1.),
             reloj: Timer::default(),
@@ -543,6 +549,12 @@ impl App {
             on_guardar_ajustes => cambiar_ajustes(),
             on_ver_huella => ver_huella(),
             on_contestar => contestar(si),
+            on_exportar_abrir => exportar_abrir(),
+            on_exportar => exportar(clave, repetida),
+            on_importar_abrir => importar_abrir(),
+            on_importar_elegir => importar_elegir(),
+            on_importar_clave => importar_clave(clave),
+            on_importar => importar(),
             on_zoom => cambiar_zoom(paso),
             on_pantalla_completa => pantalla_completa(),
             on_minimizar => minimizar(),

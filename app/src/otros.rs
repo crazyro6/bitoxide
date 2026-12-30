@@ -25,6 +25,7 @@ impl App {
         self.pregunta.take();
         self.tras_clave.take();
         self.solicitud.take();
+        self.importando.take();
         self.ultima_generada.take();
         self.generador_para.take();
         self.lista.borrow_mut().clear();
@@ -43,6 +44,9 @@ impl App {
             e.set_carpeta(0);
             e.set_solo_favoritas(false);
             e.set_generado("".into());
+            e.set_resultado(ModelRc::default());
+            e.set_importar_resumen(ModelRc::default());
+            e.set_importar_omitidas(ModelRc::default());
             e.set_generadas(ModelRc::default());
             e.set_huella("".into());
             e.set_texto_carpeta("".into());
@@ -77,6 +81,12 @@ impl App {
     pub fn cancelar(&self) {
         let dialogo = self.ver(|e| e.get_dialogo());
         match &*dialogo {
+            // Ya esta en marcha: no se puede parar a medias.
+            "trabajando" if self.ver(|e| e.get_ocupado()) => return,
+            "importar" => {
+                self.importando.take();
+                self.ver(|e| e.set_ocupado(false));
+            }
             "generador" => {
                 // Queda en el historial lo ultimo que se vio, por si se copio a mano.
                 self.recordar_generado();

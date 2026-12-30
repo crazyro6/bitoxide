@@ -8,7 +8,7 @@ use std::{
     },
 };
 
-use nucleo::Fallo;
+use nucleo::{ArchivoMalo, Fallo};
 
 type Tabla = HashMap<&'static str, &'static str>;
 
@@ -52,6 +52,16 @@ pub fn fallo(f: &Fallo) -> String {
         Fallo::EnUso => t("falloEnUso"),
         Fallo::Rechazado(m) if m.contains("invalid_client") => t("claveApiMal").to_owned(),
         Fallo::Rechazado(m) => format!("{} {m}", t("falloRechazado")),
+        Fallo::Archivo(m) => match m {
+            ArchivoMalo::Desconocido => t("archivoDesconocido"),
+            ArchivoMalo::Codificacion => t("archivoCodificacion"),
+            ArchivoMalo::Linea(l) => t("archivoLinea").replace("$N$", &l.to_string()),
+            ArchivoMalo::Clave => t("invalidFilePassword"),
+            ArchivoMalo::Cifrado => t("importUnsupportedKdfSettings"),
+            ArchivoMalo::OtraCuenta => t("archivoOtraCuenta"),
+            ArchivoMalo::Danado => t("archivoDanado"),
+        },
+        Fallo::Incierto => t("importarIncierto"),
         Fallo::Otro(e) => format!("{} {e:#}", t("falloOtro")),
     }
 }
@@ -98,6 +108,8 @@ mod pruebas {
             .collect();
         assert!(faltan.is_empty(), "{faltan:?}");
         for v in ES.values().chain(EN.values()) {
+            // Estos los rellenan `copias.rs` y este archivo.
+            let v = v.replace("$N$", "").replace("$FILENAME$", "");
             assert!(!v.contains('$'), "queda un hueco sin rellenar: {v}");
         }
     }

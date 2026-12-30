@@ -24,6 +24,13 @@ pub struct Entrada {
     pub solo_lectura: Option<&'static str>,
 }
 
+impl Entrada {
+    /// Le faltan datos que no se pueden descifrar.
+    pub(crate) fn danada(&self) -> bool {
+        self.solo_lectura == Some(DANADA)
+    }
+}
+
 #[derive(Debug)]
 pub struct Carpeta {
     pub vista: FolderView,

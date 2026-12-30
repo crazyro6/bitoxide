@@ -73,6 +73,87 @@ impl Portapapeles {
     }
 }
 
+/// Que se le pide a la ventana de Windows de elegir archivos.
+pub enum Elegir {
+    Abrir,
+    Guardar {
+        nombre: String,
+        extension: &'static str,
+    },
+}
+
+/// Nuestra ventana, si es la que se esta usando. Hay que llamarla desde el hilo de la interfaz.
+#[cfg(windows)]
+pub fn ventana_activa() -> isize {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
+    // SAFETY: no recibe nada.
+    (unsafe { GetActiveWindow() }) as isize
+}
+
+#[cfg(not(windows))]
+pub fn ventana_activa() -> isize {
+    0
+}
+
+/// Espera a que se elija un archivo. Mientras tanto `ventana` no admite clics.
+#[cfg(windows)]
+pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::UI::Controls::Dialogs::{
+        GetOpenFileNameW, GetSaveFileNameW, OFN_DONTADDTORECENT, OFN_EXPLORER, OFN_FILEMUSTEXIST,
+        OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    };
+    let ancho = |t: &str| -> Vec<u16> { t.encode_utf16().chain([0]).collect() };
+    let mut ruta = vec![0u16; 32 * 1024];
+    let (filtro, extension, mas) = match que {
+        Elegir::Abrir => (
+            "*.json;*.csv\0*.json;*.csv\0*.*\0*.*\0".to_owned(),
+            "",
+            OFN_FILEMUSTEXIST,
+        ),
+        Elegir::Guardar { nombre, extension } => {
+            for (d, l) in ruta.iter_mut().zip(nombre.encode_utf16()) {
+                *d = l;
+            }
+            let filtro = format!("*.{extension}\0*.{extension}\0");
+            (filtro, *extension, OFN_OVERWRITEPROMPT)
+        }
+    };
+    let (filtro, extension) = (ancho(&filtro), ancho(extension));
+    let mut o = OPENFILENAMEW {
+        lStructSize: u32::try_from(size_of::<OPENFILENAMEW>()).ok()?,
+        hwndOwner: ventana as _,
+        lpstrFilter: filtro.as_ptr(),
+        lpstrFile: ruta.as_mut_ptr(),
+        nMaxFile: u32::try_from(ruta.len()).ok()?,
+        lpstrDefExt: extension.as_ptr(),
+        Flags: OFN_EXPLORER
+            | OFN_NOCHANGEDIR
+            | OFN_DONTADDTORECENT
+            | OFN_HIDEREADONLY
+            | OFN_PATHMUSTEXIST
+            | mas,
+        ..Default::default()
+    };
+    // SAFETY: todos los punteros son de textos terminados en cero que viven hasta el final.
+    let bien = unsafe {
+        match que {
+            Elegir::Abrir => GetOpenFileNameW(&mut o),
+            Elegir::Guardar { .. } => GetSaveFileNameW(&mut o),
+        }
+    };
+    if bien == 0 {
+        return None;
+    }
+    let largo = ruta.iter().position(|l| *l == 0)?;
+    Some(std::ffi::OsString::from_wide(&ruta[..largo]).into())
+}
+
+#[cfg(not(windows))]
+pub fn elegir_archivo(_: isize, _: &Elegir) -> Option<std::path::PathBuf> {
+    None
+}
+
 /// Tiempo desde la ultima tecla o movimiento de raton, si nuestra ventana esta delante.
 #[cfg(windows)]
 pub fn sin_tocar() -> Option<Duration> {

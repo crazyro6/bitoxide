@@ -17,3 +17,9 @@ Los pasos `oficial_` van en orden. `NUCLEO_OFICIAL` es la carpeta de intercambio
 ## Con la cuenta de prueba de bitwarden.com
 
 `cargo run --example comprobar_cuenta` pide la clave API y la contraseña, y borra lo que crea.
+
+## Archivos de `oficiales`
+
+- `cuenta-v1.json` y `cuenta-v2.json`: sacados de `libs/importer/src/importers/spec-data/bitwarden-json/account-encrypted-v*.json.ts`, en github.com/bitwarden/clients (GPL-3.0). La cuenta y las claves privadas que contienen son sus ejemplos públicos, no de nadie.
+- `openssl-*.json`: hechos con `con_openssl.sh`, sin nuestro código.
+- `abrir_con_openssl.sh copia.json contraseña`: abre una copia nuestra solo con OpenSSL.

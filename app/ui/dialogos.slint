@@ -236,3 +236,90 @@ export component DialogoAcerca inherits Caja {
     Text { text: Textos.t("version") + " " + Estado.version; color: Tema.texto; }
     Text { text: Textos.t("acercaTexto"); color: Tema.suave; wrap: word-wrap; }
 }
+
+export component DialogoExportar inherits Caja {
+    titulo: Textos.t("exportarTitulo");
+    ancho: 520px;
+    property <bool> con-clave: Estado.exportar-formato == 0 && Estado.exportar-tipo == 0;
+    function seguir() { Acciones.exportar(con-clave ? clave.text : "", con-clave ? otra.text : ""); }
+    Etiqueta { text: Textos.t("fileFormat"); }
+    ComboBox { model: [Textos.t("formatoCifrado"), Textos.t("formatoJson"), Textos.t("formatoCsv")]; current-index <=> Estado.exportar-formato; accessible-label: Textos.t("fileFormat"); selected => { Estado.problema = ""; } }
+    if Estado.exportar-formato == 0: Etiqueta { text: Textos.t("exportTypeHeading"); }
+    if Estado.exportar-formato == 0: ComboBox { model: [Textos.t("passwordProtected"), Textos.t("soloEstaCuenta")]; current-index <=> Estado.exportar-tipo; accessible-label: Textos.t("exportTypeHeading"); selected => { Estado.problema = ""; } }
+    Text { text: Estado.exportar-formato == 1 ? Textos.t("exportarJson") : Estado.exportar-formato == 2 ? Textos.t("exportarCsv") : Estado.exportar-tipo == 0 ? Textos.t("exportarConClave") : Textos.t("exportarDeLaCuenta"); color: Estado.exportar-formato == 0 ? Tema.suave : Tema.peligro; wrap: word-wrap; accessible-role: text; }
+    VerticalLayout {
+        visible: root.con-clave;
+        height: root.con-clave ? self.preferred-height : 0px;
+        spacing: 6px;
+        Etiqueta { text: Textos.t("filePassword"); }
+        clave := LineEdit { input-type: InputType.password; enabled: root.con-clave; accessible-label: Textos.t("filePassword"); accepted => { otra.focus(); } }
+        Etiqueta { text: Textos.t("confirmFilePassword"); }
+        otra := LineEdit { input-type: InputType.password; enabled: root.con-clave; accessible-label: Textos.t("confirmFilePassword"); accepted => { root.seguir(); } }
+    }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("exportNoun"); principal: true; clicked => { root.seguir(); } }
+    }
+}
+
+component Lineas inherits VerticalLayout {
+    in property <[string]> lineas;
+    spacing: 6px;
+    for l in lineas: Text { text: l; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+}
+
+component ClaveArchivo inherits VerticalLayout {
+    spacing: 14px;
+    Text { text: Textos.t("importarPideClave"); color: Tema.texto; wrap: word-wrap; }
+    clave := LineEdit { input-type: InputType.password; accessible-label: Textos.t("filePassword"); placeholder-text: Textos.t("filePassword"); accepted => { Acciones.importar-clave(self.text); } }
+    init => { clave.focus(); }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("continue"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.importar-clave(clave.text); } }
+    }
+}
+
+export component DialogoImportar inherits Caja {
+    titulo: Textos.t("importData");
+    ancho: 540px;
+    if Estado.importar-archivo != "": Text { text: Estado.importar-archivo; color: Tema.texto; font-weight: 600; overflow: elide; accessible-role: text; }
+    if Estado.importar-paso == 0: Text { text: Textos.t("importarExplica"); color: Tema.texto; wrap: word-wrap; }
+    if Estado.importar-paso == 0: Text { text: Textos.t("importarComo"); color: Tema.suave; wrap: word-wrap; }
+    if Estado.importar-paso == 2: Lineas { lineas: Estado.importar-resumen; }
+    if Estado.importar-paso == 2 && Estado.importar-omitidas.length > 0: Text { text: Textos.t("importPartialErrorDescription"); color: Tema.peligro; wrap: word-wrap; accessible-role: text; }
+    if Estado.importar-paso == 2 && Estado.importar-omitidas.length > 0: ListView {
+        height: min(150px, Estado.importar-omitidas.length * 26px);
+        for l in Estado.importar-omitidas: Rectangle { height: 26px; Text { x: 0px; width: parent.width; text: l; color: Tema.texto; overflow: elide; accessible-role: text; } }
+    }
+    if Estado.importar-paso == 2 && Estado.importar-cuantas > 0: Etiqueta { text: Textos.t("importarDestino"); }
+    if Estado.importar-paso == 2 && Estado.importar-cuantas > 0: ComboBox { model: Estado.importar-destinos; current-index <=> Estado.importar-destino; accessible-label: Textos.t("importarDestino"); }
+    if Estado.importar-paso == 2 && Estado.importar-cuantas > 0: Text { text: Textos.t("importarRepetidas"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+    if Estado.importar-paso == 1: ClaveArchivo { }
+    if Estado.importar-paso != 1: Problema { texto: Estado.problema; }
+    if Estado.importar-paso != 1: HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        if Estado.importar-paso == 0: Boton { texto: Textos.t("chooseFileSentenceCase"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.importar-elegir(); } }
+        if Estado.importar-paso == 2: Boton { texto: Textos.t("importNoun"); principal: true; activo: !Estado.ocupado && Estado.importar-cuantas > 0; clicked => { Acciones.importar(); } }
+    }
+}
+
+export component DialogoTrabajando inherits Caja {
+    titulo: Estado.resultado-titulo;
+    Text { text: Textos.t("espera"); color: Tema.texto; accessible-role: text; accessible-live-region: polite; }
+}
+
+export component DialogoResultado inherits Caja {
+    titulo: Estado.resultado-titulo;
+    ancho: 540px;
+    if Estado.resultado-bien: Lineas { lineas: Estado.resultado; }
+    if !Estado.resultado-bien: Lineas { lineas: Estado.resultado; }
+    HorizontalLayout { alignment: end; Boton { texto: Textos.t("ok"); principal: true; clicked => { Acciones.cancelar(); } } }
+}

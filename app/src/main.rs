@@ -4,6 +4,7 @@
 mod ajustes;
 mod app;
 mod boveda;
+mod copias;
 mod editar;
 mod entrar;
 mod formulario;

@@ -139,6 +139,23 @@ export global Estado {
     in-out property <bool> encima;
     in-out property <string> version;
 
+    // Exportar e importar
+    /// 0 JSON cifrado, 1 JSON, 2 CSV
+    in-out property <int> exportar-formato;
+    /// 0 con contrasena, 1 solo para esta cuenta
+    in-out property <int> exportar-tipo;
+    /// 0 elegir archivo, 1 su contrasena, 2 revisar
+    in-out property <int> importar-paso;
+    in-out property <string> importar-archivo;
+    in-out property <[string]> importar-resumen;
+    in-out property <[string]> importar-omitidas;
+    in-out property <[string]> importar-destinos;
+    in-out property <int> importar-destino;
+    in-out property <int> importar-cuantas;
+    in-out property <string> resultado-titulo;
+    in-out property <bool> resultado-bien;
+    in-out property <[string]> resultado;
+
     // Otro dispositivo pide entrar
     in-out property <string> solicitud-huella;
     in-out property <string> solicitud-equipo;
@@ -206,6 +223,14 @@ export global Acciones {
     callback guardar-ajustes();
     callback ver-huella();
     callback contestar(bool);
+
+    // Exportar e importar
+    callback exportar-abrir();
+    callback exportar(string, string);
+    callback importar-abrir();
+    callback importar-elegir();
+    callback importar-clave(string);
+    callback importar();
 
     // Ventana
     callback zoom(int);

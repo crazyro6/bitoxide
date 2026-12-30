@@ -13,6 +13,7 @@ mod acceso;
 #[cfg(any(test, feature = "pruebas"))]
 pub mod alta;
 mod avisos;
+mod copias;
 mod entradas;
 mod fallo;
 mod fichas;
@@ -28,8 +29,12 @@ pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
 pub use avisos::{Aviso, Escucha};
 pub use bitwarden_core::UserId;
 pub use bitwarden_vault as boveda;
+pub use copias::{
+    Exportacion, Formato, Fuera, Importacion, Importado, Lectura, Motivo, Omitida, Origen,
+    guardar_archivo, leer_texto,
+};
 pub use entradas::{Carpeta, Entrada, Lista};
-pub use fallo::{Fallo, Resultado};
+pub use fallo::{ArchivoMalo, Fallo, Resultado};
 pub use nucleo::{CuentaGuardada, Nucleo};
 pub use servidor::Servidor;
 pub use sesion::{Sesion, Sincronizacion};

@@ -26,8 +26,30 @@ pub enum Fallo {
     EnUso,
     #[error("el servidor lo rechaza: {0}")]
     Rechazado(String),
+    #[error("el archivo no sirve: {0:?}")]
+    Archivo(ArchivoMalo),
+    /// Se corto la conexion al importar y no se ha podido comprobar que ha pasado.
+    #[error("no se sabe si se ha importado: hay que mirarlo antes de repetir")]
+    Incierto,
     #[error("{0:#}")]
     Otro(anyhow::Error),
+}
+
+/// Que le pasa a un archivo que se quiere importar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArchivoMalo {
+    /// No es de ningun programa que sepamos leer.
+    Desconocido,
+    /// No es texto, o usa una codificacion antigua.
+    Codificacion,
+    /// Una linea del CSV esta mal.
+    Linea(usize),
+    Clave,
+    /// Los ajustes de cifrado se salen de lo que usa Bitwarden.
+    Cifrado,
+    /// Esta cifrado con la clave de otra cuenta.
+    OtraCuenta,
+    Danado,
 }
 
 impl Fallo {

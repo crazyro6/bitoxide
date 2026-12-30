@@ -184,7 +184,7 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 
 **Falta a propósito:**
 
-- Fase 3: importar y exportar, Send, abrir adjuntos (se ve el nombre), archivar, varias cuentas, editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
+- Fase 3: Send, abrir adjuntos (se ve el nombre), archivar, varias cuentas, editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
 - Fase 4: icono junto al reloj, Windows Hello, bloqueo al bloquear Windows y extensión del navegador.
 
 **Sin comprobar o por pulir:**
@@ -198,8 +198,22 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 ### Fase 3. Igualar funciones
 - Adjuntos, Send, archivo, varias cuentas, organizaciones y colecciones.
 - SSO y los métodos 2FA restantes.
-- Exportar e importar. Los importadores se portan uno a uno con rust-anything, empezando por Chrome, Firefox, Edge, LastPass y Bitwarden.
+- Exportar e importar. Hechos los de Bitwarden, Chrome (y Edge, Brave, Opera y Vivaldi), Firefox, Safari y LastPass; el resto, uno a uno.
 - Todos los ajustes y el resto de idiomas.
+
+#### Hecho: exportar e importar (30-12-2026)
+
+- **Exportar** a JSON, CSV y JSON cifrado, con contraseña propia o solo para esta cuenta. Pide la contraseña maestra, vuelve a abrir la copia cifrada antes de darla por buena y dice qué no va en el archivo.
+- **Importar** reconoce el programa solo. Enseña qué hay y qué no se puede leer antes de tocar la cuenta. Va todo en un envío: o entra entero o no entra nada.
+- **Comprobado con algo que no es nuestro:** se abren los archivos de prueba de la app oficial, y los cifrados con OpenSSL se abren aquí y al revés. Falta importar una de nuestras copias en la app oficial.
+- **Importadores hechos a mano**, sin rust-anything: son cortos y no compensaba. Queda como opción para los largos.
+
+Distinto de la oficial, o pendiente:
+
+- No se elige el programa de origen en una lista.
+- Una entrada con un dato que no se entiende se deja fuera y se avisa.
+- No está el ZIP con adjuntos: irá con los adjuntos. Tampoco pegar el contenido, ni KeePass, 1Password y los demás.
+- No se busca si lo importado ya existía; la oficial tampoco.
 
 **Terminada cuando** la lista de funciones de la app oficial esté completa o cada ausencia esté anotada.
 

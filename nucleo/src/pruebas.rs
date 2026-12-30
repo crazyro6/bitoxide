@@ -1557,3 +1557,262 @@ fn generador_y_codigos() {
         assert_eq!(local().nombre(), "127.0.0.1:8087");
     });
 }
+
+/// Lo exportado, ordenado y sin lo que depende de la cuenta. Las carpetas, por su nombre.
+fn exportado(texto: &str) -> Vec<Value> {
+    let doc: Value = serde_json::from_str(texto).unwrap();
+    let carpetas = doc["folders"].as_array().unwrap();
+    let mut items = doc["items"].as_array().unwrap().clone();
+    for i in &mut items {
+        let c = carpetas.iter().find(|c| c["id"] == i["folderId"]);
+        i["folderId"] = c.map_or(Value::Null, |c| c["name"].clone());
+        for no in ["id", "creationDate", "revisionDate"] {
+            i.as_object_mut().unwrap().remove(no);
+        }
+        // El cifrado nuevo guarda un no donde el antiguo no guarda nada.
+        if i["login"]["httpAuthenticationEnabled"] == false {
+            i["login"]["httpAuthenticationEnabled"] = Value::Null;
+        }
+        sin_vacios(i);
+    }
+    items.sort_by_key(|i| i["name"].to_string());
+    items
+}
+
+async fn leer(s: &Sesion, texto: &str, clave: Option<&str>) -> Importacion {
+    match s.leer_importacion(texto, clave).await.unwrap() {
+        Lectura::Lista(i) => i,
+        Lectura::FaltaClave => panic!("pide la contrasena"),
+    }
+}
+
+/// Las ocho clases de entrada de las pruebas de la app oficial, como archivo sin cifrar.
+fn archivo_oficial() -> String {
+    let datos = include_str!("../pruebas/oficiales/cuenta-v1.json");
+    let datos: Value = serde_json::from_str(datos).unwrap();
+    let mut items = datos["expected"]["ciphers"].clone();
+    for i in items.as_array_mut().unwrap() {
+        if let Some(k) = i["sshKey"].as_object_mut() {
+            let huella = k.remove("fingerprint").unwrap();
+            k.insert("keyFingerprint".into(), huella);
+        }
+    }
+    json!({ "encrypted": false, "folders": datos["expected"]["folders"], "items": items })
+        .to_string()
+}
+
+async fn las_copias_van_y_vuelven(cifrado_nuevo: bool) {
+    let (d, e) = (Datos::nueva(), Datos::nueva());
+    let (a, b) = (
+        registrar(cifrado_nuevo).await,
+        registrar(!cifrado_nuevo).await,
+    );
+    let s = entrar(&d.abrir(), &local(), &a).await;
+    let i = leer(&s, &archivo_oficial(), None).await;
+    assert_eq!(
+        (i.entradas(), i.carpetas(), i.de_tipo(CipherType::Login)),
+        (8, 1, 1)
+    );
+    let r = s.importar(i, None).await.unwrap();
+    assert_eq!(
+        r,
+        Importado {
+            entradas: 8,
+            faltan: 0
+        }
+    );
+    let basura = s.crear(nueva("a la basura", login("x"))).await.unwrap();
+    s.a_la_papelera(vec![basura.id.unwrap()]).await.unwrap();
+
+    let json = s.exportar(Formato::Json).await.unwrap();
+    assert_eq!((json.entradas, json.carpetas, json.al_dia), (8, 1, true));
+    let papelera = Fuera {
+        papelera: 1,
+        ..Fuera::default()
+    };
+    assert_eq!(json.fuera, papelera);
+    let todo = exportado(&json.texto);
+    // Lo mismo que habia en el archivo, dato por dato.
+    let esperado = exportado(&archivo_oficial());
+    for (x, y) in todo.iter().zip(&esperado) {
+        let mut y = y.clone();
+        // La app oficial no exporta estos.
+        for no in [
+            "edit",
+            "viewPassword",
+            "organizationUseTotp",
+            "key",
+            "partial",
+            "collectionIds",
+        ] {
+            y.as_object_mut().unwrap().remove(no);
+        }
+        for f in ["creationDate", "lastUsedDate"] {
+            assert_eq!(y["passwordHistory"][0][f], x["passwordHistory"][0][f]);
+        }
+        assert_eq!(*x, y, "{}", x["name"]);
+    }
+
+    // La copia con contrasena se abre en otra cuenta, y con otro tipo de cifrado.
+    let copia = s.exportar(Formato::ConClave("ñ del archivo".to_owned().into()));
+    let copia = copia.await.unwrap();
+    assert!(!copia.texto.contains("Bitwarden\"") && copia.texto.contains("passwordProtected"));
+    let t = entrar(&e.abrir(), &local(), &b).await;
+    let r = t.leer_importacion(&copia.texto, None).await.unwrap();
+    assert!(matches!(r, Lectura::FaltaClave));
+    let r = t.leer_importacion(&copia.texto, Some("otra")).await;
+    falla!(r, Fallo::Archivo(ArchivoMalo::Clave));
+    // `Importante` ya existe: no se repite.
+    t.crear_carpeta("Important").await.unwrap();
+    let i = leer(&t, &copia.texto, Some("ñ del archivo")).await;
+    t.importar(i, None).await.unwrap();
+    assert_eq!(t.carpetas().await.unwrap().len(), 1);
+    let otra = t.exportar(Formato::Json).await.unwrap();
+    assert_eq!(exportado(&otra.texto), todo);
+
+    // La restringida solo se abre en la suya.
+    let suya = s.exportar(Formato::DeLaCuenta).await.unwrap();
+    assert_eq!((suya.entradas, suya.fuera), (8, papelera));
+    let r = t.leer_importacion(&suya.texto, None).await;
+    falla!(r, Fallo::Archivo(ArchivoMalo::OtraCuenta));
+    let i = leer(&s, &suya.texto, None).await;
+    assert_eq!((i.entradas(), i.omitidas.len()), (8, 0));
+    // Dentro de una carpeta que se elige.
+    let casa = s.crear_carpeta("Casa").await.unwrap().id;
+    s.importar(i, casa).await.unwrap();
+    let doble = exportado(&s.exportar(Formato::Json).await.unwrap().texto);
+    assert_eq!(doble.len(), 16);
+    let en = |n: &str| doble.iter().filter(|i| i["folderId"] == n).count();
+    let con_carpeta = en("Important");
+    assert_eq!(
+        (en("Casa/Important"), en("Casa")),
+        (con_carpeta, 8 - con_carpeta)
+    );
+
+    let csv = t.exportar(Formato::Csv).await.unwrap();
+    assert_eq!((csv.entradas, csv.fuera.otros_tipos), (2, 6));
+    assert_eq!(leer(&t, &csv.texto, None).await.entradas(), 2);
+
+    // Lo que el servidor no quiere: ni una entrada, y dice cual es la mala.
+    // Solo las cuentas con el cifrado antiguo tienen este limite.
+    let (v, habia) = if cifrado_nuevo { (&t, 8) } else { (&s, 17) };
+    let larga = json!({ "items": [
+        { "type": 1, "name": "buena" },
+        { "type": 2, "name": "demasiado larga", "notes": "x".repeat(20_000) },
+    ]});
+    let i = leer(v, &larga.to_string(), None).await;
+    match v.importar(i, None).await {
+        Err(Fallo::Rechazado(m)) => assert!(m.contains("demasiado larga"), "{m}"),
+        r => panic!("debia rechazarlo: {r:?}"),
+    }
+    assert_eq!(v.entradas().await.unwrap().entradas.len(), habia);
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn las_copias_van_y_vuelven_antiguo() {
+    en_motor(las_copias_van_y_vuelven(false));
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn las_copias_van_y_vuelven_nuevo() {
+    en_motor(las_copias_van_y_vuelven(true));
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn copias_sin_conexion() {
+    en_motor(async {
+        let d = Datos::nueva();
+        let c = registrar(false).await;
+        let corte = Corte::nuevo().await;
+        let s = entrar(&d.abrir(), &Servidor::propio(&corte.1).unwrap(), &c).await;
+        s.crear(nueva("una", login("x"))).await.unwrap();
+        corte.cortar(true).await;
+        let e = s.exportar(Formato::Json).await.unwrap();
+        assert_eq!((e.entradas, e.al_dia), (1, false));
+        let i = leer(&s, &e.texto, None).await;
+        falla!(s.importar(i, None).await, Fallo::SinConexion);
+        s.bloquear().await;
+        falla!(s.exportar(Formato::Json).await, Fallo::Bloqueada);
+        falla!(s.leer_importacion(&e.texto, None).await, Fallo::Bloqueada);
+    });
+}
+
+/// El servidor la guarda pero la respuesta se pierde. Repetirla duplicaria todo.
+#[test]
+#[ignore = "necesita el servidor local"]
+fn importar_y_perder_la_respuesta() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    en_motor(async {
+        let d = Datos::nueva();
+        let c = registrar(false).await;
+        let oido = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let servidor = format!("http://{}", oido.local_addr().unwrap());
+        let sin_red = Arc::new(AtomicBool::new(false));
+        let luego = sin_red.clone();
+        tokio::spawn(async move {
+            loop {
+                let (a, _) = oido.accept().await.unwrap();
+                let luego = luego.clone();
+                tokio::spawn(async move {
+                    let b = TcpStream::connect("127.0.0.1:8087").await.unwrap();
+                    let (mut ar, mut aw) = a.into_split();
+                    let (mut br, mut bw) = b.into_split();
+                    let perder = Arc::new(AtomicBool::new(false));
+                    let p = perder.clone();
+                    tokio::spawn(async move {
+                        let mut trozo = [0; 65536];
+                        while let Ok(n @ 1..) = br.read(&mut trozo).await {
+                            if p.load(Ordering::Relaxed) || aw.write_all(&trozo[..n]).await.is_err()
+                            {
+                                break;
+                            }
+                        }
+                    });
+                    let mut trozo = [0; 65536];
+                    while let Ok(n @ 1..) = ar.read(&mut trozo).await {
+                        let t = String::from_utf8_lossy(&trozo[..n]);
+                        if t.contains("/ciphers/import") {
+                            perder.store(true, Ordering::Relaxed);
+                        } else if luego.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        if bw.write_all(&trozo[..n]).await.is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        let s = entrar(&d.abrir(), &Servidor::propio(&servidor).unwrap(), &c).await;
+        let archivo = json!({ "items": [{ "type": 1, "name": "una" }] }).to_string();
+        let i = leer(&s, &archivo, None).await;
+        let r = s.importar(i, None).await.unwrap();
+        assert_eq!(
+            r,
+            Importado {
+                entradas: 1,
+                faltan: 0
+            }
+        );
+        assert_eq!(s.entradas().await.unwrap().entradas.len(), 1);
+    });
+}
+
+#[test]
+fn el_archivo_se_escribe_entero() {
+    let d = Datos::nueva();
+    std::fs::create_dir_all(&d.0).unwrap();
+    let ruta = d.0.join("copia ñ.json");
+    for t in ["uno", "otro ñ€"] {
+        guardar_archivo(&ruta, t).unwrap();
+        assert_eq!(std::fs::read_to_string(&ruta).unwrap(), t);
+    }
+    assert!(guardar_archivo(&d.0.join("no/existe.json"), "x").is_err());
+    // Si no se puede, no queda nada a medias.
+    std::fs::create_dir(d.0.join("carpeta")).unwrap();
+    assert!(guardar_archivo(&d.0.join("carpeta"), "secreto").is_err());
+    assert_eq!(std::fs::read_dir(&d.0).unwrap().count(), 2);
+}
