@@ -1,0 +1,238 @@
+import { LineEdit, ComboBox, CheckBox, SpinBox, ScrollView, ListView, Slider } from "std-widgets.slint";
+import { Tema, Textos } from "tema.slint";
+import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema } from "comun.slint";
+import { Estado, Acciones } from "estado.slint";
+
+component Caja inherits Rectangle {
+    in property <string> titulo;
+    in property <length> ancho: 460px;
+    background: #02061899;
+    accessible-role: groupbox;
+    accessible-label: titulo;
+    /// Si no hay nada donde escribir, el teclado queda en el propio dialogo.
+    in property <bool> con-texto;
+    // Lo de debajo no recibe clics.
+    TouchArea { }
+    init => { if (!root.con-texto) { foco.focus(); } }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { Acciones.cancelar(); return accept; }
+            reject
+        }
+        Tarjeta {
+            width: min(root.ancho, root.width - 32px);
+            height: min(cuerpo.preferred-height, root.height - 32px);
+            background: Tema.fondo;
+            cuerpo := VerticalLayout {
+                HorizontalLayout {
+                    padding: 16px;
+                    padding-left: 20px;
+                    Text { text: root.titulo; font-size: 18px; font-weight: 700; color: Tema.texto; horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap; accessible-role: text; }
+                    VerticalLayout { alignment: start; BotonIcono { icono: @image-url("iconos/cerrar.svg"); etiqueta: Textos.t("close"); clicked => { Acciones.cancelar(); } } }
+                }
+                VerticalLayout {
+                    padding: 20px;
+                    padding-top: 0px;
+                    spacing: 14px;
+                    @children
+                }
+            }
+        }
+    }
+}
+
+export component DialogoPregunta inherits Caja {
+    titulo: Estado.pregunta-titulo;
+    Text { text: Estado.pregunta-texto; color: Tema.texto; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Estado.pregunta-boton; peligro: Estado.pregunta-peligro; principal: !Estado.pregunta-peligro; clicked => { Acciones.confirmar(); } }
+    }
+}
+
+export component DialogoClave inherits Caja {
+    con-texto: true;
+    titulo: Textos.t("passwordConfirmation");
+    Text { text: Textos.t("passwordConfirmationDesc"); color: Tema.texto; wrap: word-wrap; }
+    clave := LineEdit { input-type: InputType.password; accessible-label: Textos.t("masterPass"); placeholder-text: Textos.t("masterPass"); accepted => { Acciones.dar-clave(self.text); } }
+    init => { clave.focus(); }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("ok"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.dar-clave(clave.text); } }
+    }
+}
+
+export component DialogoCarpeta inherits Caja {
+    con-texto: true;
+    titulo: Textos.t("folder");
+    Etiqueta { text: Textos.t("name"); }
+    nombre := LineEdit { text: Estado.texto-carpeta; accessible-label: Textos.t("name"); accepted => { Acciones.carpeta-guardar(self.text); } }
+    init => { nombre.focus(); }
+    Text { text: Textos.t("carpetaDentro"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.carpeta-guardar(nombre.text); } }
+    }
+}
+
+component Opcion inherits HorizontalLayout {
+    in property <string> texto;
+    spacing: 12px;
+    Text { text: root.texto; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    @children
+}
+
+export component DialogoGenerador inherits Caja {
+    titulo: Textos.t("generator");
+    ancho: 540px;
+    function otra() { Acciones.generar(); }
+    if Estado.generador-para == "": HorizontalLayout {
+        spacing: 8px;
+        for t[i] in [Textos.t("password"), Textos.t("passphrase"), Textos.t("username")]: Boton {
+            horizontal-stretch: 1;
+            texto: t;
+            principal: Estado.generar-que == i;
+            clicked => { Estado.generar-que = i; root.otra(); }
+        }
+    }
+    if Estado.generador-para != "" && Estado.generar-que != 2: HorizontalLayout {
+        spacing: 8px;
+        for t[i] in [Textos.t("password"), Textos.t("passphrase")]: Boton {
+            horizontal-stretch: 1;
+            texto: t;
+            principal: Estado.generar-que == i;
+            clicked => { Estado.generar-que = i; root.otra(); }
+        }
+    }
+    Tarjeta {
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 4px;
+            TextInput {
+                text: Estado.generado;
+                read-only: true;
+                single-line: false;
+                wrap: char-wrap;
+                font-family: Tema.mono;
+                font-size: 16px;
+                color: Tema.texto;
+                selection-background-color: Tema.marca-fondo;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                accessible-role: text;
+                accessible-label: Textos.t("generado");
+                accessible-value: Estado.generado;
+            }
+            VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/generar.svg"); etiqueta: Textos.t("regeneratePassword"); clicked => { root.otra(); } } }
+            VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("copy"); clicked => { Acciones.copiar-generado(); } } }
+        }
+    }
+    Problema { texto: Estado.problema; }
+    if Estado.generar-que == 0: Tarjeta { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        Opcion { texto: Textos.t("length"); SpinBox { minimum: 5; maximum: 128; value <=> Estado.largo; accessible-label: Textos.t("length"); edited => { root.otra(); } } }
+        HorizontalLayout {
+            spacing: 14px;
+            CheckBox { text: "A-Z"; accessible-label: Textos.t("uppercaseDescription"); checked <=> Estado.mayusculas; toggled => { root.otra(); } }
+            CheckBox { text: "a-z"; accessible-label: Textos.t("lowercaseDescription"); checked <=> Estado.minusculas; toggled => { root.otra(); } }
+            CheckBox { text: "0-9"; accessible-label: Textos.t("numbersDescription"); checked <=> Estado.cifras; toggled => { root.otra(); } }
+            CheckBox { text: "!@#$%^&*"; accessible-label: Textos.t("specialCharactersDescription"); checked <=> Estado.signos; toggled => { root.otra(); } }
+        }
+        Opcion { texto: Textos.t("minNumbers"); SpinBox { minimum: 0; maximum: 9; value <=> Estado.min-cifras; enabled: Estado.cifras; accessible-label: Textos.t("minNumbers"); edited => { root.otra(); } } }
+        Opcion { texto: Textos.t("minSpecial"); SpinBox { minimum: 0; maximum: 9; value <=> Estado.min-signos; enabled: Estado.signos; accessible-label: Textos.t("minSpecial"); edited => { root.otra(); } } }
+        CheckBox { text: Textos.t("avoidAmbiguous"); checked <=> Estado.sin-ambiguos; toggled => { root.otra(); } }
+    } }
+    if Estado.generar-que == 1: Tarjeta { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        Opcion { texto: Textos.t("numWords"); SpinBox { minimum: 3; maximum: 20; value <=> Estado.palabras; accessible-label: Textos.t("numWords"); edited => { root.otra(); } } }
+        Opcion { texto: Textos.t("wordSeparator"); LineEdit { width: 90px; text <=> Estado.separador; accessible-label: Textos.t("wordSeparator"); edited => { root.otra(); } } }
+        CheckBox { text: Textos.t("capitalize"); checked <=> Estado.frase-mayuscula; toggled => { root.otra(); } }
+        CheckBox { text: Textos.t("includeNumber"); checked <=> Estado.frase-numero; toggled => { root.otra(); } }
+    } }
+    if Estado.generar-que == 2: Tarjeta { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        ComboBox { model: [Textos.t("randomWord"), Textos.t("plusAddressedEmail"), Textos.t("catchallEmail")]; current-index <=> Estado.usuario-tipo; accessible-label: Textos.t("usernameType"); selected => { root.otra(); } }
+        if Estado.usuario-tipo == 0: CheckBox { text: Textos.t("capitalize"); checked <=> Estado.usuario-mayuscula; toggled => { root.otra(); } }
+        if Estado.usuario-tipo == 0: CheckBox { text: Textos.t("includeNumber"); checked <=> Estado.usuario-numero; toggled => { root.otra(); } }
+        if Estado.usuario-tipo == 1: LineEdit { text <=> Estado.usuario-correo; accessible-label: Textos.t("emailAddress"); placeholder-text: Textos.t("emailAddress"); edited => { root.otra(); } }
+        if Estado.usuario-tipo == 2: LineEdit { text <=> Estado.usuario-dominio; accessible-label: Textos.t("domainName"); placeholder-text: "example.com"; edited => { root.otra(); } }
+    } }
+    HorizontalLayout {
+        spacing: 8px;
+        Boton { texto: Textos.t("generatorHistory"); icono: @image-url("iconos/reloj.svg"); plano: true; clicked => { Acciones.ver-generadas(); } }
+        Rectangle { horizontal-stretch: 1; }
+        if Estado.generador-para != "": Boton { texto: Textos.t("usarEste"); principal: true; activo: Estado.generado != ""; clicked => { Acciones.usar-generado(); } }
+    }
+}
+
+export component DialogoLista inherits Caja {
+    in property <bool> antiguas;
+    titulo: antiguas ? Textos.t("passwordHistory") : Textos.t("generatorHistory");
+    if Estado.generadas.length == 0: Text { text: Textos.t("noPasswordsInList"); color: Tema.suave; }
+    if Estado.generadas.length > 0: ListView {
+        height: min(360px, Estado.generadas.length * 60px);
+        for g in Estado.generadas: Rectangle {
+            height: 60px;
+            HorizontalLayout {
+                padding: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: g.valor; font-family: Tema.mono; color: Tema.texto; overflow: elide; accessible-role: text; }
+                    Text { text: g.fecha; color: Tema.suave; font-size: 11px; }
+                }
+                VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("copyPassword"); clicked => { Acciones.copiar-texto(g.valor); } } }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borde; }
+        }
+    }
+    if !antiguas && Estado.generadas.length > 0: HorizontalLayout { alignment: end; Boton { texto: Textos.t("clearHistory"); peligro: true; clicked => { Acciones.borrar-generadas(); } } }
+}
+
+export component DialogoAjustes inherits Caja {
+    titulo: Textos.t("settings");
+    ancho: 520px;
+    Opcion { texto: Textos.t("language"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), "Español", "English"]; current-index <=> Estado.ajuste-idioma; accessible-label: Textos.t("language"); selected => { Acciones.guardar-ajustes(); } } }
+    Opcion { texto: Textos.t("theme"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), Textos.t("light"), Textos.t("dark")]; current-index <=> Estado.ajuste-tema; accessible-label: Textos.t("theme"); selected => { Acciones.guardar-ajustes(); } } }
+    Opcion { texto: Textos.t("bloquearTras"); ComboBox { width: 200px; model: [Textos.t("oneMinute"), Textos.t("fiveMinutes"), Textos.t("fifteenMinutes"), Textos.t("thirtyMinutes"), Textos.t("oneHour"), Textos.t("fourHours"), Textos.t("onRestart")]; current-index <=> Estado.ajuste-bloqueo; accessible-label: Textos.t("bloquearTras"); selected => { Acciones.guardar-ajustes(); } } }
+    Opcion { texto: Textos.t("clearClipboard"); ComboBox { width: 200px; model: [Textos.t("never"), Textos.t("tenSeconds"), Textos.t("twentySeconds"), Textos.t("thirtySeconds"), Textos.t("oneMinute"), Textos.t("twoMinutes"), Textos.t("fiveMinutes")]; current-index <=> Estado.ajuste-portapapeles; accessible-label: Textos.t("clearClipboard"); selected => { Acciones.guardar-ajustes(); } } }
+    CheckBox { text: Textos.t("minimizeOnCopyToClipboard"); checked <=> Estado.ajuste-minimizar; toggled => { Acciones.guardar-ajustes(); } }
+    Text { text: Textos.t("portapapelesExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+}
+
+export component DialogoHuella inherits Caja {
+    titulo: Textos.t("fingerprintPhrase");
+    TextInput { text: Estado.huella; read-only: true; single-line: false; wrap: word-wrap; font-family: Tema.mono; font-size: 15px; color: Tema.texto; accessible-role: text; accessible-label: Estado.huella; }
+    Text { text: Textos.t("huellaExplica"); color: Tema.suave; wrap: word-wrap; }
+}
+
+export component DialogoSolicitud inherits Caja {
+    titulo: Textos.t("accountAccessRequested");
+    Text { text: Textos.t("solicitudExplica"); color: Tema.texto; wrap: word-wrap; }
+    TextInput { text: Estado.solicitud-huella; read-only: true; single-line: false; wrap: word-wrap; font-family: Tema.mono; font-size: 15px; color: Tema.texto; accessible-role: text; accessible-label: Estado.solicitud-huella; }
+    Text { text: Textos.t("deviceType") + ": " + Estado.solicitud-equipo; color: Tema.suave; wrap: word-wrap; }
+    Text { text: "IP: " + Estado.solicitud-ip; color: Tema.suave; }
+    Text { text: Textos.t("time") + ": " + Estado.solicitud-hora; color: Tema.suave; }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("denyAccess"); peligro: true; activo: !Estado.ocupado; clicked => { Acciones.contestar(false); } }
+        Boton { texto: Textos.t("confirmAccess"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.contestar(true); } }
+    }
+}
+
+export component DialogoAcerca inherits Caja {
+    titulo: Textos.t("nombreApp");
+    Text { text: Textos.t("version") + " " + Estado.version; color: Tema.texto; }
+    Text { text: Textos.t("acercaTexto"); color: Tema.suave; wrap: word-wrap; }
+}

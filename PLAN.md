@@ -1,0 +1,256 @@
+# Plan: reemplazo de Bitwarden Desktop en Rust
+
+Fecha: 30-12-2026. Referencia: Bitwarden Desktop 2026.12.0 y `sdk-internal` de ese mismo día.
+Nombre del proyecto: por decidir. No puede usar el nombre ni el logo de Bitwarden como propios.
+Repositorio: https://github.com/crazyro6/rustwarden.git (nombre provisional). Mensajes de commit en inglés. Nada de secretos ni datos personales en los commits, porque más adelante será público.
+
+## 1. Objetivo
+
+Una app nativa para Windows que puedas instalar en lugar de Bitwarden Desktop y seguir trabajando igual: misma cuenta, mismas funciones, mismos menús y atajos, y la extensión oficial del navegador conectada a ella.
+
+**Cuenta como reemplazo cuando:**
+
+- Lee y escribe todo lo que lee y escribe la app oficial, sin perder ningún dato.
+- Funciona con cuentas de bitwarden.com, bitwarden.eu y servidores propios.
+- La extensión oficial se desbloquea a través de ella.
+- Se puede volver a la app oficial con un clic, sin dejar restos.
+
+**Fuera de la primera versión:** macOS y Linux, una extensión propia, la consola de administración de organizaciones y todo lo que Bitwarden publica en `bitwarden_license` (no es GPL).
+
+## 2. Lo que he comprobado
+
+| Punto | Resultado | Consecuencia |
+|---|---|---|
+| Licencia del SDK y del código nativo de escritorio | GPL v3 | Se pueden usar si la app también es GPL v3 |
+| Bóveda en el SDK | Crear, editar, borrar, restaurar, compartir y adjuntos | No hay que reescribirla |
+| Sincronización, Send, generador, cambio de claves | Hay código para ello en el SDK | Falta probarlo desde una app |
+| **Login con 2FA** | El login nuevo del SDK no lo admite. El antiguo admite app de códigos y correo | Duo, YubiKey y llaves de seguridad hay que hacerlos |
+| **Importadores** | El SDK trae KeePass (KDBX) y 1Password. La app oficial tiene unos 70 archivos de importadores en TypeScript | Es el mejor uso para rust-anything |
+| **Avisos en tiempo real** | No los he encontrado en el SDK | Hay que hacerlos |
+| Windows Hello, agente SSH, autoescritura, proxy del navegador | Ya están en Rust en la app oficial | Se reutilizan |
+| Interfaz | Angular, con 2.148 textos y 67 idiomas | Se rehace; los textos se aprovechan |
+| Tu PC | Ubuntu en WSL y 16 GB de RAM. Rust, Build Tools y podman ya instalados | Listo para compilar |
+
+## 3. Arquitectura
+
+```
+interfaz (Slint)  ->  núcleo  ->  SDK oficial  ->  servidor
+                        |
+                        +-> sistema: Windows Hello, bandeja, portapapeles, agente SSH
+                        +-> proxy del navegador  <-  extensión oficial
+```
+
+- **Núcleo:** sesión, bloqueo, sincronización y almacenamiento. Es el único que toca secretos. La interfaz pide un dato concreto cuando lo necesita.
+- **SDK:** fijado a una versión exacta y aislado tras una capa propia, porque cambia sin aviso. Actualizarlo debe afectar solo a esa capa.
+- **Interfaz: Slint.** Confirmada en la fase 0, con el motor por software. Es nativa, admite GPL y permite imitar la distribución original. Vaultkeeper también la usa, pero el diseño y el código serán propios.
+- **100 % Rust en nuestro código.** Sin Tauri, Electron, WebView2, HTML ni JavaScript. Las pantallas se describen en archivos `.slint`, que se compilan a Rust dentro del ejecutable, y se dibujan con un motor escrito en Rust, no con Skia (C++).
+- **Excepción heredada del SDK:** dos dependencias incluyen C o ensamblador, SQLite (almacenamiento) y `ring` (conexiones cifradas). Van dentro del ejecutable. No las sustituiremos por código propio.
+
+## 4. Reglas de seguridad
+
+1. Nada de criptografía propia. Todo pasa por el SDK.
+2. Si llega un campo o un cifrado que la app no entiende, ese elemento queda en solo lectura. Nunca se guarda a medias.
+3. Antes de editar se comprueba que el elemento no haya cambiado en otro dispositivo.
+4. Las pruebas usan cuentas y contraseñas inventadas. rust-anything guarda en archivos lo que graba, así que nunca verá datos reales.
+5. Ningún secreto en registros, informes de error ni argumentos de programas.
+6. Durante el desarrollo no se toca tu instalación de Bitwarden: carpeta de datos aparte y sin registrar `com.8bit.bitwarden` ni `bitwarden://`.
+7. La app se identifica ante el servidor como lo que es, sin hacerse pasar por la oficial.
+8. No se recomendará a otras personas hasta que alguien externo revise la seguridad.
+
+## 5. Fases
+
+### Fase 0. Comprobar lo dudoso
+Prototipos pequeños, para descubrir pronto si algo lo impide.
+
+- Compilar el SDK en Windows y usarlo desde un programa propio.
+- Entrar con 2FA, sincronizar, crear, editar y borrar. Primero en un Vaultwarden local en WSL y después en bitwarden.com con una cuenta de prueba.
+- Repetirlo con el cifrado antiguo y con el nuevo.
+- Lista de 5.000 elementos en Slint: fluidez, lector de pantalla y memoria.
+- Conectar la extensión oficial en un navegador separado. Un perfil aparte de Chrome no basta: en Windows la conexión se registra para todo el navegador. Chrome for Testing para Windows tampoco: lee la misma clave del registro que Chrome. En Linux la conexión va dentro del perfil, así que la prueba se hará con Chrome for Testing en Ubuntu (WSL), con el servidor local y una cuenta inventada. Quedan para la fase 4 el registro en Windows y Windows Hello.
+- Medir la app oficial: arranque, memoria y tamaño.
+
+**Resultados (30-12-2026), contra Vaultwarden 1.38.0 en local y con datos inventados:**
+
+| Prueba | Resultado |
+|---|---|
+| El SDK compila en Windows y se usa desde un programa propio | Bien |
+| Login, sincronizar, crear, leer desde otra sesión, editar, papelera, restaurar y borrar | Bien, con el cifrado antiguo y con el nuevo |
+| 2FA por app | Bien, con un login propio porque el nuevo del SDK no lo admite |
+| Editar una copia antigua | El servidor la rechaza; no se pierde el cambio del otro dispositivo |
+| 2FA por correo y código de dispositivo nuevo | Escrito, sin probar contra un servidor |
+| Login con correo y contraseña en bitwarden.com | **No funciona.** Todo apunta a que nos toma por un bot: da siempre los mismos ajustes de cifrado genéricos y rechaza una contraseña correcta |
+| Login con la clave API personal | Bien en local con los dos cifrados y en bitwarden.com con una cuenta de prueba |
+| Escribir en bitwarden.com y leerlo con la web oficial | Bien, incluidos ñ, € y emojis |
+| Lista de 5.000 elementos en Slint | Bien: 60 fotogramas por segundo y búsqueda en unos 2 ms |
+| Accesibilidad | Bien con la interfaz que usan los lectores de pantalla: lee las filas, elige una y busca. Falta probar con Narrador |
+| Leer con nuestro programa algo editado en la web | Bien. En bitwarden.com, con la cuenta de prueba, el usuario confirma que coincide (`fase0 leer`). En el servidor local, contraseña, usuario, notas e historial llegan exactos |
+| Leer algo editado en la app oficial de escritorio | Pendiente |
+| Arranque de la app oficial (2026.5.0) | Entre 1,3 y 2,6 s hasta que su interfaz está en marcha, en 3 arranques. Es aproximado: sale de su propio registro, porque el medidor de ventanas falló, y dos de ellos coincidieron con su actualizador |
+| Extensión oficial | Bien: la 2026.11.3 sin modificar, en Chrome para pruebas 159 (Ubuntu), se conecta a nuestro programa y se desbloquea con la clave que este le entrega; repetido tras bloquear |
+| Extensión con otra cuenta o sin nuestro programa | Bien: el botón de desbloqueo se apaga y la bóveda sigue cerrada; se recupera sola cuando el programa vuelve |
+| Extensión: lo que no cubre la prueba | Registro en Windows, Windows Hello (el prototipo entrega la clave sin preguntar), Edge, Firefox y la extensión de la tienda. Todo ello es de la fase 4 |
+| Extensión: desbloqueo compartido con la app | Sin probar: bitwarden.com lo tiene apagado hoy. El SDK ya trae la pieza |
+
+- bitwarden.com no nos envía `kdfSettings` en el primer paso del login, aunque su código público siempre lo incluye. Vaultwarden no hace esto, así que probar solo en local no basta. No nos haremos pasar por la app oficial para evitarlo: se entra con la clave API, y hay que pedir a Bitwarden un identificador propio.
+- **Consecuencia para el reemplazo:** mientras no haya identificador, cada usuario de bitwarden.com tendrá que copiar su clave API la primera vez. Los servidores propios no lo necesitan.
+- El resumen de la contraseña coincide con el calculado con Python y OpenSSL, con PBKDF2 y con Argon2id.
+- Las operaciones del SDK necesitan más pila que la que Windows da al hilo principal: hay que ejecutarlas en hilos de 8 MB.
+- La app se identifica con un nombre propio en `User-Agent`, pero usa `client_id=desktop` y el tipo de dispositivo "Windows", porque el servidor solo acepta identificadores conocidos. El SDK añade además `Bitwarden-Client-Name: desktop`. Para tener uno propio hay que pedírselo a Bitwarden.
+
+**Motor de dibujo de Slint** (ventana de prueba con 5.000 elementos, no la app completa):
+
+| | Por software | OpenGL (femtovg) |
+|---|---|---|
+| Memoria privada | 9 MB | 54 MB |
+| Ventana visible, mediana de 7 | 234 ms | 471 ms |
+| Desplazamiento | 60 por segundo | 60 por segundo |
+
+Slint queda confirmado, con el motor por software de entrada. No hay C++ ni motor web entre sus dependencias, y el ejecutable ocupa 16 MB.
+
+**Seguimos si** se puede escribir en ambos servidores y la app oficial lee bien el resultado.
+**Paramos o replanteamos si** bitwarden.com rechaza el cliente o el SDK no se puede usar fuera de sus apps.
+**Si solo falla la extensión**, sigue siendo un buen cliente, pero no un reemplazo completo, y lo decides tú.
+
+### Fase 1. Núcleo
+- Login (contraseña, clave API, otro dispositivo), 2FA, bloqueo y desbloqueo.
+- Sincronización, caché cifrada, modo sin conexión y avisos en tiempo real.
+- Lectura y escritura de todos los tipos de elemento, carpetas y papelera.
+
+**Terminada cuando** cada operación escrita por nosotros se lee igual en la app oficial, y al revés.
+
+**Resultados (30-12-2026).** El código está en `nucleo/` y cómo repetir las pruebas, en `nucleo/pruebas/LEEME.md`. Salvo que se diga otra cosa, contra Vaultwarden en local y con cuentas inventadas. La escritura y lectura de los 8 tipos, el bloqueo y el permiso de otro dispositivo se han probado con el cifrado antiguo y con el nuevo; el resto, con uno de los dos.
+
+| Prueba | Resultado |
+|---|---|
+| Lo que escribimos, leído por la extensión oficial 2026.11.3 | Igual, dato a dato, en los 8 tipos. Su exportación no incluye dos datos del login (fecha de la contraseña y autorrelleno al cargar), así que esos no se han comparado |
+| Lo que escribe la extensión oficial, leído por nosotros | Igual en los 8 tipos, creados con su importador |
+| Restaurar, papelera, renombrar y borrar carpetas en la extensión oficial | Lo vemos igual. Solo con el cifrado antiguo |
+| Entrar con contraseña, clave API o permiso de otro dispositivo | Bien |
+| 2FA por app y por correo, y recordar el equipo | Bien |
+| Código de dispositivo nuevo | Bien contra un intermediario que imita al servidor oficial; falta con el de verdad |
+| Bloquear, desbloquear, sin conexión y cerrar sesión | Bien. En el disco no aparece ningún dato legible y al cerrar sesión no queda nada. Si se pide bloquear mientras se desbloquea, gana bloquear |
+| Avisos en tiempo real | Bien: el cambio de otro dispositivo se ve en unos 30 ms |
+| Cambio hecho antes en otro dispositivo | No se pisa: se avisa del conflicto |
+| Dato dañado o desconocido | El elemento queda en solo lectura |
+| bitwarden.com y bitwarden.eu con datos inventados | Rechazan la clave API falsa con el error esperado, y los avisos responden |
+
+**Tiempos con 1.000 entradas** (versión optimizada, servidor local, 4 medidas):
+
+| Operación | Tiempo |
+|---|---|
+| Entrar, con la cuenta vacía | Unos 0,3 s |
+| Desbloquear | Unos 80 ms |
+| Leer y descifrar las 1.000 | Entre 16 y 27 ms |
+| Preguntar si hay cambios | Entre 5 y 9 ms |
+| Bloquear | Menos de 0,1 ms |
+
+**Fase cerrada.** `comprobar_cuenta` con la cuenta de prueba de bitwarden.com: el usuario confirma que la segunda vez sale todo bien. La primera destapó dos fallos que en local no salían:
+
+- **Editar daba un conflicto falso.** Ahora se admite hasta un segundo de diferencia en la fecha, igual que el servidor, pero solo si el contenido es idéntico. La causa probable es que bitwarden.com guarda la fecha redondeada; no está medida.
+- **Los avisos no conectaban.** El SDK ofrece siempre HTTP/2 y el WebSocket necesita HTTP/1.1.
+
+**Sin comprobar todavía:**
+
+- Editar una entrada desde la pantalla de la app oficial (en local se ha hecho con su importador) y la app oficial de escritorio. En la fase 0 sí se leyó una edición hecha en la web.
+- YubiKey, y el paso del cifrado antiguo al nuevo con la app abierta.
+- Las entradas de organizaciones se ven, pero en solo lectura hasta la fase 3.
+
+### Fase 2. App de uso diario
+- Pantallas de login, bloqueo, bóveda, detalle y edición.
+- Búsqueda, códigos 2FA, generador, historial y portapapeles con borrado automático.
+- Mismos menús y atajos: `Ctrl+L`, `Ctrl+F`, `Ctrl+G`, `Ctrl+U`, `Ctrl+P`, `Ctrl+T` y el resto.
+- Español e inglés.
+
+**Terminada cuando** puedas usarla un día entero con la cuenta de prueba sin abrir la oficial. A partir de aquí puedes probar tu cuenta real, si quieres y con una copia cifrada hecha antes.
+
+**Hecha y probada en local. Falta tu día de uso** con la cuenta de prueba, que es lo que la cierra. El programa está en `app/`.
+
+| Qué | Cómo se ha comprobado |
+|---|---|
+| Entrar con contraseña, clave API, código de app y permiso de otro equipo | Prueba automática contra el servidor local |
+| Crear los 8 tipos de entrada. Editar, papelera y borrado definitivo | Igual |
+| Cambios hechos en otro equipo mientras se edita | Avisa y no pisa nada |
+| Bloqueo manual y por inactividad, cierre de sesión que borra los archivos | Igual |
+| Menús de Windows, `Ctrl+P`, `Ctrl+L`, portapapeles y cierre | Con el programa real en este Windows |
+| 5.000 entradas | Filtrar tarda unos 20 ms sin optimizar |
+
+La prueba con el programa real destapó cuatro fallos que las automáticas no veían, ya corregidos: campos invisibles con Windows en modo oscuro, ventana que se abría con el pie fuera del monitor, ventana que encogía en cada arranque y una segunda copia que podía pisar los ajustes.
+
+**Decidido:**
+
+- Se bloquea a los 15 minutos sin tocar el equipo y el portapapeles se vacía al minuto. Se cambia en Ajustes.
+- Lo copiado no entra en el historial de Windows (Win+V) ni se sincroniza.
+- La versión final solo admite servidores `https://`. Lo impone el núcleo oficial. Los servidores de prueba solo sirven con la compilación de pruebas.
+
+**Falta a propósito:**
+
+- Fase 3: importar y exportar, Send, abrir adjuntos (se ve el nombre), archivar, varias cuentas, editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
+- Fase 4: icono junto al reloj, Windows Hello, bloqueo al bloquear Windows y extensión del navegador.
+
+**Sin comprobar o por pulir:**
+
+- El código por correo y el de equipo nuevo están probados en el núcleo, no desde la pantalla.
+- No se puede pegar una clave SSH protegida con contraseña.
+- Con un diálogo abierto, el tabulador puede llegar a lo que hay detrás.
+- `Ctrl+C` sobre un texto a la vista usa el portapapeles normal, que no se vacía solo.
+- Una segunda copia avisa de que ya está abierto, pero no trae la primera al frente.
+
+### Fase 3. Igualar funciones
+- Adjuntos, Send, archivo, varias cuentas, organizaciones y colecciones.
+- SSO y los métodos 2FA restantes.
+- Exportar e importar. Los importadores se portan uno a uno con rust-anything, empezando por Chrome, Firefox, Edge, LastPass y Bitwarden.
+- Todos los ajustes y el resto de idiomas.
+
+**Terminada cuando** la lista de funciones de la app oficial esté completa o cada ausencia esté anotada.
+
+### Fase 4. Integración con Windows
+- Windows Hello, PIN, bandeja, inicio con el sistema y bloqueo de capturas.
+- Extensión oficial, agente SSH, autoescritura y enlaces `bitwarden://`.
+
+**Terminada cuando** la extensión se desbloquee con Windows Hello a través de nuestra app en Chrome, Edge y Firefox.
+
+### Fase 5. Reemplazo
+- Botón "Usar en lugar de Bitwarden" que guarda la configuración anterior, y otro para restaurarla.
+- Instalador, actualizaciones firmadas y versión portátil.
+- Proveedor de passkeys de Windows, si se puede sin un certificado de pago.
+- Revisión externa de seguridad y alta en rustyard.
+
+## 6. Pruebas
+
+- **Ida y vuelta:** escribir con nuestra app, leer con la oficial, y al revés, para cada tipo de elemento.
+- **Datos raros:** campos desconocidos, elementos dañados, textos enormes, emojis y conflictos entre dos dispositivos.
+- **Cortes:** cerrar la app o perder la red a mitad de una escritura.
+- **Comparación con el original:** rust-anything para importadores y otra lógica portada. Solo la versión gratuita y con datos inventados. Su aislamiento no funciona en Windows; si hace falta, se usará en Ubuntu (WSL), donde sus autores aún no lo han probado. Antes de la fase 3 se hará un ensayo con un importador sencillo.
+- **Cada actualización del SDK** repite todas las pruebas antes de aceptarse.
+
+## 7. Objetivos de rendimiento
+
+Son metas, no resultados. Se ajustarán con las medidas de la fase 0.
+
+| | App oficial | Meta |
+|---|---|---|
+| Espacio en disco | 659 MB en tu PC | Menos de 50 MB |
+| Memoria privada en la bandeja | Unos 380 MB en 4 procesos (versión 2026.5.0) | Menos de 80 MB |
+| Arranque hasta poder escribir | Entre 1,3 y 2,6 s, aproximado | Menos de medio segundo |
+
+## 8. Riesgos
+
+| Riesgo | Qué haremos |
+|---|---|
+| El SDK cambia sin aviso | Versión fija, capa propia y pruebas en cada actualización |
+| Bitwarden exige registrar los clientes | Pedir un identificador antes de publicar |
+| El servidor nos toma por un bot | Comprobarlo en la fase 0; la clave API es la alternativa |
+| Un fallo daña la bóveda | Reglas 2 y 3, copias previas y cuentas de prueba |
+| El mantenimiento crece | Primero solo Windows, y solo la app de escritorio |
+
+## 9. Lo que necesito de ti
+
+**Para la fase 0:**
+
+- Permiso para instalar Rust, las herramientas de C++ de Microsoft y Vaultwarden en WSL. Te diré qué es y cuánto ocupa antes de descargar nada.
+- Una cuenta de prueba en bitwarden.com creada por ti, sin contraseñas reales. La contraseña la escribes tú en la app; no me la pases por el chat.
+
+**Antes de publicar:**
+
+- El nombre.
+- Si quieres pagar un certificado para firmar la app.

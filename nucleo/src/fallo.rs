@@ -1,0 +1,70 @@
+//! Errores que la interfaz tiene que distinguir. El resto llega como `Otro`.
+
+use bitwarden_api_base::ApiError;
+
+const CADUCADA: &str = "la sesion ha caducado: hay que entrar otra vez";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Fallo {
+    #[error("la contrasena maestra no es correcta")]
+    ClaveIncorrecta,
+    #[error("la boveda esta bloqueada")]
+    Bloqueada,
+    #[error("no hay conexion con el servidor")]
+    SinConexion,
+    #[error("el certificado del servidor no es valido: {0}")]
+    Certificado(String),
+    #[error("{CADUCADA}")]
+    SesionCaducada,
+    #[error("ha cambiado en otro dispositivo: hay que revisarlo antes de guardar")]
+    Conflicto,
+    #[error("no se puede modificar sin riesgo de perder datos: {0}")]
+    SoloLectura(String),
+    #[error("ya no existe")]
+    NoExiste,
+    #[error("los datos ya estan abiertos en otra ventana del programa")]
+    EnUso,
+    #[error("el servidor lo rechaza: {0}")]
+    Rechazado(String),
+    #[error("{0:#}")]
+    Otro(anyhow::Error),
+}
+
+impl Fallo {
+    /// Traduce un error del SDK o de la red.
+    pub(crate) fn de(e: impl Into<anyhow::Error>) -> Self {
+        let e = match e.into().downcast::<Self>() {
+            Ok(propio) => return propio,
+            Err(e) => e,
+        };
+        let respuesta = e.chain().find_map(|c| match c.downcast_ref::<ApiError>()? {
+            ApiError::Response(r) => Some((r.status.as_u16(), r.message.clone())),
+            _ => None,
+        });
+        // Algunos errores del SDK ocultan el original, asi que tambien se mira el texto.
+        let texto = format!("{e:#}");
+        match respuesta {
+            Some((401, _)) => return Self::SesionCaducada,
+            Some((404, _)) => return Self::NoExiste,
+            Some((_, m)) => return Self::Rechazado(crate::acceso::motivo_en_texto(&m)),
+            None => {}
+        }
+        if texto.contains(CADUCADA) {
+            Self::SesionCaducada
+        } else if texto.contains("invalid peer certificate") {
+            Self::Certificado(texto)
+        } else if texto.contains("error sending request") {
+            Self::SinConexion
+        } else {
+            Self::Otro(e)
+        }
+    }
+}
+
+impl From<anyhow::Error> for Fallo {
+    fn from(e: anyhow::Error) -> Self {
+        Self::de(e)
+    }
+}
+
+pub type Resultado<T> = Result<T, Fallo>;

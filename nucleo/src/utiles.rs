@@ -1,0 +1,168 @@
+//! Generador, codigos de un solo uso, claves SSH y otras piezas que la interfaz necesita del SDK.
+
+use bitwarden_vault::{PasswordHistory, PasswordHistoryView, SshKeyView};
+use chrono::Utc;
+
+use crate::{Fallo, Resultado, Servidor, sesion::Sesion};
+
+use bitwarden_generators::UsernameGeneratorRequest;
+pub use bitwarden_generators::{PassphraseGeneratorRequest, PasswordGeneratorRequest};
+use serde_json::json;
+
+/// Clase de nombre de usuario que se genera.
+#[derive(Clone, Debug)]
+pub enum RecetaUsuario {
+    Palabra {
+        mayuscula: bool,
+        numero: bool,
+    },
+    /// `yo+algo@example.test`, a partir de `yo@example.test`.
+    CorreoConAnadido {
+        correo: String,
+    },
+    /// Direccion al azar de un dominio propio.
+    Dominio {
+        dominio: String,
+    },
+}
+
+/// Contrasenas generadas que se recuerdan por cuenta.
+const MAXIMO_GENERADAS: usize = 200;
+
+/// Un codigo de un solo uso y lo que dura.
+pub struct Codigo {
+    pub codigo: String,
+    pub periodo: u32,
+}
+
+/// Calcula el codigo actual. Admite la clave sola, `otpauth://` y `steam://`.
+pub fn codigo(clave: &str) -> Resultado<Codigo> {
+    let r = bitwarden_vault::generate_totp(clave.to_owned(), None).map_err(Fallo::de)?;
+    Ok(Codigo {
+        codigo: r.code,
+        periodo: r.period,
+    })
+}
+
+/// Clave SSH nueva, del tipo Ed25519.
+pub fn crear_llave_ssh() -> Resultado<SshKeyView> {
+    let algoritmo = bitwarden_ssh::generator::KeyAlgorithm::Ed25519;
+    bitwarden_ssh::generator::generate_sshkey(algoritmo)
+        .map(vista_ssh)
+        .map_err(Fallo::de)
+}
+
+/// Lee una clave privada SSH, por ejemplo la que hay en el portapapeles.
+pub fn leer_llave_ssh(texto: &str, clave: Option<String>) -> Resultado<SshKeyView> {
+    bitwarden_ssh::import::import_key(texto.to_owned(), clave)
+        .map(vista_ssh)
+        .map_err(Fallo::de)
+}
+
+fn vista_ssh(k: bitwarden_ssh::SshKeyData) -> SshKeyView {
+    SshKeyView {
+        private_key: k.private_key,
+        public_key: k.public_key,
+        fingerprint: k.fingerprint,
+    }
+}
+
+impl Sesion {
+    pub fn generar_clave(&self, receta: PasswordGeneratorRequest) -> Resultado<String> {
+        self.pm.generator().password(receta).map_err(Fallo::de)
+    }
+
+    pub fn generar_frase(&self, receta: PassphraseGeneratorRequest) -> Resultado<String> {
+        self.pm.generator().passphrase(receta).map_err(Fallo::de)
+    }
+
+    pub async fn generar_usuario(&self, receta: RecetaUsuario) -> Resultado<String> {
+        // El SDK no exporta uno de los tipos que hacen falta para crear la peticion a mano.
+        let receta = match receta {
+            RecetaUsuario::Palabra { mayuscula, numero } => {
+                json!({ "word": { "capitalize": mayuscula, "include_number": numero } })
+            }
+            RecetaUsuario::CorreoConAnadido { correo } => {
+                json!({ "subaddress": { "type": "random", "email": correo } })
+            }
+            RecetaUsuario::Dominio { dominio } => {
+                json!({ "catchall": { "type": "random", "domain": dominio } })
+            }
+        };
+        let receta: UsernameGeneratorRequest = serde_json::from_value(receta).map_err(Fallo::de)?;
+        self.pm
+            .generator()
+            .username(receta)
+            .await
+            .map_err(Fallo::de)
+    }
+
+    /// Guarda una contrasena generada, cifrada con la clave de la cuenta.
+    pub async fn recordar_generada(&self, texto: &str) -> Resultado<()> {
+        self.exigir_abierta()?;
+        let cifrada = self
+            .pm
+            .vault()
+            .password_history()
+            .encrypt(PasswordHistoryView {
+                password: texto.to_owned(),
+                last_used_date: Utc::now(),
+            })
+            .map_err(Fallo::de)?;
+        self.cambiar_generadas(|g| {
+            g.insert(0, cifrada);
+            g.truncate(MAXIMO_GENERADAS);
+        })
+        .await
+    }
+
+    /// Las contrasenas generadas en este equipo, de la mas nueva a la mas antigua.
+    pub async fn generadas(&self) -> Resultado<Vec<PasswordHistoryView>> {
+        self.exigir_abierta()?;
+        let cifradas: Vec<PasswordHistory> = self.lista_generadas().await;
+        self.pm
+            .vault()
+            .password_history()
+            .decrypt_list(cifradas)
+            .map_err(Fallo::de)
+    }
+
+    pub async fn olvidar_generadas(&self) -> Resultado<()> {
+        self.cambiar_generadas(Vec::clear).await
+    }
+
+    /// Frase que identifica la cuenta, para compararla con la de otro dispositivo.
+    pub fn huella(&self) -> Resultado<String> {
+        self.exigir_abierta()?;
+        self.pm
+            .0
+            .platform()
+            .user_fingerprint(self.usuario().to_string())
+            .map_err(Fallo::de)
+    }
+}
+
+impl Servidor {
+    /// Direccion de la web del servidor.
+    pub fn web(&self) -> String {
+        for fin in ["com", "eu"] {
+            if self.identidad == format!("https://identity.bitwarden.{fin}") {
+                return format!("https://vault.bitwarden.{fin}");
+            }
+        }
+        self.identidad.trim_end_matches("/identity").to_owned()
+    }
+
+    /// `bitwarden.com`, o el nombre del equipo si es un servidor propio.
+    pub fn nombre(&self) -> String {
+        let web = self.web();
+        let sin = web.split("://").nth(1).unwrap_or(&web);
+        sin.trim_start_matches("vault.").to_owned()
+    }
+
+    /// bitwarden.com y bitwarden.eu, donde la contrasena sola no basta todavia.
+    pub fn es_oficial(&self) -> bool {
+        self.web().starts_with("https://vault.bitwarden.")
+            && self.identidad.starts_with("https://identity.bitwarden.")
+    }
+}

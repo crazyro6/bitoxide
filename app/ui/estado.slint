@@ -1,0 +1,215 @@
+export struct Fila {
+    id: string,
+    nombre: string,
+    detalle: string,
+    icono: string,
+    carpeta: string,
+    favorita: bool,
+    adjuntos: bool,
+    organizacion: bool,
+    usuario: bool,
+    clave: bool,
+}
+
+export struct FilaCarpeta { id: string, nombre: string, cuantas: int, danada: bool }
+
+/// clase: 0 texto, 1 oculto, 2 texto largo, 3 codigo de un solo uso, 4 web, 5 si o no
+export struct Dato {
+    clave: string,
+    etiqueta: string,
+    valor: string,
+    clase: int,
+    visible: bool,
+    copiable: bool,
+}
+
+export struct Seccion { titulo: string, datos: [Dato] }
+
+/// clase: 0 texto, 1 oculto, 2 texto largo, 3 lista, 4 si o no, 5 solo lectura
+export struct Campo {
+    clave: string,
+    etiqueta: string,
+    valor: string,
+    clase: int,
+    visible: bool,
+    opciones: [string],
+    elegida: int,
+    marcado: bool,
+    genera: string,
+    quitable: bool,
+}
+
+export struct SeccionForm { titulo: string, campos: [Campo], anadir: string }
+
+export struct Generada { valor: string, fecha: string }
+
+export global Estado {
+    // General
+    in-out property <string> pantalla: "cargando";
+    in-out property <string> dialogo;
+    in-out property <bool> ocupado;
+    in-out property <string> problema;
+    in-out property <string> aviso;
+    in-out property <string> correo;
+    in-out property <string> servidor;
+
+    // Entrar
+    in-out property <int> donde;
+    in-out property <string> direccion;
+    /// 0 contrasena, 1 clave API
+    in-out property <int> con-que: 1;
+    in-out property <[string]> metodos;
+    in-out property <int> metodo;
+    in-out property <bool> metodo-correo;
+    in-out property <string> huella;
+
+    // Boveda
+    /// todo, carpetas, archivo, papelera
+    in-out property <string> seccion: "todo";
+    in-out property <[Fila]> filas;
+    in-out property <int> total;
+    in-out property <string> elegida;
+    in-out property <string> texto-buscado;
+    in-out property <int> tipo;
+    in-out property <[string]> tipos;
+    in-out property <int> carpeta;
+    in-out property <[string]> carpetas;
+    in-out property <bool> solo-favoritas;
+    in-out property <[FilaCarpeta]> lista-carpetas;
+    in-out property <string> sincronizada;
+    in-out property <bool> sin-conexion;
+    in-out property <int> no-entendidas;
+
+    // Panel de la derecha: "", ver, editar
+    in-out property <string> panel;
+    in-out property <string> titulo-panel;
+    in-out property <string> nombre;
+    in-out property <string> icono;
+    in-out property <string> nombre-carpeta;
+    in-out property <bool> favorita;
+    in-out property <bool> borrada;
+    in-out property <string> solo-lectura;
+    in-out property <[Seccion]> secciones;
+    in-out property <string> codigo;
+    in-out property <int> codigo-quedan;
+    in-out property <float> codigo-parte;
+    in-out property <int> cuantas-antiguas;
+    in-out property <[SeccionForm]> formulario;
+    in-out property <[string]> tipos-campo;
+    in-out property <bool> conflicto;
+
+    // Dialogos
+    in-out property <string> pregunta-titulo;
+    in-out property <string> pregunta-texto;
+    in-out property <string> pregunta-boton;
+    in-out property <bool> pregunta-peligro;
+    in-out property <string> texto-carpeta;
+    in-out property <[Generada]> generadas;
+
+    // Generador
+    /// 0 contrasena, 1 frase, 2 usuario
+    in-out property <int> generar-que;
+    in-out property <string> generado;
+    in-out property <string> generador-para;
+    in-out property <int> largo: 14;
+    in-out property <bool> mayusculas: true;
+    in-out property <bool> minusculas: true;
+    in-out property <bool> cifras: true;
+    in-out property <bool> signos;
+    in-out property <int> min-cifras: 1;
+    in-out property <int> min-signos: 1;
+    in-out property <bool> sin-ambiguos;
+    in-out property <int> palabras: 6;
+    in-out property <string> separador: "-";
+    in-out property <bool> frase-mayuscula;
+    in-out property <bool> frase-numero;
+    /// 0 palabra, 1 correo con anadido, 2 correo de un dominio propio
+    in-out property <int> usuario-tipo;
+    in-out property <bool> usuario-mayuscula;
+    in-out property <bool> usuario-numero;
+    in-out property <string> usuario-correo;
+    in-out property <string> usuario-dominio;
+
+    // Ajustes
+    in-out property <int> ajuste-idioma;
+    in-out property <int> ajuste-tema;
+    in-out property <int> ajuste-bloqueo;
+    in-out property <int> ajuste-portapapeles;
+    in-out property <bool> ajuste-minimizar;
+    in-out property <bool> encima;
+    in-out property <string> version;
+
+    // Otro dispositivo pide entrar
+    in-out property <string> solicitud-huella;
+    in-out property <string> solicitud-equipo;
+    in-out property <string> solicitud-ip;
+    in-out property <string> solicitud-hora;
+}
+
+export global Acciones {
+    // Entrar
+    callback entrar(string, string, string);
+    callback pedir-permiso(string);
+    callback volver();
+    callback responder(string, bool);
+    callback enviar-correo();
+    callback desbloquear(string);
+    callback cerrar-sesion();
+    callback bloquear();
+
+    // Boveda
+    callback filtrar();
+    callback ir-a(string);
+    callback ver(string);
+    callback cerrar-panel();
+    callback sincronizar();
+    callback copiar(string);
+    callback copiar-de(string, string);
+    callback mostrar(string);
+    callback abrir(string);
+    callback abrir-web(string);
+
+    // Editar
+    callback nueva(int);
+    callback editar();
+    callback guardar();
+    callback descartar();
+    callback anadir(int, int);
+    callback quitar(int, int);
+    callback llave-nueva();
+    callback llave-pegada();
+    callback a-la-papelera();
+    callback restaurar();
+    callback borrar();
+    callback ver-nueva();
+
+    // Carpetas
+    callback carpeta-nueva();
+    callback carpeta-renombrar(string);
+    callback carpeta-borrar(string);
+    callback carpeta-guardar(string);
+    callback carpeta-ver(string);
+
+    // Dialogos
+    callback confirmar();
+    callback cancelar();
+    callback dar-clave(string);
+    callback generador(string, string);
+    callback generar();
+    callback copiar-generado();
+    callback usar-generado();
+    callback ver-generadas();
+    callback ver-antiguas();
+    callback borrar-generadas();
+    callback copiar-texto(string);
+    callback ver-ajustes();
+    callback guardar-ajustes();
+    callback ver-huella();
+    callback contestar(bool);
+
+    // Ventana
+    callback zoom(int);
+    callback pantalla-completa();
+    callback minimizar();
+    callback cerrar();
+}

@@ -1,0 +1,21 @@
+[package]
+name = "fase0-ui"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Fase 0: comprobar que Slint sirve para una lista de 5.000 elementos."
+
+[dependencies]
+anyhow = "1"
+# Sin Skia (C++) ni Qt: solo motores de dibujo escritos en Rust.
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+strip = true

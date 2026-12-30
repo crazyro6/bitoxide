@@ -1,0 +1,72 @@
+[package]
+name = "fase0"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Fase 0: comprobar que el SDK oficial sirve para leer y escribir desde un programa propio."
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+chrono = "0.4"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "io-std", "io-util", "sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+# SDK oficial, fijado a una version exacta.
+bitwarden-api-api = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-auth = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-core = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["internal"] }
+bitwarden-crypto = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+# `test-support` hace publicas las piezas del canal cifrado, que fuera de las pruebas del SDK solo
+# estan disponibles en WebAssembly.
+bitwarden-ipc = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["test-support"] }
+bitwarden-pm = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-state = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-sync = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-vault = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+
+# Sin optimizar, el cifrado tarda minutos en las pruebas.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.cbc]
+opt-level = 3
+[profile.dev.package.aes-gcm]
+opt-level = 3
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+[profile.dev.package.ml-dsa]
+opt-level = 3
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.keccak]
+opt-level = 3
+[profile.dev.package.sha3]
+opt-level = 3
+[profile.dev.package.curve25519-dalek]
+opt-level = 3
+[profile.dev.package.ed25519-dalek]
+opt-level = 3
+[profile.dev.package.ghash]
+opt-level = 3
+[profile.dev.package.polyval]
+opt-level = 3

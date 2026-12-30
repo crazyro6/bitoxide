@@ -1,0 +1,185 @@
+import { LineEdit, ComboBox, CheckBox, ScrollView, Spinner } from "std-widgets.slint";
+import { Tema, Textos } from "tema.slint";
+import { Boton, Tarjeta, Etiqueta, Problema, Icono } from "comun.slint";
+import { Estado, Acciones } from "estado.slint";
+
+component Marco inherits Rectangle {
+    in property <string> titulo;
+    in property <string> detalle;
+    background: Tema.alterno;
+    // Con la ventana pequena se puede bajar.
+    hueco := ScrollView {
+        VerticalLayout {
+            width: hueco.visible-width;
+            min-height: hueco.visible-height;
+            alignment: center;
+            padding: 24px;
+            spacing: 16px;
+            HorizontalLayout { alignment: center; Image { source: @image-url("iconos/logo.svg"); width: 56px; height: 56px; accessible-role: none; } }
+            Text { text: root.titulo; font-size: 22px; font-weight: 700; color: Tema.texto; horizontal-alignment: center; wrap: word-wrap; accessible-role: text; }
+            if root.detalle != "": Text { text: root.detalle; color: Tema.suave; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: center;
+                Tarjeta {
+                    width: min(440px, root.width - 48px);
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+                        @children
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Clave inherits VerticalLayout {
+    in property <string> etiqueta: Textos.t("masterPass");
+    in-out property <string> texto <=> campo.text;
+    in property <bool> activo: true;
+    callback aceptada;
+    spacing: 4px;
+    public function enfocar() { campo.focus(); }
+    Etiqueta { text: root.etiqueta; }
+    HorizontalLayout {
+        spacing: 4px;
+        campo := LineEdit {
+            enabled: root.activo;
+            input-type: ver.checked ? InputType.text : InputType.password;
+            accessible-label: root.etiqueta;
+            accepted => { root.aceptada(); }
+        }
+    }
+    ver := CheckBox { text: Textos.t("mostrarClave"); }
+}
+
+export component PantallaEntrar inherits Marco {
+    titulo: Textos.t("tituloEntrar");
+    property <bool> oficial: Estado.donde < 2;
+    function intentar() {
+        if (!Estado.ocupado) { Acciones.entrar(quien.text, secreto.text, clave.texto); }
+    }
+    // Lo tecleado no se queda en la pantalla cuando ya no hace falta.
+    init => { quien.focus(); }
+
+    Etiqueta { text: Textos.t("server"); }
+    donde := ComboBox {
+        model: ["bitwarden.com", "bitwarden.eu", Textos.t("servidorPropio")];
+        current-index <=> Estado.donde;
+        accessible-label: Textos.t("server");
+        selected => { Estado.con-que = Estado.donde < 2 ? 1 : 0; Estado.problema = ""; }
+    }
+    if !root.oficial: VerticalLayout {
+        spacing: 4px;
+        Etiqueta { text: Textos.t("selfHostBaseUrl"); }
+        LineEdit {
+            text <=> Estado.direccion;
+            placeholder-text: "https://boveda.example.com";
+            accessible-label: Textos.t("selfHostBaseUrl");
+        }
+    }
+    if root.oficial && Estado.con-que == 1: Text {
+        text: Textos.t("porQueClaveApi");
+        color: Tema.suave;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+    Etiqueta { text: Estado.con-que == 1 ? "client_id" : Textos.t("emailAddress"); }
+    quien := LineEdit {
+        text: Estado.con-que == 1 ? "" : Estado.correo;
+        placeholder-text: Estado.con-que == 1 ? "user.xxxxxxxx-xxxx" : "";
+        accessible-label: Estado.con-que == 1 ? "client_id" : Textos.t("emailAddress");
+        accepted => { if (Estado.con-que == 1) { secreto.focus(); } else { clave.enfocar(); } }
+    }
+    VerticalLayout {
+        visible: Estado.con-que == 1;
+        height: Estado.con-que == 1 ? self.preferred-height : 0px;
+        spacing: 4px;
+        Etiqueta { text: "client_secret"; }
+        secreto := LineEdit {
+            input-type: InputType.password;
+            accessible-label: "client_secret";
+            enabled: Estado.con-que == 1;
+            accepted => { clave.enfocar(); }
+        }
+    }
+    clave := Clave { aceptada => { root.intentar(); } }
+    Problema { texto: Estado.problema; }
+    Boton {
+        texto: Estado.ocupado ? Textos.t("espera") : Textos.t("logIn");
+        principal: true;
+        activo: !Estado.ocupado;
+        clicked => { root.intentar(); }
+    }
+    if Estado.con-que == 0: Boton {
+        texto: Textos.t("logInWithAnotherDevice");
+        activo: !Estado.ocupado;
+        clicked => { Acciones.pedir-permiso(quien.text); }
+    }
+    Boton {
+        texto: Estado.con-que == 1 ? Textos.t("usarContrasena") : Textos.t("usarClaveApi");
+        plano: true;
+        activo: !Estado.ocupado;
+        clicked => { Estado.con-que = Estado.con-que == 1 ? 0 : 1; Estado.problema = ""; quien.text = ""; }
+    }
+    if Estado.con-que == 1 && root.oficial: Boton {
+        texto: Textos.t("dondeClaveApi");
+        plano: true;
+        icono: @image-url("iconos/abrir.svg");
+        clicked => { Acciones.abrir-web("#/settings/security/security-keys"); }
+    }
+}
+
+export component PantallaCodigo inherits Marco {
+    titulo: Textos.t("confirmIdentity");
+    function mandar() {
+        if (!Estado.ocupado) { Acciones.responder(codigo.text, recordar.checked); }
+    }
+    init => { codigo.focus(); }
+    if Estado.metodos.length > 1: ComboBox {
+        model: Estado.metodos;
+        current-index <=> Estado.metodo;
+        accessible-label: Textos.t("selectTwoStepLoginMethod");
+        selected => { Acciones.enviar-correo(); }
+    }
+    if Estado.metodos.length == 1: Text { text: Estado.metodos[0]; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    Etiqueta { text: Textos.t("verificationCode"); }
+    codigo := LineEdit { accessible-label: Textos.t("verificationCode"); accepted => { root.mandar(); } }
+    recordar := CheckBox { text: Textos.t("recordarEquipo"); }
+    Problema { texto: Estado.problema; }
+    Boton { texto: Textos.t("continueLoggingIn"); principal: true; activo: !Estado.ocupado; clicked => { root.mandar(); } }
+    if Estado.metodo-correo: Boton { texto: Textos.t("resendCode"); activo: !Estado.ocupado; clicked => { Acciones.enviar-correo(); } }
+    Boton { texto: Textos.t("cancel"); plano: true; clicked => { Acciones.volver(); } }
+}
+
+export component PantallaPermiso inherits Marco {
+    titulo: Textos.t("logInRequestSent");
+    detalle: Textos.t("permisoExplica");
+    Etiqueta { text: Textos.t("fingerprintPhrase"); }
+    TextInput {
+        text: Estado.huella;
+        read-only: true;
+        wrap: word-wrap;
+        font-family: Tema.mono;
+        font-size: 15px;
+        color: Tema.texto;
+        accessible-role: text;
+        accessible-label: Estado.huella;
+    }
+    HorizontalLayout { alignment: center; Spinner { indeterminate: Estado.problema == ""; } }
+    Problema { texto: Estado.problema; }
+    Boton { texto: Textos.t("cancelRequest"); clicked => { Acciones.volver(); } }
+}
+
+export component PantallaBloqueo inherits Marco {
+    titulo: Textos.t("cajaBloqueada");
+    detalle: Estado.correo + "\n" + Estado.servidor;
+    function abrir() {
+        if (!Estado.ocupado) { Acciones.desbloquear(clave.texto); }
+    }
+    init => { clave.enfocar(); }
+    clave := Clave { aceptada => { root.abrir(); } }
+    Problema { texto: Estado.problema; }
+    Boton { texto: Estado.ocupado ? Textos.t("espera") : Textos.t("unlock"); principal: true; activo: !Estado.ocupado; clicked => { root.abrir(); } }
+    Boton { texto: Textos.t("logOut"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.cerrar-sesion(); } }
+}

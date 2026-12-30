@@ -1,0 +1,79 @@
+import { ListView, LineEdit, Palette } from "std-widgets.slint";
+
+export struct Entrada { nombre: string, usuario: string, favorita: bool }
+
+export component Ventana inherits Window {
+    title: "Fase 0: lista de 5.000 elementos";
+    preferred-width: 1000px;
+    preferred-height: 700px;
+    in property <[Entrada]> entradas;
+    in property <int> total;
+    in-out property <int> elegida: -1;
+    in-out property <length> desplazamiento <=> lista.content-y;
+    out property <length> alto-contenido: lista.content-height;
+    out property <length> alto-visible: lista.visible-height;
+    callback buscar(string);
+
+    HorizontalLayout {
+        VerticalLayout {
+            width: 420px;
+            padding: 12px;
+            spacing: 8px;
+            buscador := LineEdit {
+                placeholder-text: "Buscar en la caja fuerte";
+                accessible-label: "Buscar en la caja fuerte";
+                edited(t) => { root.elegida = -1; root.buscar(t); }
+            }
+            Text {
+                text: root.total + " elementos";
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+            teclas := FocusScope {
+                vertical-stretch: 1;
+                key-pressed(e) => {
+                    if (e.text == Key.DownArrow && root.elegida < root.total - 1) { root.elegida += 1; return accept; }
+                    if (e.text == Key.UpArrow && root.elegida > 0) { root.elegida -= 1; return accept; }
+                    reject
+                }
+                lista := ListView {
+                    for e[i] in root.entradas: Rectangle {
+                        height: 52px;
+                        border-radius: 6px;
+                        background: i == root.elegida ? Palette.selection-background : toque.has-hover ? Palette.control-background : transparent;
+                        accessible-role: list-item;
+                        accessible-label: e.nombre + ", " + e.usuario;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: i == root.elegida;
+                        accessible-item-index: i;
+                        accessible-item-count: root.total;
+                        accessible-action-default => { root.elegida = i; }
+                        toque := TouchArea { clicked => { root.elegida = i; teclas.focus(); } }
+                        HorizontalLayout {
+                            padding: 8px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 36px;
+                                border-radius: 18px;
+                                background: @linear-gradient(135deg, #3b82f6, #1e40af);
+                                Text { text: e.favorita ? "★" : "●"; color: white; accessible-role: none; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: e.nombre; font-weight: 600; overflow: elide; accessible-role: none; }
+                                Text { text: e.usuario; font-size: 11px; opacity: 0.7; overflow: elide; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            background: Palette.alternate-background;
+            Text {
+                text: root.elegida < 0 ? "Elige un elemento" : root.entradas[root.elegida].nombre;
+                font-size: 20px;
+            }
+        }
+    }
+}

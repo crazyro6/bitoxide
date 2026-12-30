@@ -1,0 +1,58 @@
+//! Nucleo del cliente no oficial: cuenta, boveda y avisos, sin interfaz.
+//!
+//! Toda la criptografia de la boveda es la del SDK oficial. Lo propio es entrar (el login del SDK
+//! no admite segundo paso), guardar la cuenta en este equipo, comprobar cada cambio antes de
+//! enviarlo y recibir los avisos del servidor.
+//!
+//! El SDK instala un asignador que borra la memoria al soltarla, tambien la de la interfaz.
+//!
+//! Las operaciones necesitan mas pila de la que da Windows por defecto: hay que lanzarlas en
+//! [`motor`].
+
+mod acceso;
+#[cfg(any(test, feature = "pruebas"))]
+pub mod alta;
+mod avisos;
+mod entradas;
+mod fallo;
+mod fichas;
+mod guardado;
+mod nucleo;
+#[cfg(test)]
+mod pruebas;
+mod servidor;
+mod sesion;
+mod utiles;
+
+pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
+pub use avisos::{Aviso, Escucha};
+pub use bitwarden_core::UserId;
+pub use bitwarden_vault as boveda;
+pub use entradas::{Carpeta, Entrada, Lista};
+pub use fallo::{Fallo, Resultado};
+pub use nucleo::{CuentaGuardada, Nucleo};
+pub use servidor::Servidor;
+pub use sesion::{Sesion, Sincronizacion};
+pub use utiles::{
+    Codigo, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario, codigo,
+    crear_llave_ssh, leer_llave_ssh,
+};
+
+/// Nos presentamos como lo que somos, no como la app oficial.
+const NOMBRE: &str = "Cliente no oficial";
+const AGENTE: &str = concat!("cliente-no-oficial/", env!("CARGO_PKG_VERSION"));
+/// Version de servidor con la que se ha probado.
+const VERSION_PROBADA: &str = "2026.12.0";
+/// Provisional: hay que pedir a Bitwarden un identificador propio.
+const CLIENTE: &str = "desktop";
+/// Programa de escritorio en Windows.
+const TIPO_DISPOSITIVO: &str = "6";
+
+/// Hilos con la pila que necesitan las operaciones del SDK. Las tareas se lanzan con `spawn`.
+pub fn motor() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_stack_size(8 * 1024 * 1024)
+        .enable_all()
+        .build()
+}
