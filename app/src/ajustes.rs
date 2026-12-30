@@ -4,6 +4,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::sistema::Momento;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ajustes {
@@ -23,6 +25,10 @@ pub struct Ajustes {
     /// Pedir los iconos de los sitios, como la app oficial.
     pub iconos: bool,
     pub encima: bool,
+    /// Al cerrar la ventana sigue junto al reloj, como la app oficial.
+    pub en_segundo_plano: bool,
+    /// Si la ventana puede salir en capturas y al compartir la pantalla.
+    pub capturas: bool,
     /// En tantos por ciento.
     pub zoom: u32,
     /// Direccion del ultimo servidor propio.
@@ -59,6 +65,8 @@ pub struct Generador {
 
 /// Puesto que sigue a los de [`MINUTOS`].
 pub const A_MEDIDA: i32 = MINUTOS.len() as i32;
+/// Puestos que siguen al de a medida: no dependen del tiempo, sino de lo que le pasa a Windows.
+const CON_WINDOWS: [Momento; 3] = [Momento::Inactivo, Momento::Suspendido, Momento::Bloqueado];
 /// Una semana.
 pub const MAXIMO_MINUTOS: u32 = 7 * 24 * 60;
 
@@ -123,6 +131,8 @@ impl Default for Ajustes {
             minimizar_al_copiar: false,
             iconos: true,
             encima: false,
+            en_segundo_plano: true,
+            capturas: true,
             zoom: 100,
             direccion: String::new(),
             donde: 0,
@@ -176,7 +186,16 @@ impl Ajustes {
         if self.bloqueo == A_MEDIDA {
             return Some(self.minutos.clamp(1, MAXIMO_MINUTOS).into());
         }
+        if self.momento().is_some() {
+            return None;
+        }
         elegir(&MINUTOS, self.bloqueo, 2)
+    }
+
+    /// Lo que le tiene que pasar a Windows para bloquear, si se ha elegido eso.
+    pub fn momento(&self) -> Option<Momento> {
+        let puesto = usize::try_from(self.bloqueo.checked_sub(A_MEDIDA + 1)?).ok()?;
+        CON_WINDOWS.get(puesto).copied()
     }
 
     pub fn segundos(&self) -> Option<u64> {
@@ -209,7 +228,10 @@ mod pruebas {
         assert_eq!(con(A_MEDIDA, 90), Some(90));
         assert_eq!(con(A_MEDIDA, 0), Some(1));
         assert_eq!(con(A_MEDIDA, u32::MAX), Some(MAXIMO_MINUTOS.into()));
+        assert_eq!(con(A_MEDIDA + 3, 90), None);
+        assert_eq!(con(A_MEDIDA + 4, 90), Some(15));
         assert_eq!(con(99, 90), Some(15));
+        assert_eq!(con(i32::MIN, 90), Some(15));
         assert_eq!(con(-1, 90), Some(15));
     }
 

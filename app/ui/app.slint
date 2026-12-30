@@ -4,9 +4,28 @@ import { Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
 import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaNavegador, PantallaClave, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
-import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
+import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoPin, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
 
 export { Estado, Acciones, Textos, Tema, Webs }
+
+/// El icono junto al reloj. Va aparte de la ventana, y por eso los textos le llegan ya traducidos.
+export component Bandeja inherits SystemTrayIcon {
+    in property <bool> puesto;
+    in property <string> ayuda;
+    in property <string> mostrar;
+    in property <string> salir;
+    callback abrir;
+    callback cerrar;
+    icon: @image-url("iconos/logo.svg");
+    tooltip: ayuda;
+    visible: puesto;
+    clicked => { root.abrir(); }
+    Menu {
+        MenuItem { title: root.mostrar; activated => { root.abrir(); } }
+        MenuSeparator { }
+        MenuItem { title: root.salir; activated => { root.cerrar(); } }
+    }
+}
 
 export component Ventana inherits Window {
     title: Textos.t("nombreApp");
@@ -137,6 +156,7 @@ export component Ventana inherits Window {
         if Estado.dialogo == "generadas": DialogoLista { }
         if Estado.dialogo == "antiguas": DialogoLista { antiguas: true; }
         if Estado.dialogo == "ajustes": DialogoAjustes { }
+        if Estado.dialogo == "pin": DialogoPin { }
         if Estado.dialogo == "huella": DialogoHuella { }
         if Estado.dialogo == "solicitud": DialogoSolicitud { }
         if Estado.dialogo == "acerca": DialogoAcerca { }

@@ -11,6 +11,14 @@ pub enum Fallo {
     AdjuntoAntiguo,
     #[error("la contrasena maestra no es correcta")]
     ClaveIncorrecta,
+    #[error("el PIN no es correcto")]
+    PinIncorrecto,
+    /// Demasiados PIN malos: ya no se admite y hay que cerrar la sesion.
+    #[error("demasiados intentos con el PIN")]
+    PinAgotado,
+    /// La persona ha dicho que no, o Windows no la ha reconocido.
+    #[error("Windows no ha confirmado quien eres")]
+    Cancelado,
     /// La cuenta se abre con otro dispositivo o con un servidor de claves de la empresa.
     #[error("la cuenta no tiene contrasena maestra")]
     SinClaveMaestra,

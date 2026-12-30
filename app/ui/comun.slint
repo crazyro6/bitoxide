@@ -25,6 +25,7 @@ component Pulsable inherits Rectangle {
     accessible-checked: marcado;
     accessible-action-default => { if (root.activo) { root.clicked(); } }
     border-radius: 6px;
+    forward-focus: foco;
     foco := FocusScope {
         enabled: root.activo;
         focus-on-click: false;

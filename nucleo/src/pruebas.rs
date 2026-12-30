@@ -1418,6 +1418,165 @@ fn bloquear_gana_a_desbloquear() {
     });
 }
 
+async fn atajos_con_pin(cifrado_nuevo: bool) {
+    const PIN: &str = "48ñ1-inventado";
+    let c = registrar(cifrado_nuevo).await;
+    let carpeta = Datos::nueva();
+    let n = carpeta.abrir();
+    let s = entrar(&n, &local(), &c).await;
+    let usuario = s.usuario();
+    let forma = |al_abrir, lista| Some(Forma { al_abrir, lista });
+    assert_eq!(s.formas().await, Formas::default());
+    assert!(s.poner_pin("123", false).await.is_err());
+    falla!(s.desbloquear_con_pin(PIN).await, Fallo::NoExiste);
+
+    // Solo mientras siga abierto.
+    s.poner_pin(PIN, false).await.unwrap();
+    assert_eq!(s.formas().await.pin, forma(false, true));
+    s.bloquear().await;
+    falla!(s.poner_pin(PIN, true).await, Fallo::Bloqueada);
+    falla!(s.desbloquear_con_pin("otro").await, Fallo::PinIncorrecto);
+    assert!(s.bloqueada());
+    s.desbloquear_con_pin(PIN).await.unwrap();
+    s.entradas().await.unwrap();
+    drop(s);
+    let s = n.reabrir(usuario).await.unwrap();
+    assert_eq!(s.formas().await.pin, forma(false, false));
+    falla!(s.desbloquear_con_pin(PIN).await, Fallo::NoExiste);
+    s.desbloquear(&c.clave).await.unwrap();
+    assert_eq!(s.formas().await.pin, forma(false, true));
+    s.bloquear().await;
+    s.desbloquear_con_pin(PIN).await.unwrap();
+
+    // Tambien al abrir. Los fallos se cuentan aunque se cierre, y acertar los borra.
+    s.poner_pin(PIN, true).await.unwrap();
+    drop(s);
+    for a in carpeta.archivos().iter().filter(|a| !a.ends_with("en-uso")) {
+        let disco = std::fs::read(a).unwrap();
+        assert!(!disco.windows(PIN.len()).any(|v| v == PIN.as_bytes()));
+    }
+    for tanda in [4, 5] {
+        let mut s = n.reabrir(usuario).await.unwrap();
+        assert_eq!(s.formas().await.pin, forma(true, true));
+        for i in 1..=tanda {
+            if i == 3 {
+                drop(s);
+                s = n.reabrir(usuario).await.unwrap();
+            }
+            match s.desbloquear_con_pin("malo").await {
+                Err(Fallo::PinIncorrecto) if i < 5 => {}
+                Err(Fallo::PinAgotado) if i == 5 => {}
+                r => panic!("intento {i}: {:?}", r.err()),
+            }
+        }
+        if tanda == 4 {
+            s.desbloquear_con_pin(PIN).await.unwrap();
+        } else {
+            assert!(s.bloqueada());
+            falla!(s.desbloquear_con_pin(PIN).await, Fallo::NoExiste);
+            assert_eq!(s.formas().await, Formas::default());
+        }
+        drop(s);
+    }
+
+    // Quitarlo lo quita de verdad.
+    let s = n.reabrir(usuario).await.unwrap();
+    s.desbloquear(&c.clave).await.unwrap();
+    s.poner_pin(PIN, true).await.unwrap();
+    s.quitar_pin().await.unwrap();
+    s.bloquear().await;
+    falla!(s.desbloquear_con_pin(PIN).await, Fallo::NoExiste);
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn atajos_con_pin_antiguo() {
+    en_motor(atajos_con_pin(false));
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn atajos_con_pin_nuevo() {
+    en_motor(atajos_con_pin(true));
+}
+
+async fn atajos_con_hello(cifrado_nuevo: bool) {
+    use std::sync::atomic::Ordering::SeqCst;
+    let c = registrar(cifrado_nuevo).await;
+    let carpeta = Datos::nueva();
+    let n = carpeta.abrir();
+    let s = entrar(&n, &local(), &c).await;
+    let usuario = s.usuario();
+    let h = Arc::new(HelloDePrueba::default());
+    let di = |si| {
+        h.si.store(si, SeqCst);
+        h.clone()
+    };
+    let t = || "prueba".to_owned();
+    let forma = |al_abrir, lista| Some(Forma { al_abrir, lista });
+    for al_abrir in [false, true] {
+        falla!(
+            s.poner_hello(di(false), t(), al_abrir).await,
+            Fallo::Cancelado
+        );
+        assert_eq!(s.formas().await, Formas::default());
+    }
+
+    s.poner_hello(di(true), t(), false).await.unwrap();
+    s.bloquear().await;
+    falla!(
+        s.desbloquear_con_hello(di(false), t()).await,
+        Fallo::Cancelado
+    );
+    assert!(s.bloqueada());
+    s.desbloquear_con_hello(di(true), t()).await.unwrap();
+    s.entradas().await.unwrap();
+    drop(s);
+    let s = n.reabrir(usuario).await.unwrap();
+    assert_eq!(s.formas().await.hello, forma(false, false));
+    let veces = h.veces.load(SeqCst);
+    falla!(
+        s.desbloquear_con_hello(di(true), t()).await,
+        Fallo::NoExiste
+    );
+    assert_eq!(h.veces.load(SeqCst), veces, "ha preguntado para nada");
+    s.desbloquear(&c.clave).await.unwrap();
+    assert_eq!(s.formas().await.hello, forma(false, true));
+
+    s.poner_hello(di(true), t(), true).await.unwrap();
+    drop(s);
+    let s = n.reabrir(usuario).await.unwrap();
+    assert_eq!(s.formas().await.hello, forma(true, true));
+    falla!(
+        s.desbloquear_con_hello(di(false), t()).await,
+        Fallo::Cancelado
+    );
+    s.desbloquear_con_hello(di(true), t()).await.unwrap();
+    s.entradas().await.unwrap();
+    // Desde aqui ya vale la de la memoria.
+    s.bloquear().await;
+    s.desbloquear_con_hello(di(true), t()).await.unwrap();
+    s.quitar_hello().await.unwrap();
+    s.bloquear().await;
+    falla!(
+        s.desbloquear_con_hello(di(true), t()).await,
+        Fallo::NoExiste
+    );
+    s.desbloquear(&c.clave).await.unwrap();
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn atajos_con_hello_antiguo() {
+    en_motor(atajos_con_hello(false));
+}
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn atajos_con_hello_nuevo() {
+    en_motor(atajos_con_hello(true));
+}
+
 /// Sin ninguna cuenta: solo se envian datos inventados.
 #[test]
 #[ignore = "usa bitwarden.com"]

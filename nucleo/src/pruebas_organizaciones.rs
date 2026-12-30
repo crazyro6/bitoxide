@@ -212,6 +212,8 @@ fn claves_ocultas_y_normas() {
         o.norma(&a, 3, json!(null)).await;
         o.norma(&a, 5, json!(null)).await;
         o.norma(&a, 6, json!(null)).await;
+        b.poner_pin("4821", true).await.unwrap();
+        o.norma(&a, 14, json!(null)).await;
         o.norma(&a, 7, json!({ "disableHideEmail": true })).await;
         o.norma(&a, 2, json!({ "minLength": 20, "useSpecial": true }))
             .await;
@@ -219,6 +221,12 @@ fn claves_ocultas_y_normas() {
         b.sincronizar(true).await.unwrap();
         let n = b.normas().await;
         assert_eq!(n.nada_personal, Some(o.id));
+        // El PIN que habia se quita, y no se puede poner otro.
+        assert_eq!(b.formas().await.pin, None);
+        assert!(b.poner_pin("4821", false).await.is_err());
+        b.bloquear().await;
+        assert!(b.desbloquear_con_pin("4821").await.is_err() && b.bloqueada());
+        b.desbloquear(&cb.clave).await.unwrap();
         assert!(n.sin_envios && n.envios_con_correo);
         let g = n.generador.unwrap();
         assert!(g.min_length == Some(20) && g.use_special == Some(true));

@@ -9,6 +9,7 @@ use tokio::task::AbortHandle;
 use crate::{
     CuentaVista,
     app::App,
+    sistema::Momento,
     textos::{self, t},
 };
 
@@ -142,9 +143,9 @@ impl App {
 
     fn ensenar_cuenta(&self, s: Arc<Sesion>) {
         if s.bloqueada() {
-            *self.sesion.borrow_mut() = Some(s);
+            *self.sesion.borrow_mut() = Some(s.clone());
             self.poner_cuentas();
-            self.pantalla("bloqueo");
+            self.pantalla_bloqueo(&s);
         } else {
             self.dentro(s);
         }
@@ -241,29 +242,39 @@ impl App {
         }
     }
 
-    /// Bloquea, o cierra si asi se ha elegido, las cuentas que llevan demasiado tiempo quietas.
+    /// Bloquea las cuentas que llevan demasiado tiempo quietas.
     pub fn caducar(&self, quieto: Duration) {
-        let (elegidos, cerrar) = {
-            let a = self.ajustes.borrow();
-            (a.minutos(), a.al_bloquear == 1)
-        };
+        let elegidos = self.ajustes.borrow().minutos();
+        self.bloquear_si(|limite| {
+            let minutos = match (elegidos, limite.and_then(|l| l.minutos)) {
+                (Some(a), Some(b)) => a.min(b),
+                (a, b) => match a.or(b) {
+                    Some(m) => m,
+                    None => return false,
+                },
+            };
+            quieto >= Duration::from_secs(minutos.max(1) * 60)
+        });
+    }
+
+    /// Bloquea las cuentas que tienen que hacerlo cuando a Windows le pasa esto.
+    pub fn con_windows(&self, momento: Momento) {
+        let elegido = self.ajustes.borrow().momento() == Some(momento);
+        self.bloquear_si(|limite| {
+            elegido || (momento == Momento::Bloqueado && limite.is_some_and(|l| l.con_windows))
+        });
+    }
+
+    /// Bloquea, o cierra si asi se ha elegido, las cuentas abiertas a las que les toca. Se le da lo
+    /// que piden sus organizaciones.
+    fn bloquear_si(&self, le_toca: impl Fn(Option<Bloqueo>) -> bool) {
+        let cerrar = self.ajustes.borrow().al_bloquear == 1;
         let (mut a_bloquear, mut a_cerrar) = (Vec::new(), Vec::new());
         for c in &*self.cuentas.borrow() {
             if c.sesion.as_ref().is_none_or(|s| s.bloqueada()) {
                 continue;
             }
-            let limite = c.limite.and_then(|l| {
-                // Aun no se sabe cuando se bloquea Windows: mientras tanto, un plazo corto.
-                l.minutos.or(l.con_windows.then_some(5))
-            });
-            let minutos = match (elegidos, limite) {
-                (Some(a), Some(b)) => a.min(b),
-                (a, b) => match a.or(b) {
-                    Some(m) => m,
-                    None => continue,
-                },
-            };
-            if quieto >= Duration::from_secs(minutos.max(1) * 60) {
+            if le_toca(c.limite) {
                 if cerrar || c.limite.is_some_and(|l| l.cerrar_sesion) {
                     a_cerrar.push(c.usuario);
                 } else {

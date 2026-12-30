@@ -633,6 +633,7 @@ pub(crate) async fn abrir(
         envios_no_entendidos: 0,
         partes: 0,
         organizaciones: Default::default(),
+        atajos: Default::default(),
     };
     Sesion::nueva(interior.clone(), cuenta, metodo).await
 }

@@ -54,6 +54,16 @@ required-features = ["pruebas"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+# Windows Hello no esta en `windows-sys`. Es la misma version que ya trae Slint.
+windows = { version = "0.62", features = [
+    "Security_Credentials_UI",
+    "Security_Cryptography",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_System_WinRT",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-future = "0.3"
 
 [dev-dependencies]
 rpassword = "7"

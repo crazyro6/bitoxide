@@ -38,6 +38,7 @@ component Clave inherits VerticalLayout {
     in property <string> etiqueta: Textos.t("masterPass");
     in-out property <string> texto <=> campo.text;
     in property <bool> activo: true;
+    in property <string> para-ver: Textos.t("mostrarClave");
     callback aceptada;
     spacing: 4px;
     public function enfocar() { campo.focus(); }
@@ -51,7 +52,7 @@ component Clave inherits VerticalLayout {
             accepted => { root.aceptada(); }
         }
     }
-    ver := CheckBox { text: Textos.t("mostrarClave"); }
+    ver := CheckBox { text: root.para-ver; }
 }
 
 export component PantallaEntrar inherits Marco {
@@ -212,15 +213,47 @@ export component PantallaClave inherits Marco {
     Boton { texto: Textos.t("cancel"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.volver(); } }
 }
 
-export component PantallaBloqueo inherits Marco {
-    titulo: Textos.t("cajaBloqueada");
+component AbrirEscribiendo inherits VerticalLayout {
+    in property <bool> pin;
+    spacing: 14px;
     function abrir() {
-        if (!Estado.ocupado) { Acciones.desbloquear(clave.texto); }
+        if (Estado.ocupado) { return; }
+        if (root.pin) {
+            Acciones.desbloquear-con-pin(clave.texto);
+            clave.texto = "";
+        } else {
+            Acciones.desbloquear(clave.texto);
+        }
     }
     init => { clave.enfocar(); }
-    Cuentas { }
-    clave := Clave { aceptada => { root.abrir(); } }
+    clave := Clave {
+        etiqueta: root.pin ? Textos.t("pin") : Textos.t("masterPass");
+        para-ver: root.pin ? Textos.t("mostrarPin") : Textos.t("mostrarClave");
+        aceptada => { root.abrir(); }
+    }
     Problema { texto: Estado.problema; }
     Boton { texto: Estado.ocupado ? Textos.t("espera") : Textos.t("unlock"); principal: true; activo: !Estado.ocupado; clicked => { root.abrir(); } }
+}
+
+component AbrirConHello inherits VerticalLayout {
+    spacing: 14px;
+    init => { boton.focus(); }
+    Problema { texto: Estado.problema; }
+    boton := Boton { texto: Estado.ocupado ? Textos.t("espera") : Textos.t("unlockWithWindowsHello"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.desbloquear-con-hello(); } }
+}
+
+export component PantallaBloqueo inherits Marco {
+    titulo: Textos.t("cajaBloqueada");
+    function con(que: string) {
+        Estado.problema = "";
+        Estado.bloqueo-con = que;
+    }
+    Cuentas { }
+    if Estado.bloqueo-con == "clave": AbrirEscribiendo { }
+    if Estado.bloqueo-con == "pin": AbrirEscribiendo { pin: true; }
+    if Estado.bloqueo-con == "hello": AbrirConHello { }
+    if Estado.bloqueo-hello && Estado.bloqueo-con != "hello": Boton { texto: Textos.t("unlockWithWindowsHello"); activo: !Estado.ocupado; clicked => { root.con("hello"); Acciones.desbloquear-con-hello(); } }
+    if Estado.bloqueo-pin && Estado.bloqueo-con != "pin": Boton { texto: Textos.t("unlockWithPin"); activo: !Estado.ocupado; clicked => { root.con("pin"); } }
+    if Estado.bloqueo-con != "clave": Boton { texto: Textos.t("unlockWithMasterPassword"); activo: !Estado.ocupado; clicked => { root.con("clave"); } }
     Boton { texto: Textos.t("logOut"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.cerrar-sesion(); } }
 }

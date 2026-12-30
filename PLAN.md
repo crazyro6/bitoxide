@@ -185,7 +185,7 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 **Falta a propósito:**
 
 - Fase 3: editar entradas de organizaciones, iconos de los sitios y más idiomas (ya hechos) y alias de correo (pendiente).
-- Fase 4: icono junto al reloj, Windows Hello, bloqueo al bloquear Windows y extensión del navegador.
+- Fase 4: extensión del navegador. El icono junto al reloj, Windows Hello y el bloqueo al bloquear Windows ya están.
 
 **Sin comprobar o por pulir:**
 
@@ -193,7 +193,6 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 - No se puede pegar una clave SSH protegida con contraseña.
 - Con un diálogo abierto, el tabulador puede llegar a lo que hay detrás.
 - `Ctrl+C` sobre un texto a la vista usa el portapapeles normal, que no se vacía solo.
-- Una segunda copia avisa de que ya está abierto, pero no trae la primera al frente.
 
 ### Fase 3. Igualar funciones
 - Adjuntos, Send, archivo, varias cuentas, organizaciones y colecciones.
@@ -249,7 +248,7 @@ Distinto de la oficial, o pendiente:
 - **Cuentas de empresa sin contraseña maestra** (dispositivos de confianza o servidor de claves): no se pueden abrir. El programa lo dice.
 - Entrar con una llave de acceso en vez de la contraseña no está.
 - Las frases que son nuestras, un tercio, solo están en español y en inglés; en los demás idiomas salen en inglés. Faltan el árabe, el persa y el hebreo, que se escriben de derecha a izquierda.
-- **Bloquear "nunca"** no está a propósito: obliga a guardar la clave en el disco. Bloquear al suspender o al bloquear Windows va en la fase 4; si una organización lo exige, mientras tanto se bloquea a los 5 minutos.
+- **Bloquear "nunca"** no está a propósito: obliga a guardar la clave en el disco. Bloquear al suspender o al bloquear Windows ya está, con la fase 4.
 - No se importa ni se exporta la caja de una organización, ni se administra: eso se hace en la web.
 - Siguen faltando los alias de correo, el ZIP con adjuntos y más importadores.
 
@@ -262,6 +261,26 @@ Distinto de la oficial, o pendiente:
 - Extensión oficial, agente SSH, autoescritura y enlaces `bitwarden://` (con ellos, Duo).
 
 **Terminada cuando** la extensión se desbloquee con Windows Hello a través de nuestra app en Chrome, Edge y Firefox.
+
+#### Hecho: lo que no toca tu instalación de Bitwarden (30-12-2026)
+
+- **Junto al reloj:** al cerrar la ventana el programa sigue ahí, como la oficial, con lo que se estuviera escribiendo. Se quita en Ajustes. Abrirlo otra vez trae la ventana que ya hay.
+- **Inicio con Windows:** arranca escondido. Viene apagado; en la oficial viene encendido.
+- **Capturas de pantalla:** se pueden impedir. De fábrica se permiten, como en la oficial.
+- **Bloqueo** al suspender, al bloquear Windows o tras 5 minutos sin tocar el equipo, y cuando lo exige una organización.
+- **PIN**, de 4 caracteres o más. De fábrica pide la contraseña maestra al abrir el programa, y entonces lo que abre la caja está solo en memoria. Si se elige que valga siempre, se guarda en el disco: quien copie esos archivos en tu sesión de Windows puede intentar adivinarlo. Al quinto fallo se cierra la sesión, y los fallos se cuentan aunque se cierre el programa; la oficial los olvida. Si la organización lo prohíbe, se quita.
+- **Windows Hello**, con las mismas dos formas. Mientras el programa está abierto, la clave de una cuenta bloqueada se queda en memoria cifrada por Windows. Si vale al abrir, el sobre se cierra con una firma que solo da Windows tras reconocerte.
+- Los sobres del PIN y de Windows Hello son los del SDK: no hay cifrado propio.
+
+| Comprobado | Cómo |
+|---|---|
+| PIN y Windows Hello: bien, mal, cancelar, cerrar y abrir, quitar | Pruebas automáticas con los dos cifrados. Windows Hello, con uno de mentira que contesta sí o no |
+| Icono, segunda copia, capturas, inicio y salir | Con el programa real |
+| Bloqueo con Windows y al suspender | Con el programa real, imitando el mensaje de Windows |
+
+Sin comprobar: la ventana verdadera de Windows Hello, bloquear y suspender de verdad, y arrancar al iniciar sesión.
+
+Distinto de la oficial: Windows Hello no se pide solo al bloquear, hay que pulsar el botón (o Intro). El PIN no se prueba solo al llegar a su largo.
 
 ### Fase 5. Reemplazo
 - Botón "Usar en lugar de Bitwarden" que guarda la configuración anterior, y otro para restaurarla.

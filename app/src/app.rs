@@ -25,7 +25,7 @@ use slint::{
 use tokio::{runtime::Handle, sync::Mutex, task::AbortHandle};
 
 use crate::{
-    Acciones, Estado, Textos, Ventana,
+    Acciones, Bandeja, Estado, Textos, Ventana,
     ajustes::{Ajustes, Hueco},
     boveda::Resumen,
     compartir::EnvioAbierto,
@@ -55,6 +55,8 @@ pub struct App {
     /// Lo que "llega" en las pruebas.
     #[cfg(test)]
     pub icono_de_prueba: RefCell<Option<Vec<u8>>>,
+    #[cfg(test)]
+    pub hello_de_prueba: Arc<nucleo::HelloDePrueba>,
     /// Tras el SSO, a falta de la contrasena maestra.
     pub por_abrir: RefCell<Option<Arc<PorAbrir>>>,
     /// Todas las de este equipo, tambien la que se ve.
@@ -94,6 +96,10 @@ pub struct App {
     /// Escala que hemos puesto y la parte de ella que es zoom.
     escala: Cell<f32>,
     zoom_puesto: Cell<f32>,
+    /// El icono junto al reloj. No esta en las pruebas.
+    pub bandeja: RefCell<Option<Bandeja>>,
+    /// Lo ultimo que se le ha dicho a Windows sobre las capturas.
+    capturas: Cell<Option<bool>>,
     reloj: Timer,
     aviso: Timer,
     vaciar: Timer,
@@ -146,6 +152,8 @@ impl App {
             pocos_a_la_vez: Arc::new(tokio::sync::Semaphore::new(6)),
             #[cfg(test)]
             icono_de_prueba: RefCell::default(),
+            #[cfg(test)]
+            hello_de_prueba: Arc::default(),
             cuentas: RefCell::default(),
             anterior: Cell::default(),
             espera: RefCell::default(),
@@ -172,6 +180,8 @@ impl App {
             archivo_de_prueba: RefCell::default(),
             escala: Cell::new(0.),
             zoom_puesto: Cell::new(1.),
+            bandeja: RefCell::default(),
+            capturas: Cell::default(),
             reloj: Timer::default(),
             aviso: Timer::default(),
             vaciar: Timer::default(),
@@ -226,6 +236,9 @@ impl App {
             e.set_ajuste_iconos(a.iconos);
             e.set_ajuste_portapapeles(a.portapapeles);
             e.set_ajuste_minimizar(a.minimizar_al_copiar);
+            e.set_ajuste_segundo_plano(a.en_segundo_plano);
+            e.set_ajuste_capturas(a.capturas);
+            e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_windows());
             e.set_encima(a.encima);
             e.set_donde(a.donde.clamp(0, 2));
             e.set_con_que(i32::from(a.donde < 2));
@@ -235,7 +248,7 @@ impl App {
         self.poner_idioma();
         let yo = self.yo.clone();
         v.window().on_close_requested(move || match yo.upgrade() {
-            Some(app) if app.hay_cambios() => {
+            Some(app) if !app.ajustes.borrow().en_segundo_plano => {
                 app.cerrar();
                 CloseRequestResponse::KeepWindowShown
             }
@@ -251,7 +264,6 @@ impl App {
         self.abrir_datos();
     }
 
-    /// Al cerrar la ventana.
     /// Abre la ventana donde estaba, siempre entera dentro de la pantalla.
     pub fn colocar_ventana(&self) {
         let (antes, maximizada) = {
@@ -291,6 +303,69 @@ impl App {
         }
     }
 
+    pub fn en_pruebas(&self) -> bool {
+        self.webs_abiertas.borrow().is_some()
+    }
+
+    /// Ensena el icono junto al reloj, con sus textos, o lo quita.
+    pub fn poner_bandeja(&self) {
+        if let Some(b) = &*self.bandeja.borrow() {
+            b.set_ayuda(t("nombreApp").into());
+            b.set_mostrar(t("show").into());
+            b.set_salir(t("salir").into());
+            b.set_puesto(self.ajustes.borrow().en_segundo_plano);
+        }
+    }
+
+    pub fn estrenar_bandeja(&self, b: Bandeja) {
+        let yo = self.yo.clone();
+        b.on_abrir(move || {
+            if let Some(app) = yo.upgrade() {
+                app.traer();
+            }
+        });
+        let yo = self.yo.clone();
+        b.on_cerrar(move || {
+            if let Some(app) = yo.upgrade() {
+                app.cerrar();
+            }
+        });
+        *self.bandeja.borrow_mut() = Some(b);
+        self.poner_bandeja();
+    }
+
+    /// Pone la ventana delante, este escondida, minimizada o detras de otras.
+    pub fn traer(&self) {
+        let v = self.ventana();
+        if let Err(e) = v.show() {
+            return eprintln!("no se puede ensenar la ventana: {e}");
+        }
+        v.window().set_minimized(false);
+        if let Some(h) = self.manejador() {
+            sistema::poner_delante(h);
+        }
+    }
+
+    /// Como llama Windows a nuestra ventana. No tiene nombre hasta que arranca el bucle.
+    pub fn manejador(&self) -> Option<isize> {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let ventana = self.ventana().window().window_handle();
+        match ventana.window_handle().ok()?.as_raw() {
+            RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+            _ => None,
+        }
+    }
+
+    pub fn poner_capturas(&self) {
+        let si = self.ajustes.borrow().capturas;
+        if self.capturas.get() != Some(si)
+            && let Some(h) = self.manejador()
+            && sistema::permitir_capturas(h, si)
+        {
+            self.capturas.set(Some(si));
+        }
+    }
+
     pub fn al_salir(&self, motor: &tokio::runtime::Runtime) {
         self.guardar_ajustes();
         self.portapapeles.borrow_mut().vaciar();
@@ -321,6 +396,7 @@ impl App {
             e.set_ajuste_idioma(idioma);
         });
         self.poner_opciones();
+        self.poner_bandeja();
         v.invoke_poner_tema(self.ajustes.borrow().tema);
     }
 
@@ -393,6 +469,7 @@ impl App {
     pub fn problema(&self, f: &Fallo) {
         match f {
             Fallo::SesionCaducada => return self.sesion_caducada(),
+            Fallo::PinAgotado => return self.pin_agotado(),
             Fallo::Bloqueada if self.ver(|e| e.get_pantalla()) == "boveda" => {
                 return self.bloquear();
             }
@@ -465,7 +542,11 @@ impl App {
         if self.ventana().window().scale_factor() != self.escala.get() {
             self.aplicar_zoom();
         }
+        self.poner_capturas();
         self.vigilar_inactividad(sistema::reloj(), sistema::sin_tocar());
+        if sistema::windows_quieto() >= Duration::from_secs(5 * 60) {
+            self.con_windows(sistema::Momento::Inactivo);
+        }
         self.recordar_ventana();
     }
 
@@ -543,6 +624,11 @@ impl App {
             on_responder => responder(codigo, recordar),
             on_enviar_correo => cambiar_metodo(),
             on_desbloquear => desbloquear(clave),
+            on_desbloquear_con_pin => desbloquear_con_pin(pin),
+            on_desbloquear_con_hello => desbloquear_con_hello(),
+            on_cambiar_pin => cambiar_pin(),
+            on_poner_pin => poner_pin(pin, al_abrir),
+            on_cambiar_hello => cambiar_hello(),
             on_cerrar_sesion => pedir_cerrar_sesion(),
             on_bloquear => bloquear(),
             on_filtrar => filtrar(),
@@ -585,6 +671,7 @@ impl App {
             on_copiar_texto => copiar_texto(texto),
             on_ver_ajustes => ver_ajustes(),
             on_guardar_ajustes => cambiar_ajustes(),
+            on_cambiar_inicio => cambiar_inicio(),
             on_ver_huella => ver_huella(),
             on_contestar => contestar(si),
             on_exportar_abrir => exportar_abrir(),

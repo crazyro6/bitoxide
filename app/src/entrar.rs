@@ -88,7 +88,7 @@ impl App {
         Some((nucleo, servidor))
     }
 
-    fn falta(&self, clave: &str) {
+    pub fn falta(&self, clave: &str) {
         self.ver(|e| e.set_problema(t(clave).into()));
     }
 
@@ -247,7 +247,7 @@ impl App {
             e.set_ocupado(true);
             e.set_problema("".into());
         });
-        let en_pruebas = self.webs_abiertas.borrow().is_some();
+        let en_pruebas = self.en_pruebas();
         let ventana = sistema::ventana_activa();
         let trabajo = async move {
             let mut p = p.lock().await;
@@ -368,11 +368,7 @@ impl App {
         }
         self.con_sesion(
             |s| async move { s.desbloquear(&clave).await },
-            |app, ()| {
-                if let Some(s) = app.sesion() {
-                    app.dentro(s);
-                }
-            },
+            |app, ()| app.ya_abierta(),
         );
     }
 
@@ -464,7 +460,7 @@ impl App {
         let Some(s) = self.sesion() else { return };
         self.limpiar();
         self.callar(s.usuario());
-        self.pantalla("bloqueo");
+        self.pantalla_bloqueo(&s);
         self.tarea(async move { s.bloquear().await }, |app, ()| {
             app.poner_cuentas();
         });

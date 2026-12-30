@@ -226,16 +226,54 @@ export component DialogoLista inherits Caja {
 export component DialogoAjustes inherits Caja {
     titulo: Textos.t("settings");
     ancho: 520px;
-    Opcion { texto: Textos.t("language"); ComboBox { width: 200px; model: Estado.idiomas; current-index <=> Estado.ajuste-idioma; accessible-label: Textos.t("language"); selected => { Acciones.guardar-ajustes(); } } }
-    Opcion { texto: Textos.t("theme"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), Textos.t("light"), Textos.t("dark")]; current-index <=> Estado.ajuste-tema; accessible-label: Textos.t("theme"); selected => { Acciones.guardar-ajustes(); } } }
-    Opcion { texto: Textos.t("bloquearTras"); ComboBox { width: 200px; model: [Textos.t("oneMinute"), Textos.t("fiveMinutes"), Textos.t("fifteenMinutes"), Textos.t("thirtyMinutes"), Textos.t("oneHour"), Textos.t("fourHours"), Textos.t("onRestart"), Textos.t("custom")]; current-index <=> Estado.ajuste-bloqueo; accessible-label: Textos.t("bloquearTras"); selected => { Acciones.guardar-ajustes(); } } }
-    if Estado.ajuste-bloqueo == 7: Opcion { texto: Textos.t("minutes"); SpinBox { width: 200px; minimum: 1; maximum: 10080; value <=> Estado.ajuste-minutos; accessible-label: Textos.t("minutes"); edited => { Acciones.guardar-ajustes(); } } }
-    Opcion { texto: Textos.t("alPasarElTiempo"); ComboBox { width: 200px; model: [Textos.t("lock"), Textos.t("logOut")]; current-index <=> Estado.ajuste-al-bloquear; accessible-label: Textos.t("alPasarElTiempo"); selected => { Acciones.guardar-ajustes(); } } }
-    Opcion { texto: Textos.t("clearClipboard"); ComboBox { width: 200px; model: [Textos.t("never"), Textos.t("tenSeconds"), Textos.t("twentySeconds"), Textos.t("thirtySeconds"), Textos.t("oneMinute"), Textos.t("twoMinutes"), Textos.t("fiveMinutes")]; current-index <=> Estado.ajuste-portapapeles; accessible-label: Textos.t("clearClipboard"); selected => { Acciones.guardar-ajustes(); } } }
-    CheckBox { text: Textos.t("mostrarIconos"); checked <=> Estado.ajuste-iconos; toggled => { Acciones.guardar-ajustes(); } }
-    Text { text: Textos.t("mostrarIconosExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
-    CheckBox { text: Textos.t("minimizeOnCopyToClipboard"); checked <=> Estado.ajuste-minimizar; toggled => { Acciones.guardar-ajustes(); } }
-    Text { text: Textos.t("portapapelesExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+    // En una pantalla baja no caben todos.
+    ScrollView {
+        height: min(lista.preferred-height, root.height - 120px);
+        lista := VerticalLayout {
+            padding-right: 14px;
+            spacing: 14px;
+            Opcion { texto: Textos.t("language"); ComboBox { width: 200px; model: Estado.idiomas; current-index <=> Estado.ajuste-idioma; accessible-label: Textos.t("language"); selected => { Acciones.guardar-ajustes(); } } }
+            Opcion { texto: Textos.t("theme"); ComboBox { width: 200px; model: [Textos.t("comoElSistema"), Textos.t("light"), Textos.t("dark")]; current-index <=> Estado.ajuste-tema; accessible-label: Textos.t("theme"); selected => { Acciones.guardar-ajustes(); } } }
+            Opcion { texto: Textos.t("bloquearTras"); ComboBox { width: 200px; model: [Textos.t("oneMinute"), Textos.t("fiveMinutes"), Textos.t("fifteenMinutes"), Textos.t("thirtyMinutes"), Textos.t("oneHour"), Textos.t("fourHours"), Textos.t("onRestart"), Textos.t("custom"), Textos.t("onIdle"), Textos.t("onSleep"), Textos.t("onLocked")]; current-index <=> Estado.ajuste-bloqueo; accessible-label: Textos.t("bloquearTras"); selected => { Acciones.guardar-ajustes(); } } }
+            if Estado.ajuste-bloqueo == 7: Opcion { texto: Textos.t("minutes"); SpinBox { width: 200px; minimum: 1; maximum: 10080; value <=> Estado.ajuste-minutos; accessible-label: Textos.t("minutes"); edited => { Acciones.guardar-ajustes(); } } }
+            Opcion { texto: Textos.t("alPasarElTiempo"); ComboBox { width: 200px; model: [Textos.t("lock"), Textos.t("logOut")]; current-index <=> Estado.ajuste-al-bloquear; accessible-label: Textos.t("alPasarElTiempo"); selected => { Acciones.guardar-ajustes(); } } }
+            Opcion { texto: Textos.t("clearClipboard"); ComboBox { width: 200px; model: [Textos.t("never"), Textos.t("tenSeconds"), Textos.t("twentySeconds"), Textos.t("thirtySeconds"), Textos.t("oneMinute"), Textos.t("twoMinutes"), Textos.t("fiveMinutes")]; current-index <=> Estado.ajuste-portapapeles; accessible-label: Textos.t("clearClipboard"); selected => { Acciones.guardar-ajustes(); } } }
+            CheckBox { text: Textos.t("mostrarIconos"); checked <=> Estado.ajuste-iconos; toggled => { Acciones.guardar-ajustes(); } }
+            Text { text: Textos.t("mostrarIconosExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Textos.t("minimizeOnCopyToClipboard"); checked <=> Estado.ajuste-minimizar; toggled => { Acciones.guardar-ajustes(); } }
+            Text { text: Textos.t("portapapelesExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Textos.t("segundoPlano"); checked <=> Estado.ajuste-segundo-plano; toggled => { Acciones.guardar-ajustes(); } }
+            CheckBox { text: Textos.t("openAtLogin"); checked <=> Estado.ajuste-inicio; toggled => { Acciones.cambiar-inicio(); } }
+            CheckBox { text: Textos.t("allowScreenshots"); checked <=> Estado.ajuste-capturas; toggled => { Acciones.guardar-ajustes(); } }
+            if Estado.pantalla == "boveda": VerticalLayout {
+                spacing: 14px;
+                Rectangle { height: 1px; background: Tema.borde; }
+                Text { text: Estado.usuario-correo; color: Tema.texto; font-weight: 600; overflow: elide; accessible-role: text; }
+                Problema { texto: Estado.problema; }
+                if Estado.ajuste-pin-permitido: CheckBox { text: Textos.t("unlockWithPin"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-pin; toggled => { Acciones.cambiar-pin(); } }
+                if Estado.hay-hello: CheckBox { text: Textos.t("unlockWithWindowsHello"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-hello; toggled => { Acciones.cambiar-hello(); } }
+                if Estado.hay-hello && Estado.ajuste-hello: CheckBox { text: Textos.t("claveAlAbrir"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-hello-reinicio; toggled => { Acciones.cambiar-hello(); } }
+            }
+        }
+    }
+}
+
+export component DialogoPin inherits Caja {
+    con-texto: true;
+    titulo: Textos.t("unlockWithPin");
+    function poner() { if (!Estado.ocupado) { Acciones.poner-pin(pin.text, !reinicio.checked); } }
+    Text { text: Textos.t("pinExplica"); color: Tema.texto; wrap: word-wrap; }
+    pin := LineEdit { input-type: InputType.password; accessible-label: Textos.t("pin"); placeholder-text: Textos.t("pin"); accepted => { root.poner(); } }
+    init => { pin.focus(); }
+    reinicio := CheckBox { text: Textos.t("claveAlAbrir"); checked: true; }
+    Text { text: Textos.t("claveAlAbrirExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("ok"); principal: true; activo: !Estado.ocupado; clicked => { root.poner(); } }
+    }
 }
 
 export component DialogoHuella inherits Caja {

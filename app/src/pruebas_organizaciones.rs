@@ -288,7 +288,7 @@ fn cerrar_por_inactividad() {
     m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
     a.invoke_cuenta_anadir();
     m.quieto(50);
-    let (dos, _) = m.dentro();
+    let (dos, clave_dos) = m.dentro();
     m.esperar("apuntada", |m| m.activa() == dos);
     m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
 
@@ -318,6 +318,41 @@ fn cerrar_por_inactividad() {
     m.app.vigilar_inactividad(pasados(6), None);
     m.esperar("una", |m| m.abiertas() == 1);
     assert_eq!(m.e().get_pantalla(), "boveda");
+
+    // Al bloquear Windows, y no por tiempo. Suspender es otra opcion.
+    let desbloquear = || {
+        a.invoke_desbloquear(clave_dos.as_str().into());
+        m.esperar("abierta", |m| m.e().get_pantalla() == "boveda");
+    };
+    m.e().set_ajuste_bloqueo(crate::ajustes::A_MEDIDA + 3);
+    a.invoke_guardar_ajustes();
+    m.app.vigilar_inactividad(pasados(600), None);
+    m.app.con_windows(sistema::Momento::Suspendido);
+    m.app.con_windows(sistema::Momento::Inactivo);
+    m.quieto(50);
+    assert_eq!(m.e().get_pantalla(), "boveda");
+    m.app.con_windows(sistema::Momento::Bloqueado);
+    m.esperar("bloqueada", |m| m.abiertas() == 0);
+    assert_eq!(m.e().get_pantalla(), "bloqueo");
+    desbloquear();
+    // Si lo pide la organizacion, da igual lo elegido.
+    m.e().set_ajuste_bloqueo(crate::ajustes::A_MEDIDA);
+    a.invoke_guardar_ajustes();
+    m.app.con_windows(sistema::Momento::Bloqueado);
+    m.quieto(50);
+    assert_eq!(m.e().get_pantalla(), "boveda");
+    let activa = m.app.sesion().unwrap().usuario();
+    let con_windows = nucleo::Bloqueo {
+        minutos: None,
+        cerrar_sesion: false,
+        con_windows: true,
+    };
+    m.app.limitar_cuenta(activa, Some(con_windows));
+    m.app.con_windows(sistema::Momento::Bloqueado);
+    m.esperar("bloqueada", |m| m.abiertas() == 0);
+    m.app.limitar_cuenta(activa, None);
+    desbloquear();
+
     // Cerrar la sesion en vez de bloquear: la bloqueada se queda como esta.
     m.e().set_ajuste_al_bloquear(1);
     a.invoke_guardar_ajustes();

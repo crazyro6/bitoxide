@@ -5,7 +5,7 @@ use std::rc::Rc;
 use nucleo::{PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use crate::{Generada, ajustes::Generador, app::App, textos::t};
+use crate::{Generada, ajustes::Generador, app::App, sistema, textos::t};
 
 fn corto(n: i32, minimo: u8, maximo: u8) -> u8 {
     u8::try_from(n.clamp(minimo.into(), maximo.into())).unwrap_or(minimo)
@@ -119,6 +119,7 @@ impl App {
                 self.solicitud.take();
             }
             "ajustes" => self.guardar_ajustes(),
+            "pin" => return self.ver_ajustes(),
             "clave" => {
                 // No se ha dado la contrasena: la entrada no se abre.
                 self.tras_clave.take();
@@ -400,7 +401,11 @@ impl App {
     // Ajustes, huella y solicitudes
 
     pub fn ver_ajustes(&self) {
-        self.ver(|e| e.set_dialogo("ajustes".into()));
+        self.ver(|e| {
+            e.set_problema("".into());
+            e.set_dialogo("ajustes".into());
+        });
+        self.poner_atajos();
     }
 
     pub fn cambiar_ajustes(&self) {
@@ -415,6 +420,8 @@ impl App {
             a.portapapeles = e.get_ajuste_portapapeles();
             a.minimizar_al_copiar = e.get_ajuste_minimizar();
             a.iconos = e.get_ajuste_iconos();
+            a.en_segundo_plano = e.get_ajuste_segundo_plano();
+            a.capturas = e.get_ajuste_capturas();
         });
         if idioma == self.ajustes.borrow().idioma {
             let tema = self.ajustes.borrow().tema;
@@ -432,7 +439,21 @@ impl App {
                 e.set_ajuste_portapapeles(a.portapapeles);
             });
         }
+        self.poner_bandeja();
+        self.poner_capturas();
         self.guardar_ajustes();
+    }
+
+    /// Vive en el registro de Windows y no en los ajustes: tambien se quita desde Windows.
+    pub fn cambiar_inicio(&self) {
+        let si = self.ver(|e| e.get_ajuste_inicio());
+        if self.en_pruebas() {
+            return;
+        }
+        if let Err(e) = sistema::empezar_con_windows(si) {
+            self.ver(|e| e.set_ajuste_inicio(!si));
+            self.avisar(&format!("{} {e}", t("falloAjustes")));
+        }
     }
 
     pub fn ver_huella(&self) {
@@ -504,8 +525,12 @@ impl App {
     }
 
     pub fn cerrar(&self) {
-        self.si_no_hay_cambios(|app: &Rc<App>| {
-            let _ = app.ventana().hide();
+        // La pregunta se tiene que ver, aunque se cierre desde el icono del reloj.
+        if self.hay_cambios() {
+            self.traer();
+        }
+        self.si_no_hay_cambios(|_: &Rc<App>| {
+            let _ = slint::quit_event_loop();
         });
     }
 }

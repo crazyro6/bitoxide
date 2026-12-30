@@ -71,6 +71,9 @@ pub(crate) struct Cuenta {
     pub partes: u32,
     #[serde(default)]
     pub organizaciones: crate::organizaciones::Organizaciones,
+    /// Abrirla con un PIN o con Windows Hello.
+    #[serde(default)]
+    pub atajos: crate::atajos::Atajos,
 }
 
 /// Datos de esta instalacion.
@@ -149,7 +152,8 @@ mod sistema {
     use windows_sys::Win32::{
         Foundation::LocalFree,
         Security::Cryptography::{
-            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CRYPTPROTECTMEMORY_SAME_PROCESS,
+            CryptProtectData, CryptProtectMemory, CryptUnprotectData, CryptUnprotectMemory,
         },
     };
     use zeroize::{Zeroize, Zeroizing};
@@ -191,6 +195,22 @@ mod sistema {
         Ok(recoger(&salida))
     }
 
+    /// Cifra, o descifra, sin mover los datos. Solo vale en este proceso.
+    pub fn tapar(datos: &mut [u8], si: bool) -> Result<()> {
+        let largo = u32::try_from(datos.len())?;
+        let sitio = datos.as_mut_ptr().cast();
+        // SAFETY: el tamano es el de los datos, multiplo de 16, y Windows no escribe fuera.
+        let bien = unsafe {
+            if si {
+                CryptProtectMemory(sitio, largo, CRYPTPROTECTMEMORY_SAME_PROCESS)
+            } else {
+                CryptUnprotectMemory(sitio, largo, CRYPTPROTECTMEMORY_SAME_PROCESS)
+            }
+        };
+        ensure!(bien != 0, "Windows no puede proteger la memoria");
+        Ok(())
+    }
+
     pub fn desproteger(cifrado: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         let (entrada, mut salida) = (bloque(cifrado)?, CRYPT_INTEGER_BLOB::default());
         // SAFETY: igual que en `proteger`.
@@ -225,9 +245,40 @@ mod sistema {
     pub fn desproteger(_: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         bail!("guardar datos solo esta hecho para Windows")
     }
+
+    pub fn tapar(_: &mut [u8], _: bool) -> Result<()> {
+        bail!("guardar datos solo esta hecho para Windows")
+    }
 }
 
-use sistema::{desproteger, proteger};
+use sistema::{desproteger, proteger, tapar};
+
+/// La clave de una cuenta bloqueada, para cuando Windows Hello diga que si. En la memoria esta
+/// cifrada por Windows: no se lee en un volcado ni desde otro programa.
+pub(crate) struct LlaveTapada {
+    datos: Zeroizing<Vec<u8>>,
+    largo: usize,
+}
+
+impl LlaveTapada {
+    pub fn tapar(llave: &str) -> Result<Self> {
+        // Windows lo hace por bloques de 16.
+        let mut datos = Zeroizing::new(vec![0; llave.len().next_multiple_of(16)]);
+        datos[..llave.len()].copy_from_slice(llave.as_bytes());
+        tapar(&mut datos, true)?;
+        Ok(Self {
+            datos,
+            largo: llave.len(),
+        })
+    }
+
+    pub fn destapar(&self) -> Result<Zeroizing<String>> {
+        let mut claro = self.datos.clone();
+        tapar(&mut claro, false)?;
+        let llave = std::str::from_utf8(&claro[..self.largo])?;
+        Ok(Zeroizing::new(llave.to_owned()))
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -254,5 +305,18 @@ mod tests {
         std::fs::write(&ruta, tocado).unwrap();
         assert!(leer::<Equipo>(&ruta).is_err());
         std::fs::remove_file(ruta).unwrap();
+    }
+
+    #[test]
+    fn la_llave_tapada_no_se_lee_en_la_memoria() {
+        for llave in [
+            "corta",
+            "dieciseis letras",
+            "clave inventada mas larga que un bloque",
+        ] {
+            let t = LlaveTapada::tapar(llave).unwrap();
+            assert!(!t.datos.starts_with(llave.as_bytes()));
+            assert_eq!(*t.destapar().unwrap(), llave);
+        }
     }
 }

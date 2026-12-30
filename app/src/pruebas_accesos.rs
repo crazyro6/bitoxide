@@ -4,6 +4,7 @@ use nucleo::alta;
 use slint::{ModelRc, VecModel};
 
 use super::*;
+use crate::textos::t;
 
 const CON_SSO: &str = "http://127.0.0.1:8089";
 
@@ -131,4 +132,113 @@ fn iconos_e_idiomas() {
     a.invoke_bloquear();
     m.quieto(50);
     assert!(m.app.iconos.borrow().is_empty());
+}
+
+/// Se ponen desde los ajustes y se usan en la pantalla de bloqueo.
+#[test]
+#[ignore = "necesita el servidor local"]
+fn abrir_con_pin_y_hello() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let m = Mesa::nueva("atajos");
+    let a = Acciones::get(&m.v);
+    let (_, clave) = m.dentro();
+    m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
+    let windows_dice = |si| m.app.hello_de_prueba.si.store(si, SeqCst);
+    let bloquear = |con: &str| {
+        a.invoke_bloquear();
+        m.esperar("cerrada", |m| m.abiertas() == 0);
+        m.esperar(con, |m| m.e().get_bloqueo_con() == con);
+    };
+    let abierta = || m.esperar("abierta", |m| m.e().get_pantalla() == "boveda");
+    let ajustes = || {
+        a.invoke_ver_ajustes();
+        m.esperar("ajustes", |m| m.e().get_hay_hello());
+        m.quieto(50);
+    };
+    bloquear("clave");
+    assert!(!m.hay("Desbloquear con PIN"));
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Desbloquear");
+    abierta();
+
+    // Un PIN.
+    ajustes();
+    m.pulsar("Desbloquear con PIN");
+    m.escribir("PIN", "123");
+    m.pulsar(&t("ok"));
+    assert_eq!(m.e().get_problema(), t("pinCorto"));
+    m.tecla(Key::Escape);
+    m.esperar("sin PIN", |m| !m.e().get_ajuste_pin());
+    assert_eq!(m.e().get_dialogo(), "ajustes");
+    m.pulsar("Desbloquear con PIN");
+    m.escribir("PIN", "4821");
+    m.foto("pin");
+    m.pulsar(&t("ok"));
+    m.esperar("con PIN", |m| {
+        m.e().get_dialogo() == "ajustes" && m.e().get_ajuste_pin()
+    });
+    m.tecla(Key::Escape);
+    bloquear("pin");
+    m.escribir("PIN", "0000");
+    m.pulsar("Desbloquear");
+    m.esperar("PIN malo", |m| m.e().get_problema() == t("invalidPin"));
+    m.foto("bloqueo-pin");
+    m.escribir("PIN", "4821");
+    m.pulsar("Desbloquear");
+    abierta();
+
+    // Windows Hello: si la persona dice que no, no se pone.
+    ajustes();
+    windows_dice(false);
+    m.pulsar("Desbloquear con Windows Hello");
+    m.esperar("dice que no", |m| m.e().get_problema() == t("falloHello"));
+    m.esperar("sin poner", |m| !m.e().get_ajuste_hello());
+    windows_dice(true);
+    m.pulsar("Desbloquear con Windows Hello");
+    m.esperar("puesto", |m| {
+        m.e().get_ajuste_hello() && !m.e().get_ocupado()
+    });
+    m.quieto(50);
+    assert!(m.e().get_ajuste_hello_reinicio());
+    m.pulsar(&t("claveAlAbrir"));
+    m.quieto(200);
+    m.esperar("al abrir", |m| {
+        !m.e().get_ocupado() && !m.e().get_ajuste_hello_reinicio()
+    });
+    m.foto("ajustes");
+    m.tecla(Key::Escape);
+    let formas = || {
+        let s = m.app.sesion().unwrap();
+        m.motor.block_on(async move { s.formas().await })
+    };
+    assert!(formas().hello.unwrap().al_abrir && !formas().pin.unwrap().al_abrir);
+    bloquear("hello");
+    m.quieto(50);
+    m.foto("bloqueo-hello");
+    windows_dice(false);
+    // El boton ya tiene el teclado.
+    m.tecla(Key::Return);
+    m.esperar("dice que no", |m| m.e().get_problema() == t("falloHello"));
+    assert_eq!(m.abiertas(), 0);
+    windows_dice(true);
+    m.tecla(Key::Return);
+    abierta();
+
+    // Al quinto PIN malo se cierra la sesion.
+    bloquear("hello");
+    m.pulsar("Desbloquear con contraseña maestra");
+    m.pulsar("Desbloquear con PIN");
+    for i in 1..=5 {
+        m.escribir("PIN", "0000");
+        m.pulsar("Desbloquear");
+        m.esperar("contesta", |m| !m.e().get_ocupado());
+        if i < 5 {
+            assert_eq!(m.e().get_problema(), t("invalidPin"));
+        }
+    }
+    m.esperar("fuera", |m| m.e().get_pantalla() == "entrar");
+    assert_eq!(
+        m.e().get_problema(),
+        t("tooManyInvalidPinEntryAttemptsLoggingOut")
+    );
 }

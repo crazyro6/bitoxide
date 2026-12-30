@@ -545,7 +545,19 @@ fn un_dia_entero() {
     m.foto("pregunta");
     m.tecla(Key::Escape);
     assert_eq!(m.e().get_panel(), "editar");
-    // Cerrar la ventana tampoco lo pierde sin preguntar.
+    // Cerrar la ventana solo la esconde, con lo escrito. Salir la ensena y pregunta.
+    m.v.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(!m.v.window().is_visible());
+    assert_eq!(
+        (m.e().get_dialogo(), m.e().get_panel()),
+        ("".into(), "editar".into())
+    );
+    m.app.cerrar();
+    assert!(m.v.window().is_visible());
+    assert_eq!(m.e().get_dialogo(), "pregunta");
+    m.tecla(Key::Escape);
+    // Sin seguir junto al reloj, cerrar la ventana es salir.
+    m.app.ajustes.borrow_mut().en_segundo_plano = false;
     m.v.window().dispatch_event(WindowEvent::CloseRequested);
     assert_eq!(m.e().get_dialogo(), "pregunta");
     assert!(m.v.window().is_visible());

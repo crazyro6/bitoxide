@@ -13,6 +13,7 @@ mod acceso;
 mod adjuntos;
 #[cfg(any(test, feature = "pruebas"))]
 pub mod alta;
+mod atajos;
 mod avisos;
 mod copias;
 mod entradas;
@@ -20,6 +21,7 @@ mod envios;
 mod fallo;
 mod fichas;
 mod guardado;
+mod hello;
 mod iconos;
 mod llave;
 mod nucleo;
@@ -33,6 +35,7 @@ mod utiles;
 
 pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
 pub use adjuntos::MAXIMO_ARCHIVO;
+pub use atajos::{Forma, Formas, MINIMO_PIN};
 pub use avisos::{Aviso, Escucha};
 pub use bitwarden_collections::collection::CollectionId;
 pub use bitwarden_core::{OrganizationId, UserId};
@@ -46,6 +49,9 @@ pub use copias::{
 pub use entradas::{Carpeta, Entrada, Lista};
 pub use envios::{Envio, Envios};
 pub use fallo::{ArchivoMalo, Fallo, Resultado};
+#[cfg(any(test, feature = "pruebas"))]
+pub use hello::HelloDePrueba;
+pub use hello::{Hello, HelloDeWindows};
 pub use iconos::sitio_de;
 pub use llave::{FirmaLlave, Persona, PeticionLlave};
 pub use nucleo::{CuentaGuardada, Nucleo};

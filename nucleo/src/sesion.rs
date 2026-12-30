@@ -31,10 +31,12 @@ use bitwarden_state::{
 use bitwarden_vault::{Cipher, CipherId, Folder, FolderId};
 use chrono::{DateTime, Utc};
 use tokio::sync::Mutex;
+use zeroize::Zeroizing;
 
 use crate::{
     Fallo, Resultado,
     acceso::identidad,
+    atajos::EnMemoria,
     fichas::{Fichas, Portero},
     guardado::{Archivo, Cuenta},
     nucleo::{Interior, Reserva},
@@ -56,13 +58,14 @@ const PARTES: u32 = 2;
 pub struct Sesion {
     pub(crate) pm: PasswordManagerClient,
     pub(crate) fichas: Arc<Fichas>,
-    cuenta: Arc<Archivo<Cuenta>>,
+    pub(crate) cuenta: Arc<Archivo<Cuenta>>,
     interior: Arc<Interior>,
     usuario: UserId,
     /// Sincronizar y escribir a la vez podria quitar de la copia local lo recien guardado.
     pub(crate) turno: Mutex<()>,
     /// Cuantas veces se ha pedido bloquear.
-    bloqueos: AtomicU64,
+    pub(crate) bloqueos: AtomicU64,
+    pub(crate) en_memoria: Mutex<EnMemoria>,
     /// La ultima: al soltarla, la base de datos ya esta cerrada.
     reserva: Reserva,
 }
@@ -111,6 +114,7 @@ impl Sesion {
             usuario,
             turno: Mutex::new(()),
             bloqueos: AtomicU64::new(0),
+            en_memoria: Mutex::default(),
             reserva,
         })
     }
@@ -236,8 +240,27 @@ impl Sesion {
             return Ok(());
         }
         let bloqueos = self.bloqueos.load(Ordering::SeqCst);
+        let metodo = con_clave(&*self.cuenta.ver().await, clave);
+        self.abrir_con(bloqueos, metodo).await
+    }
+
+    /// `bloqueos` son los que habia antes de empezar a preguntar a la persona.
+    pub(crate) async fn abrir_con(
+        &self,
+        bloqueos: u64,
+        metodo: InitUserCryptoMethod,
+    ) -> Resultado<()> {
+        if !self.bloqueada() {
+            return Ok(());
+        }
         let cuenta = self.cuenta.ver().await.clone();
-        abrir_boveda(&self.pm, &cuenta, con_clave(&cuenta, clave)).await?;
+        let pin = match &metodo {
+            InitUserCryptoMethod::PinEnvelope { pin, .. } => Some(Zeroizing::new(pin.clone())),
+            _ => None,
+        };
+        abrir_boveda(&self.pm, &cuenta, metodo).await?;
+        // La cuenta ya esta abierta: si esto falla, solo se pierde el atajo de la proxima vez.
+        let _ = self.preparar_atajos(pin.as_ref().map(|p| p.as_str())).await;
         // Si mientras tanto se ha pedido bloquear, gana bloquear.
         if self.bloqueos.load(Ordering::SeqCst) != bloqueos {
             self.bloquear().await;
@@ -344,6 +367,9 @@ impl Sesion {
             .cambiar(|c| {
                 c.sello = sello.or(c.sello.take());
                 c.premium = premium;
+                if organizaciones.normas().sin_pin {
+                    c.atajos.pin = None;
+                }
                 c.organizaciones = organizaciones;
                 if let Some(e) = estado {
                     c.estado = e;
@@ -424,6 +450,7 @@ impl Sesion {
         self.bloquear().await;
         let _turno = self.turno.lock().await;
         self.reserva.olvidar();
+        *self.en_memoria.lock().await = EnMemoria::default();
         // Primero las fichas, que son lo que da acceso.
         let fichas = std::fs::remove_file(self.interior.ruta(self.usuario));
         self.almacen::<Cipher>()?
@@ -485,6 +512,9 @@ async fn abrir_boveda(
             UnlockError::EncryptionSettings(EncryptionSettingsError::Crypto(
                 CryptoError::Decrypt,
             )) if con_contrasena => Fallo::ClaveIncorrecta,
+            UnlockError::EncryptionSettings(EncryptionSettingsError::WrongPin) => {
+                Fallo::PinIncorrecto
+            }
             e => Fallo::de(e),
         })?;
     cuenta.organizaciones.abrir(pm).await;

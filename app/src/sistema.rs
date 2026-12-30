@@ -6,6 +6,270 @@ use zeroize::Zeroizing;
 
 use crate::ajustes::Hueco;
 
+/// Lo que le pasa a Windows y puede bloquear las cuentas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Momento {
+    /// Cinco minutos sin que nadie toque el equipo, como en la app oficial.
+    Inactivo,
+    Suspendido,
+    Bloqueado,
+}
+
+#[cfg(windows)]
+fn ancho(texto: &str) -> Vec<u16> {
+    texto.encode_utf16().chain([0]).collect()
+}
+
+/// Una ventana que no se ve, en su propio hilo: Windows le cuenta cuando se suspende o se bloquea, y
+/// otra copia del programa le pide que ensene la nuestra.
+#[cfg(windows)]
+mod vigia {
+    use std::{path::Path, ptr::null, rc::Rc, sync::mpsc, time::Duration};
+
+    use windows_sys::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        System::{
+            LibraryLoader::GetModuleHandleW,
+            RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification},
+        },
+        UI::WindowsAndMessaging::*,
+    };
+
+    use super::{Momento, ancho};
+    use crate::app::App;
+
+    const CLASE: &str = "cliente-no-oficial-vigia";
+    const ENSENAR: u32 = WM_APP + 1;
+
+    /// Cada carpeta de datos es un programa distinto.
+    fn titulo(carpeta: &Path) -> Vec<u16> {
+        let carpeta = carpeta.canonicalize().unwrap_or(carpeta.to_path_buf());
+        ancho(&carpeta.to_string_lossy())
+    }
+
+    pub fn vigilar_windows(carpeta: &Path) {
+        let titulo = titulo(carpeta);
+        std::thread::spawn(move || {
+            let clase = ancho(CLASE);
+            // SAFETY: los textos terminan en cero y viven mas que la ventana, que es de este hilo.
+            unsafe {
+                let programa = GetModuleHandleW(null());
+                RegisterClassW(&WNDCLASSW {
+                    lpfnWndProc: Some(al_avisar),
+                    hInstance: programa,
+                    lpszClassName: clase.as_ptr(),
+                    ..Default::default()
+                });
+                // No puede ser solo de mensajes: a esas no les llega la suspension.
+                let ventana = CreateWindowExW(
+                    0,
+                    clase.as_ptr(),
+                    titulo.as_ptr(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    programa,
+                    null(),
+                );
+                if ventana.is_null() {
+                    return eprintln!("no se puede vigilar cuando se bloquea Windows");
+                }
+                SetTimer(ventana, 1, 500, None);
+                let mut m = MSG::default();
+                while GetMessageW(&mut m, std::ptr::null_mut(), 0, 0) > 0 {
+                    DispatchMessageW(&m);
+                }
+            }
+        });
+    }
+
+    unsafe extern "system" fn al_avisar(v: HWND, que: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        match que {
+            // Al iniciar sesion, Windows puede tardar en admitirlo: se repite hasta que diga que si.
+            WM_TIMER => {
+                // SAFETY: `v` es la ventana que recibe el mensaje.
+                unsafe {
+                    if WTSRegisterSessionNotification(v, NOTIFY_FOR_THIS_SESSION) != 0 {
+                        KillTimer(v, 1);
+                    }
+                }
+                0
+            }
+            WM_WTSSESSION_CHANGE if w as u32 == WTS_SESSION_LOCK => {
+                en_la_app(|app| app.con_windows(Momento::Bloqueado));
+                0
+            }
+            // Al volver se repite, por si no dio tiempo al suspender.
+            WM_POWERBROADCAST if [PBT_APMSUSPEND, PBT_APMRESUMEAUTOMATIC].contains(&(w as u32)) => {
+                en_la_app(|app| app.con_windows(Momento::Suspendido));
+                1
+            }
+            ENSENAR => {
+                en_la_app(|app| app.traer());
+                1
+            }
+            // SAFETY: son los datos que ha dado Windows, sin tocar.
+            _ => unsafe { DefWindowProcW(v, que, w, l) },
+        }
+    }
+
+    /// Lo hace el hilo de la interfaz. Se espera un poco, para que de tiempo antes de suspenderse.
+    fn en_la_app(f: impl FnOnce(&Rc<App>) + Send + 'static) {
+        let (hecho, espera) = mpsc::channel::<()>();
+        let encargo = move || {
+            App::actual(f);
+            drop(hecho);
+        };
+        if slint::invoke_from_event_loop(encargo).is_ok() {
+            let _ = espera.recv_timeout(Duration::from_secs(1));
+        }
+    }
+
+    /// Si ya hay otra copia con esta carpeta, le pide que ensene su ventana. Devuelve si lo hace.
+    pub fn despertar_a_la_otra(carpeta: &Path) -> bool {
+        let (clase, titulo) = (ancho(CLASE), titulo(carpeta));
+        let mut r = 0;
+        // SAFETY: textos terminados en cero y punteros a variables que viven durante las llamadas.
+        unsafe {
+            let otra = FindWindowW(clase.as_ptr(), titulo.as_ptr());
+            if otra.is_null() {
+                return false;
+            }
+            let mut proceso = 0;
+            GetWindowThreadProcessId(otra, &mut proceso);
+            // Windows solo deja ponerse delante a quien ha abierto la persona, y esa es esta.
+            AllowSetForegroundWindow(proceso);
+            SendMessageTimeoutW(otra, ENSENAR, 0, 0, SMTO_ABORTIFHUNG, 3000, &mut r);
+        }
+        r == 1
+    }
+}
+
+#[cfg(windows)]
+pub use vigia::{despertar_a_la_otra, vigilar_windows};
+
+#[cfg(not(windows))]
+pub fn vigilar_windows(_: &std::path::Path) {}
+
+#[cfg(not(windows))]
+pub fn despertar_a_la_otra(_: &std::path::Path) -> bool {
+    false
+}
+
+#[cfg(windows)]
+pub fn poner_delante(ventana: isize) {
+    // SAFETY: si la ventana ya no existe, Windows no hace nada.
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(ventana as _) };
+}
+
+#[cfg(not(windows))]
+pub fn poner_delante(_: isize) {}
+
+/// Devuelve si Windows ha hecho caso.
+#[cfg(windows)]
+pub fn permitir_capturas(ventana: isize, si: bool) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+    };
+    let que = if si { WDA_NONE } else { WDA_EXCLUDEFROMCAPTURE };
+    // SAFETY: si la ventana ya no existe, Windows no hace nada.
+    unsafe { SetWindowDisplayAffinity(ventana as _, que) != 0 }
+}
+
+#[cfg(not(windows))]
+pub fn permitir_capturas(_: isize, _: bool) -> bool {
+    true
+}
+
+/// Lo que se anade al programa cuando lo abre Windows al iniciar sesion.
+pub const ESCONDIDO: &str = "--segundo-plano";
+
+#[cfg(windows)]
+mod inicio {
+    use std::ptr::null_mut;
+
+    use windows_sys::Win32::{
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS},
+        System::Registry::{
+            HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
+            RegSetKeyValueW,
+        },
+    };
+
+    use super::ancho;
+
+    const DONDE: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const NOMBRE: &str = "cliente-no-oficial";
+
+    fn orden() -> std::io::Result<Vec<u16>> {
+        let programa = std::env::current_exe()?;
+        let programa = programa.to_string_lossy();
+        Ok(ancho(&format!("\"{programa}\" {}", super::ESCONDIDO)))
+    }
+
+    /// Si apunta a otro sitio, porque el programa se ha movido, cuenta como que no.
+    pub fn empieza_con_windows() -> bool {
+        let Ok(orden) = orden() else { return false };
+        let mut hay = vec![0u16; orden.len()];
+        let mut bytes = (hay.len() * 2) as u32;
+        // SAFETY: el tamano que se da es el del hueco. Si no cabe, no es la nuestra.
+        let r = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                ancho(DONDE).as_ptr(),
+                ancho(NOMBRE).as_ptr(),
+                RRF_RT_REG_SZ,
+                null_mut(),
+                hay.as_mut_ptr().cast(),
+                &mut bytes,
+            )
+        };
+        r == ERROR_SUCCESS && hay == orden
+    }
+
+    pub fn empezar_con_windows(si: bool) -> std::io::Result<()> {
+        let (donde, nombre, orden) = (ancho(DONDE), ancho(NOMBRE), orden()?);
+        // SAFETY: textos terminados en cero, y el tamano que se da es el de `orden`.
+        let r = unsafe {
+            if si {
+                let bytes = (orden.len() * 2) as u32;
+                RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    donde.as_ptr(),
+                    nombre.as_ptr(),
+                    REG_SZ,
+                    orden.as_ptr().cast(),
+                    bytes,
+                )
+            } else {
+                RegDeleteKeyValueW(HKEY_CURRENT_USER, donde.as_ptr(), nombre.as_ptr())
+            }
+        };
+        match r {
+            ERROR_SUCCESS => Ok(()),
+            ERROR_FILE_NOT_FOUND if !si => Ok(()),
+            r => Err(std::io::Error::from_raw_os_error(r as i32)),
+        }
+    }
+}
+
+#[cfg(windows)]
+pub use inicio::{empezar_con_windows, empieza_con_windows};
+
+#[cfg(not(windows))]
+pub fn empieza_con_windows() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn empezar_con_windows(_: bool) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// Portapapeles que recuerda lo ultimo que ha puesto, para poder vaciarlo.
 pub struct Portapapeles {
     puesto: Option<Zeroizing<String>>,
@@ -154,7 +418,6 @@ pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf
         GetOpenFileNameW, GetSaveFileNameW, OFN_DONTADDTORECENT, OFN_EXPLORER, OFN_FILEMUSTEXIST,
         OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
     };
-    let ancho = |t: &str| -> Vec<u16> { t.encode_utf16().chain([0]).collect() };
     let mut ruta = vec![0u16; 32 * 1024];
     let (filtro, extension, mas) = match que {
         Elegir::Abrir => (
@@ -214,7 +477,7 @@ pub fn elegir_archivo(_: isize, _: &Elegir) -> Option<std::path::PathBuf> {
 #[cfg(windows)]
 pub fn firmar_con_llave(ventana: isize, p: &nucleo::PeticionLlave) -> Option<nucleo::FirmaLlave> {
     use windows_sys::Win32::Networking::WindowsWebServices::*;
-    let sitio: Vec<u16> = p.sitio.encode_utf16().chain([0]).collect();
+    let sitio = ancho(&p.sitio);
     let mut datos = p.datos.clone().into_bytes();
     let cliente = WEBAUTHN_CLIENT_DATA {
         dwVersion: WEBAUTHN_CLIENT_DATA_CURRENT_VERSION,
@@ -289,29 +552,39 @@ pub fn firmar_con_llave(_: isize, _: &nucleo::PeticionLlave) -> Option<nucleo::F
 /// Tiempo desde la ultima tecla o movimiento de raton, si nuestra ventana esta delante.
 #[cfg(windows)]
 pub fn sin_tocar() -> Option<Duration> {
-    use windows_sys::Win32::{
-        System::SystemInformation::GetTickCount,
-        UI::{
-            Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
-            WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
-        },
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
     };
     let mut proceso = 0;
+    // SAFETY: el puntero es a una variable que vive durante la llamada.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut proceso) };
+    (proceso == std::process::id()).then(windows_quieto)
+}
+
+/// Tiempo desde la ultima tecla o movimiento de raton, en cualquier programa.
+#[cfg(windows)]
+pub fn windows_quieto() -> Duration {
+    use windows_sys::Win32::{
+        System::SystemInformation::GetTickCount,
+        UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
+    };
     let mut dato = LASTINPUTINFO {
         cbSize: size_of::<LASTINPUTINFO>() as u32,
         dwTime: 0,
     };
     // SAFETY: funciones sin mas requisitos que punteros a variables validas.
     let ahora = unsafe {
-        GetWindowThreadProcessId(GetForegroundWindow(), &mut proceso);
-        if proceso != std::process::id() || GetLastInputInfo(&mut dato) == 0 {
-            return None;
+        if GetLastInputInfo(&mut dato) == 0 {
+            return Duration::ZERO;
         }
         GetTickCount()
     };
-    Some(Duration::from_millis(
-        ahora.wrapping_sub(dato.dwTime).into(),
-    ))
+    Duration::from_millis(ahora.wrapping_sub(dato.dwTime).into())
+}
+
+#[cfg(not(windows))]
+pub fn windows_quieto() -> Duration {
+    Duration::ZERO
 }
 
 #[cfg(not(windows))]
@@ -422,7 +695,6 @@ pub fn idioma() -> String {
 #[cfg(windows)]
 pub fn abrir_web(web: &str) {
     debug_assert!(web.starts_with("https://") || web.starts_with("http://"));
-    let ancho = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let (orden, web) = (ancho("open"), ancho(web));
     // SAFETY: textos terminados en cero que viven durante la llamada.
     unsafe {

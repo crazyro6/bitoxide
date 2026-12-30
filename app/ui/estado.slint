@@ -211,6 +211,20 @@ export global Estado {
     in-out property <int> ajuste-al-bloquear;
     in-out property <int> ajuste-portapapeles;
     in-out property <bool> ajuste-minimizar;
+    in-out property <bool> ajuste-segundo-plano;
+    in-out property <bool> ajuste-inicio;
+    in-out property <bool> ajuste-capturas;
+    // De la cuenta que se ve
+    in-out property <bool> ajuste-pin;
+    in-out property <bool> ajuste-pin-permitido;
+    in-out property <bool> ajuste-hello;
+    /// Pedir la contrasena maestra la primera vez.
+    in-out property <bool> ajuste-hello-reinicio: true;
+    in-out property <bool> hay-hello;
+    /// Con que se abre en la pantalla de bloqueo: "clave", "pin" o "hello". Y que mas se puede usar.
+    in-out property <string> bloqueo-con: "clave";
+    in-out property <bool> bloqueo-pin;
+    in-out property <bool> bloqueo-hello;
     in-out property <bool> encima;
     in-out property <string> version;
 
@@ -250,6 +264,11 @@ export global Acciones {
     callback responder(string, bool);
     callback enviar-correo();
     callback desbloquear(string);
+    callback desbloquear-con-pin(string);
+    callback desbloquear-con-hello();
+    callback cambiar-pin();
+    callback poner-pin(string, bool);
+    callback cambiar-hello();
     callback cerrar-sesion();
     callback bloquear();
 
@@ -329,6 +348,7 @@ export global Acciones {
     callback copiar-texto(string);
     callback ver-ajustes();
     callback guardar-ajustes();
+    callback cambiar-inicio();
     callback ver-huella();
     callback contestar(bool);
 

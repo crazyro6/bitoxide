@@ -64,6 +64,7 @@ pub struct Normas {
     /// Quien recibe un envio tiene que ver el correo de quien lo manda.
     pub envios_con_correo: bool,
     pub sin_exportar: bool,
+    pub sin_pin: bool,
     pub bloqueo: Option<Bloqueo>,
     /// Tipos que no se pueden crear.
     pub tipos_prohibidos: Vec<CipherType>,
@@ -201,6 +202,7 @@ impl Organizaciones {
                 .map(|d| d.0),
             sin_envios: !vigor(PolicyType::DisableSend).is_empty(),
             sin_exportar: !vigor(PolicyType::DisablePersonalVaultExport).is_empty(),
+            sin_pin: !vigor(PolicyType::RemoveUnlockWithPin).is_empty(),
             ..Normas::default()
         };
         for (_, d) in vigor(PolicyType::SendOptions) {
@@ -506,11 +508,13 @@ mod tests {
         let todas = [
             (1, 5, json!(null)),
             (1, 10, json!(null)),
+            (1, 14, json!(null)),
             (2, 15, json!([3, 4])),
             (1, 21, json!({ "disableSend": true })),
         ];
         let n = con_normas(MIEMBRO, 2, &todas);
         assert!(n.nada_personal.is_some() && n.sin_exportar && n.sin_envios);
+        assert!(n.sin_pin);
         assert_eq!(n.tipos_prohibidos, [CipherType::Card, CipherType::Identity]);
         // Sin datos, solo las tarjetas.
         let n = con_normas(MIEMBRO, 2, &[(1, 15, json!(null))]);

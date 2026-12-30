@@ -82,6 +82,9 @@ pub fn t(clave: &str) -> String {
 pub fn fallo(f: &Fallo) -> String {
     match f {
         Fallo::ClaveIncorrecta => t("falloClave"),
+        Fallo::PinIncorrecto => t("invalidPin"),
+        Fallo::PinAgotado => t("tooManyInvalidPinEntryAttemptsLoggingOut"),
+        Fallo::Cancelado => t("falloHello"),
         Fallo::Bloqueada => t("falloBloqueada"),
         Fallo::SinConexion => t("falloConexion"),
         Fallo::Certificado(m) => format!("{} {m}", t("falloCertificado")),

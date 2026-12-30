@@ -3,6 +3,7 @@
 
 mod ajustes;
 mod app;
+mod atajos;
 mod boveda;
 mod compartir;
 mod copias;
@@ -21,32 +22,46 @@ mod textos;
 use std::path::PathBuf;
 
 use anyhow::Context;
+use slint::ComponentHandle;
 
 slint::include_modules!();
 
 fn main() -> anyhow::Result<()> {
-    let carpeta = carpeta_de_datos()?;
+    let mut escondido = false;
+    let mut carpeta = None;
+    let mut argumentos = std::env::args_os().skip(1);
+    while let Some(a) = argumentos.next() {
+        if a == sistema::ESCONDIDO {
+            escondido = true;
+        } else if a == "--datos" {
+            // Para las pruebas.
+            carpeta = Some(argumentos.next().context("falta la carpeta")?.into());
+        }
+    }
+    let carpeta = carpeta.map_or_else(carpeta_de_datos, Ok)?;
     std::fs::create_dir_all(&carpeta).context("no se puede crear la carpeta de datos")?;
+    if sistema::despertar_a_la_otra(&carpeta) {
+        return Ok(());
+    }
+    sistema::vigilar_windows(&carpeta);
     let motor = nucleo::motor().context("no se pueden crear los hilos")?;
     let ventana = Ventana::new()?;
     let app = app::App::nueva(&ventana, motor.handle().clone(), carpeta, false);
     app.colocar_ventana();
+    app.estrenar_bandeja(Bandeja::new()?);
     app.empezar();
-    let r = slint::ComponentHandle::run(&ventana);
+    // Sin icono junto al reloj no habria como abrirla.
+    if !(escondido && app.ajustes.borrow().en_segundo_plano) {
+        ventana.show()?;
+    }
+    let r = slint::run_event_loop_until_quit();
     app.al_salir(&motor);
     motor.shutdown_timeout(std::time::Duration::from_secs(2));
     Ok(r?)
 }
 
-/// `--datos <carpeta>` para las pruebas. Si no, la carpeta del usuario, distinta de la oficial.
+/// La carpeta del usuario, distinta de la oficial.
 fn carpeta_de_datos() -> anyhow::Result<PathBuf> {
-    let mut argumentos = std::env::args_os().skip(1);
-    if argumentos.next().is_some_and(|a| a == "--datos") {
-        return argumentos
-            .next()
-            .map(PathBuf::from)
-            .context("falta la carpeta");
-    }
     let base = std::env::var_os(if cfg!(windows) {
         "LOCALAPPDATA"
     } else {
