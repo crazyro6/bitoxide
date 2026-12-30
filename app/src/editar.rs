@@ -51,7 +51,7 @@ impl App {
 
     pub fn hay_cambios(&self) -> bool {
         let antes = self.edicion.borrow().as_ref().map(|e| e.huella.clone());
-        antes.is_some_and(|a| a != self.huella_formulario())
+        antes.is_some_and(|a| a != self.huella_formulario()) || self.envio_con_cambios()
     }
 
     /// Sigue si no se pierde nada escrito. Si lo hay, pregunta.
@@ -333,6 +333,9 @@ impl App {
 
     /// Tras un conflicto: se tira lo escrito y se ensena lo que hay en el servidor.
     pub fn ver_nueva(&self) {
+        if self.envio_abierto.borrow().is_some() {
+            return self.si_no_hay_cambios(|app| app.envio_ver_nuevo());
+        }
         self.si_no_hay_cambios(|app| {
             app.volver_al_detalle();
             app.sincronizar(true);

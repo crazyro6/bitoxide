@@ -75,11 +75,62 @@ impl Portapapeles {
 
 /// Que se le pide a la ventana de Windows de elegir archivos.
 pub enum Elegir {
+    /// Uno para importar.
     Abrir,
+    Cualquiera,
     Guardar {
         nombre: String,
-        extension: &'static str,
+        extension: String,
     },
+}
+
+/// El nombre de un archivo que viene de fuera, sin nada que lo lleve a otra carpeta ni que haga
+/// que parezca de otro tipo.
+pub fn nombre_seguro(nombre: &str) -> String {
+    let limpio: String = nombre
+        .chars()
+        // Las marcas de direccion del texto dan la vuelta a lo que se lee.
+        .filter(|c| !matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let limpio = limpio.trim_matches([' ', '.']);
+    let sobra = limpio.chars().count().saturating_sub(150);
+    let limpio: String = limpio.chars().skip(sobra).collect();
+    let base = limpio.split('.').next().unwrap_or_default().trim();
+    let base = base.to_ascii_uppercase();
+    let reservado = matches!(&*base, "" | "CON" | "PRN" | "AUX" | "NUL")
+        || (base.len() == 4
+            && (base.starts_with("COM") || base.starts_with("LPT"))
+            && base.ends_with(|c: char| c.is_ascii_digit()));
+    if reservado {
+        format!("_{limpio}")
+    } else {
+        limpio
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn un_nombre_de_fuera_no_sale_de_la_carpeta() {
+    for (nombre, bien) in [
+        ("informe ñ.pdf", "informe ñ.pdf"),
+        ("..\\..\\inicio\\x.exe", "_.._inicio_x.exe"),
+        ("/etc/passwd", "_etc_passwd"),
+        ("C:\\a.txt", "C__a.txt"),
+        ("factura\u{202e}fdp.exe", "facturafdp.exe"),
+        ("nul.txt", "_nul.txt"),
+        ("COM1", "_COM1"),
+        ("", "_"),
+        ("..", "_"),
+        ("a\0b\n.txt ", "a_b_.txt"),
+    ] {
+        assert_eq!(nombre_seguro(nombre), bien);
+    }
+    assert!(nombre_seguro(&format!("{}.pdf", "x".repeat(900))).ends_with(".pdf"));
 }
 
 /// Nuestra ventana, si es la que se esta usando. Hay que llamarla desde el hilo de la interfaz.
@@ -111,12 +162,16 @@ pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf
             "",
             OFN_FILEMUSTEXIST,
         ),
+        Elegir::Cualquiera => ("*.*\0*.*\0".to_owned(), "", OFN_FILEMUSTEXIST),
         Elegir::Guardar { nombre, extension } => {
             for (d, l) in ruta.iter_mut().zip(nombre.encode_utf16()) {
                 *d = l;
             }
-            let filtro = format!("*.{extension}\0*.{extension}\0");
-            (filtro, *extension, OFN_OVERWRITEPROMPT)
+            let mut filtro = "*.*\0*.*\0".to_owned();
+            if !extension.is_empty() {
+                filtro = format!("*.{extension}\0*.{extension}\0{filtro}");
+            }
+            (filtro, extension.as_str(), OFN_OVERWRITEPROMPT)
         }
     };
     let (filtro, extension) = (ancho(&filtro), ancho(extension));
@@ -138,7 +193,7 @@ pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf
     // SAFETY: todos los punteros son de textos terminados en cero que viven hasta el final.
     let bien = unsafe {
         match que {
-            Elegir::Abrir => GetOpenFileNameW(&mut o),
+            Elegir::Abrir | Elegir::Cualquiera => GetOpenFileNameW(&mut o),
             Elegir::Guardar { .. } => GetSaveFileNameW(&mut o),
         }
     };

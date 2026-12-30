@@ -23,6 +23,12 @@ export struct Dato {
     copiable: bool,
 }
 
+export struct Adjunto { id: string, nombre: string, peso: string, antiguo: bool }
+
+export struct FilaEnvio { id: string, nombre: string, detalle: string, de-archivo: bool }
+
+export struct CuentaVista { id: string, correo: string, servidor: string, abierta: bool, activa: bool }
+
 export struct Seccion { titulo: string, datos: [Dato] }
 
 /// clase: 0 texto, 1 oculto, 2 texto largo, 3 lista, 4 si o no, 5 solo lectura
@@ -52,6 +58,9 @@ export global Estado {
     in-out property <string> aviso;
     in-out property <string> correo;
     in-out property <string> servidor;
+    in-out property <[CuentaVista]> cuentas;
+    in-out property <bool> caben-mas: true;
+    in-out property <bool> premium;
 
     // Entrar
     in-out property <int> donde;
@@ -64,7 +73,7 @@ export global Estado {
     in-out property <string> huella;
 
     // Boveda
-    /// todo, carpetas, archivo, papelera
+    /// todo, carpetas, archivo, papelera, envios
     in-out property <string> seccion: "todo";
     in-out property <[Fila]> filas;
     in-out property <int> total;
@@ -80,7 +89,7 @@ export global Estado {
     in-out property <bool> sin-conexion;
     in-out property <int> no-entendidas;
 
-    // Panel de la derecha: "", ver, editar
+    // Panel de la derecha: "", ver, editar, envio
     in-out property <string> panel;
     in-out property <string> titulo-panel;
     in-out property <string> nombre;
@@ -88,6 +97,8 @@ export global Estado {
     in-out property <string> nombre-carpeta;
     in-out property <bool> favorita;
     in-out property <bool> borrada;
+    in-out property <bool> archivada;
+    in-out property <[Adjunto]> adjuntos;
     in-out property <string> solo-lectura;
     in-out property <[Seccion]> secciones;
     in-out property <string> codigo;
@@ -97,6 +108,31 @@ export global Estado {
     in-out property <[SeccionForm]> formulario;
     in-out property <[string]> tipos-campo;
     in-out property <bool> conflicto;
+
+    // Envios
+    in-out property <[FilaEnvio]> envios;
+    in-out property <string> texto-envios;
+    in-out property <int> envios-no-entendidos;
+    in-out property <bool> envio-de-archivo;
+    in-out property <string> envio-solo-lectura;
+    /// Vacio si es nuevo.
+    in-out property <string> envio-enlace;
+    in-out property <string> envio-nombre;
+    in-out property <string> envio-texto;
+    in-out property <bool> envio-oculto;
+    in-out property <string> envio-archivo;
+    in-out property <[string]> envio-plazos;
+    in-out property <int> envio-plazo;
+    /// 0 cualquiera con el enlace, 1 unos correos, 2 con contrasena
+    in-out property <int> envio-quien;
+    /// Lo que ya tiene puesto en el servidor.
+    in-out property <int> envio-protegido;
+    in-out property <string> envio-correos;
+    in-out property <string> envio-clave;
+    in-out property <string> envio-maximo;
+    in-out property <int> envio-usos;
+    in-out property <bool> envio-ocultar-correo;
+    in-out property <string> envio-nota;
 
     // Dialogos
     in-out property <string> pregunta-titulo;
@@ -199,6 +235,29 @@ export global Acciones {
     callback restaurar();
     callback borrar();
     callback ver-nueva();
+
+    callback archivar();
+    callback desarchivar();
+    callback adjunto-anadir();
+    callback adjunto-bajar(string);
+    callback adjunto-borrar(string);
+    callback adjunto-renovar(string);
+
+    // Envios
+    callback filtrar-envios();
+    callback envio-nuevo(bool);
+    callback envio-ver(string);
+    callback envio-copiar(string);
+    callback envio-borrar(string);
+    callback envio-elegir();
+    callback envio-guardar();
+    callback envio-abrir-a-todos();
+
+    // Cuentas
+    callback cuenta-cambiar(string);
+    callback cuenta-anadir();
+    callback cuenta-volver();
+    callback bloquear-todas();
 
     // Carpetas
     callback carpeta-nueva();

@@ -138,3 +138,34 @@ export component Problema inherits Rectangle {
         Text { text: root.texto; color: Tema.peligro; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
     }
 }
+
+export component Destino inherits Rectangle {
+    in property <string> texto;
+    in property <image> icono;
+    in property <bool> aqui;
+    callback clicked;
+    height: 38px;
+    border-radius: 8px;
+    background: aqui ? Tema.elegido : toque.has-hover ? Tema.encima : transparent;
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-checked: aqui;
+    accessible-action-default => { root.clicked(); }
+    border-width: foco.has-focus ? 2px : 0px;
+    border-color: Tema.marca;
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Icono { source: root.icono; color: root.aqui ? Tema.marca : Tema.suave; } }
+        Text { text: root.texto; color: root.aqui ? Tema.marca : Tema.texto; font-weight: root.aqui ? 600 : 400; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+    }
+}

@@ -1258,3 +1258,6 @@ fn muchas_entradas() {
         "{peor:?}"
     );
 }
+
+#[path = "pruebas_compartir.rs"]
+mod compartir;

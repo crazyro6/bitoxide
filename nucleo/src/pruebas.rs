@@ -1816,3 +1816,6 @@ fn el_archivo_se_escribe_entero() {
     assert!(guardar_archivo(&d.0.join("carpeta"), "secreto").is_err());
     assert_eq!(std::fs::read_dir(&d.0).unwrap().count(), 2);
 }
+
+#[path = "pruebas_compartir.rs"]
+mod compartir;

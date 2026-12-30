@@ -602,16 +602,6 @@ pub fn detalle(v: &CipherView, visible: &dyn Fn(&str) -> bool) -> Vec<Seccion> {
         }
     });
     anadir("customFields", campos.collect());
-    let adjuntos = v.attachments.iter().flatten().enumerate().map(|(n, a)| {
-        let nombre = a.file_name.clone().unwrap_or_default();
-        let peso = a.size_name.clone().unwrap_or_default();
-        Dato {
-            copiable: false,
-            ..dato(format!("adjunto.{n}"), nombre, &peso, TEXTO)
-        }
-    });
-    anadir("adjuntosSoloWeb", adjuntos.collect());
-
     let mut historial = vec![
         ("lastEdited", Some(v.revision_date)),
         ("dateCreated", Some(v.creation_date)),

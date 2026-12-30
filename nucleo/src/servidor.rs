@@ -1,6 +1,6 @@
 //! Direcciones de los servidores compatibles.
 
-use anyhow::{Context, ensure};
+use anyhow::{Context, anyhow, ensure};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
@@ -39,11 +39,8 @@ impl Servidor {
     fn leer(raiz: &str) -> anyhow::Result<Self> {
         let raiz = raiz.trim().trim_end_matches('/');
         let url = Url::parse(raiz).context("la direccion del servidor no es valida")?;
-        // El SDK solo usa http en las compilaciones de prueba. Aqui se dice antes y mas claro.
-        let aqui = cfg!(debug_assertions)
-            && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
         ensure!(
-            url.scheme() == "https" || (url.scheme() == "http" && aqui),
+            segura(&url),
             "la direccion del servidor debe empezar por https://"
         );
         ensure!(
@@ -59,6 +56,23 @@ impl Servidor {
             avisos: format!("{raiz}/notifications"),
         })
     }
+}
+
+/// Con cifrado, o de este mismo equipo en las compilaciones de prueba. El SDK solo usa http en
+/// ellas; aqui se dice antes y mas claro.
+fn segura(url: &Url) -> bool {
+    let aqui = cfg!(debug_assertions)
+        && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    url.scheme() == "https" || (url.scheme() == "http" && aqui)
+}
+
+/// Para las direcciones de archivos que da el servidor.
+pub(crate) fn exigir_segura(url: &str) -> Resultado<()> {
+    let bien = Url::parse(url).is_ok_and(|u| segura(&u));
+    if !bien {
+        return Err(anyhow!("el servidor da una direccion sin cifrar para el archivo").into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -87,5 +101,8 @@ mod tests {
         ] {
             assert!(Servidor::propio(mala).is_err(), "{mala}");
         }
+        assert!(exigir_segura("https://archivos.example.test/a?b=c").is_ok());
+        assert!(exigir_segura("http://archivos.example.test/a?b=c").is_err());
+        assert!(exigir_segura("/relativa").is_err());
     }
 }

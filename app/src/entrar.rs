@@ -3,7 +3,7 @@
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use nucleo::{Aviso, Fallo, Metodo, Nucleo, Paso, Servidor, Sesion, Sincronizacion};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ModelRc, SharedString, VecModel};
 use tokio::sync::Mutex;
 
 use crate::{app::App, sistema, textos, textos::t};
@@ -18,7 +18,7 @@ impl App {
             }
         };
         let cuentas = nucleo.cuentas();
-        *self.nucleo.borrow_mut() = Some(nucleo.clone());
+        *self.nucleo.borrow_mut() = Some(nucleo);
         let (buenas, malas): (Vec<_>, Vec<_>) = match cuentas {
             Ok(c) => c.into_iter().partition(Result::is_ok),
             Err(f) => {
@@ -26,27 +26,17 @@ impl App {
                 return self.problema(&f);
             }
         };
-        let Some(cuenta) = buenas.into_iter().flatten().next() else {
-            self.pantalla("entrar");
-            if !malas.is_empty() {
-                self.ver(|e| e.set_problema(t("cuentaIlegible").into()));
+        let buenas: Vec<_> = buenas.into_iter().flatten().collect();
+        let ninguna = buenas.is_empty();
+        self.poner_guardadas(buenas);
+        if !malas.is_empty() {
+            let texto = t("cuentaIlegible");
+            if ninguna {
+                self.ver(|e| e.set_problema(texto.into()));
+            } else {
+                self.avisar(&texto);
             }
-            return;
-        };
-        self.datos_cuenta(&cuenta.correo, &cuenta.servidor);
-        self.tarea(
-            async move { nucleo.reabrir(cuenta.usuario).await },
-            |app, r| match r {
-                Ok(s) => {
-                    *app.sesion.borrow_mut() = Some(Arc::new(s));
-                    app.pantalla("bloqueo");
-                }
-                Err(f) => {
-                    app.pantalla("entrar");
-                    app.problema(&f);
-                }
-            },
-        );
+        }
     }
 
     pub fn pantalla(&self, cual: &str) {
@@ -57,7 +47,7 @@ impl App {
         });
     }
 
-    fn datos_cuenta(&self, correo: &str, servidor: &Servidor) {
+    pub fn datos_cuenta(&self, correo: &str, servidor: &Servidor) {
         self.ver(|e| {
             e.set_correo(correo.into());
             e.set_servidor(servidor.nombre().into());
@@ -102,6 +92,11 @@ impl App {
         self.ver(|e| e.set_problema(t(clave).into()));
     }
 
+    fn falta_y_libre(&self, clave: &str) {
+        self.ver(|e| e.set_ocupado(false));
+        self.falta(clave);
+    }
+
     pub fn entrar(&self, quien: SharedString, secreto: SharedString, clave: SharedString) {
         let con_api = self.ver(|e| e.get_con_que()) == 1;
         if quien.trim().is_empty() || (con_api && secreto.trim().is_empty()) {
@@ -125,6 +120,9 @@ impl App {
             self.tarea(trabajo, App::tras_paso);
         } else {
             self.ver(|e| e.set_correo(quien.trim().into()));
+            if self.ya_anadida(&quien, &servidor) {
+                return self.falta_y_libre("cuentaYaAnadida");
+            }
             let trabajo = async move { nucleo.entrar(&servidor, quien.trim(), &clave).await };
             self.tarea(trabajo, App::tras_paso);
         }
@@ -140,6 +138,8 @@ impl App {
                 *app.pendiente.borrow_mut() = Some(Arc::new(Mutex::new(*p)));
                 app.cambiar_metodo();
             }
+            // Con la clave API no se sabe de quien es hasta el final.
+            Err(Fallo::EnUso) => app.falta("cuentaYaAnadida"),
             Err(f) => app.problema(&f),
         }
     }
@@ -231,6 +231,9 @@ impl App {
             return;
         };
         self.ver(|e| e.set_correo(correo.trim().into()));
+        if self.ya_anadida(&correo, &servidor) {
+            return self.falta_y_libre("cuentaYaAnadida");
+        }
         let trabajo = async move {
             nucleo
                 .pedir_a_otro_dispositivo(&servidor, correo.trim())
@@ -281,48 +284,32 @@ impl App {
     }
 
     /// La boveda esta abierta: se ensena lo que hay en este equipo y se buscan cambios.
-    fn dentro(&self, s: Arc<Sesion>) {
+    pub fn dentro(&self, s: Arc<Sesion>) {
         self.pendiente.take();
         self.espera.take();
         self.actividad.set(sistema::reloj());
+        let usuario = s.usuario();
         *self.sesion.borrow_mut() = Some(s.clone());
+        self.apuntar_sesion(&s);
+        self.poner_cuentas();
+        self.ajustes.borrow_mut().ultima = usuario.to_string();
+        // Al volver a una cuenta que seguia abierta, ya se la esta escuchando.
+        if !self.escuchando(usuario) {
+            self.escuchar(&s);
+        }
         let datos = async move { (s.correo().await, s.servidor().await) };
-        self.tarea(datos, |app, (correo, servidor)| {
+        self.tarea(datos, move |app, (correo, servidor)| {
             app.datos_cuenta(&correo, &servidor);
+            app.apuntar_datos(usuario, &correo, &servidor);
         });
         self.guardar_ajustes();
         self.pantalla("boveda");
         self.recargar();
         self.sincronizar(false);
-        self.escuchar();
+        self.mirar_solicitudes();
     }
 
-    fn escuchar(&self) {
-        let Some(s) = self.sesion() else { return };
-        // Los avisos pasan de uno en uno al hilo de la ventana, y esperan alli su turno.
-        let (yo, epoca) = (self.ventana().as_weak(), self.epoca.get());
-        let trabajo = async move {
-            let mut escucha = s.escuchar().await;
-            while let Some(aviso) = escucha.siguiente().await {
-                let r = yo.upgrade_in_event_loop(move |_| {
-                    App::actual(|app| {
-                        if app.epoca.get() == epoca {
-                            app.al_avisar(aviso);
-                        }
-                    });
-                });
-                if r.is_err() {
-                    return;
-                }
-            }
-        };
-        let tarea = self.tarea(trabajo, |_, ()| {});
-        if let Some(anterior) = self.escucha.replace(Some(tarea)) {
-            anterior.abort();
-        }
-    }
-
-    fn al_avisar(&self, aviso: Aviso) {
+    pub fn al_avisar(&self, aviso: Aviso) {
         match aviso {
             Aviso::Conectado | Aviso::Cambios => self.sincronizar(false),
             Aviso::Desconectado => self.ver(|e| e.set_sin_conexion(true)),
@@ -382,8 +369,11 @@ impl App {
     pub fn bloquear(&self) {
         let Some(s) = self.sesion() else { return };
         self.limpiar();
+        self.callar(s.usuario());
         self.pantalla("bloqueo");
-        self.tarea(async move { s.bloquear().await }, |_, ()| {});
+        self.tarea(async move { s.bloquear().await }, |app, ()| {
+            app.poner_cuentas();
+        });
     }
 
     pub fn pedir_cerrar_sesion(&self) {
@@ -399,15 +389,16 @@ impl App {
     fn cerrar_sesion(&self, motivo: &'static str) {
         let Some(s) = self.sesion.take() else { return };
         self.limpiar();
+        self.quitar_cuenta(s.usuario());
         self.pantalla("cargando");
         let trabajo = async move { s.cerrar_sesion().await };
         self.tarea(trabajo, move |app, r| {
-            app.pantalla("entrar");
-            match r {
-                Err(f) => app.problema(&f),
-                Ok(()) if !motivo.is_empty() => app.ver(|e| e.set_problema(t(motivo).into())),
-                Ok(()) => {}
-            }
+            let texto = match r {
+                Err(f) => textos::fallo(&f),
+                Ok(()) if motivo.is_empty() => String::new(),
+                Ok(()) => t(motivo),
+            };
+            app.a_la_siguiente(&texto);
         });
     }
 }

@@ -60,6 +60,15 @@ pub(crate) struct Cuenta {
     /// Contrasenas generadas, cifradas con la clave de la cuenta.
     #[serde(default)]
     pub generadas: Vec<bitwarden_vault::PasswordHistory>,
+    /// La cuenta puede usar lo que en bitwarden.com es de pago.
+    #[serde(default)]
+    pub premium: bool,
+    /// Envios que el servidor tiene y este programa no entiende.
+    #[serde(default)]
+    pub envios_no_entendidos: usize,
+    /// Que partes de la cuenta trae la copia local. Si falta alguna, se vuelve a pedir todo.
+    #[serde(default)]
+    pub partes: u32,
 }
 
 /// Datos de esta instalacion.

@@ -293,21 +293,19 @@ pub(super) fn a_csv(
 }
 
 /// Escribe el archivo entero o no lo escribe, y comprueba lo que ha quedado en el disco.
-pub fn guardar_archivo(ruta: &Path, texto: &str) -> Resultado<()> {
+pub fn guardar_archivo(ruta: &Path, contenido: impl AsRef<[u8]>) -> Resultado<()> {
+    let contenido = contenido.as_ref();
     let nombre = ruta.file_name().context("falta el nombre del archivo")?;
     let mut provisional = nombre.to_owned();
     provisional.push(format!(".{}", uuid::Uuid::new_v4().simple()));
     let provisional = ruta.with_file_name(provisional);
     let escribir = || -> anyhow::Result<()> {
         let mut f = std::fs::File::create_new(&provisional)?;
-        f.write_all(texto.as_bytes())?;
+        f.write_all(contenido)?;
         f.sync_all()?;
         drop(f);
         let escrito = Zeroizing::new(std::fs::read(&provisional)?);
-        anyhow::ensure!(
-            *escrito == texto.as_bytes(),
-            "el disco no guarda bien el archivo"
-        );
+        anyhow::ensure!(*escrito == contenido, "el disco no guarda bien el archivo");
         std::fs::rename(&provisional, ruta)?;
         Ok(())
     };

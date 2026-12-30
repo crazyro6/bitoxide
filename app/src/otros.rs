@@ -15,10 +15,7 @@ impl App {
     /// Borra de la pantalla y de aqui todo lo de la cuenta abierta.
     pub fn limpiar(&self) {
         self.epoca.set(self.epoca.get() + 1);
-        for tarea in [self.escucha.take(), self.espera.take()]
-            .into_iter()
-            .flatten()
-        {
+        if let Some(tarea) = self.espera.take() {
             tarea.abort();
         }
         self.pendiente.take();
@@ -30,6 +27,7 @@ impl App {
         self.generador_para.take();
         self.lista.borrow_mut().clear();
         self.carpetas.borrow_mut().clear();
+        self.envios.borrow_mut().clear();
         self.soltar_panel();
         self.ver(|e| {
             e.set_dialogo("".into());
@@ -53,6 +51,11 @@ impl App {
             e.set_generador_para("".into());
             e.set_sincronizada("".into());
             e.set_no_entendidas(0);
+            e.set_premium(false);
+            e.set_envios(ModelRc::default());
+            e.set_envios_no_entendidos(0);
+            e.set_texto_envios("".into());
+            e.set_sin_conexion(false);
         });
         self.poner_opciones();
     }
@@ -311,6 +314,9 @@ impl App {
     pub fn usar_generado(&self) {
         let clave = self.generador_para.take();
         let generado = self.ver(|e| e.get_generado());
+        if clave == "envio.clave" {
+            self.ver(|e| e.set_envio_clave(generado.clone()));
+        }
         let secciones = self.ver(|e| e.get_formulario());
         for s in secciones.iter() {
             for (i, mut c) in s.campos.iter().enumerate() {

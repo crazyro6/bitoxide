@@ -14,7 +14,7 @@ use std::{
 };
 
 use nucleo::{
-    Entrada, Fallo, Nucleo, Pendiente, Resultado, Servidor, Sesion, Solicitud,
+    Entrada, Envio, Fallo, Nucleo, Pendiente, Resultado, Servidor, Sesion, Solicitud, UserId,
     boveda::{CipherId, CipherView, FolderId},
 };
 use slint::{
@@ -26,7 +26,9 @@ use crate::{
     Acciones, Estado, Textos, Ventana,
     ajustes::{Ajustes, Hueco},
     boveda::Resumen,
+    compartir::EnvioAbierto,
     copias::Importando,
+    cuentas::Cuenta,
     formulario::Borrador,
     sistema,
     sistema::Portapapeles,
@@ -44,8 +46,11 @@ pub struct App {
     pub nucleo: RefCell<Option<Nucleo>>,
     pub sesion: RefCell<Option<Arc<Sesion>>>,
     pub pendiente: RefCell<Option<Arc<Mutex<Pendiente>>>>,
-    /// Tareas que se cancelan al cambiar de pantalla: avisos y espera de permiso.
-    pub escucha: RefCell<Option<AbortHandle>>,
+    /// Todas las de este equipo, tambien la que se ve.
+    pub cuentas: RefCell<Vec<Cuenta>>,
+    /// La que se veia antes de anadir otra.
+    pub anterior: Cell<Option<UserId>>,
+    /// Espera de permiso, que se cancela al cambiar de pantalla.
     pub espera: RefCell<Option<AbortHandle>>,
     pub servidor: RefCell<Option<Servidor>>,
 
@@ -62,6 +67,8 @@ pub struct App {
     pub ultima_generada: RefCell<Option<slint::SharedString>>,
     pub solicitud: RefCell<Option<Solicitud>>,
     pub importando: RefCell<Option<Importando>>,
+    pub envios: RefCell<Vec<Envio>>,
+    pub envio_abierto: RefCell<Option<EnvioAbierto>>,
 
     /// Cambia al bloquear o cerrar: lo que llegue de antes se tira.
     pub epoca: Cell<u64>,
@@ -120,7 +127,8 @@ impl App {
             nucleo: RefCell::default(),
             sesion: RefCell::default(),
             pendiente: RefCell::default(),
-            escucha: RefCell::default(),
+            cuentas: RefCell::default(),
+            anterior: Cell::default(),
             espera: RefCell::default(),
             servidor: RefCell::default(),
             lista: RefCell::default(),
@@ -135,6 +143,8 @@ impl App {
             ultima_generada: RefCell::default(),
             solicitud: RefCell::default(),
             importando: RefCell::default(),
+            envios: RefCell::default(),
+            envio_abierto: RefCell::default(),
             epoca: Cell::new(0),
             actividad: Cell::new(sistema::reloj()),
             tanda: Cell::new(0),
@@ -256,12 +266,18 @@ impl App {
     pub fn al_salir(&self, motor: &tokio::runtime::Runtime) {
         self.guardar_ajustes();
         self.portapapeles.borrow_mut().vaciar();
-        if let Some(t) = self.escucha.take() {
-            t.abort();
-        }
-        if let Some(s) = self.sesion.take() {
-            motor.block_on(async move { s.bloquear().await });
-        }
+        self.sesion.take();
+        let abiertas: Vec<_> = self
+            .cuentas
+            .take()
+            .iter_mut()
+            .filter_map(|c| c.sesion.take())
+            .collect();
+        motor.block_on(async move {
+            for s in abiertas {
+                s.bloquear().await;
+            }
+        });
     }
 
     pub fn poner_idioma(&self) {
@@ -433,14 +449,8 @@ impl App {
             return;
         };
         let quieto = ahora.saturating_sub(self.actividad.get());
-        if quieto >= Duration::from_secs(minutos * 60)
-            && self
-                .sesion
-                .borrow()
-                .as_ref()
-                .is_some_and(|s| !s.bloqueada())
-        {
-            self.bloquear();
+        if quieto >= Duration::from_secs(minutos * 60) && self.hay_alguna_abierta() {
+            self.bloquear_todas();
         }
     }
 
@@ -555,6 +565,24 @@ impl App {
             on_importar_elegir => importar_elegir(),
             on_importar_clave => importar_clave(clave),
             on_importar => importar(),
+            on_archivar => archivar(),
+            on_desarchivar => desarchivar(),
+            on_adjunto_anadir => adjunto_anadir(),
+            on_adjunto_bajar => adjunto_bajar(id),
+            on_adjunto_borrar => adjunto_borrar(id),
+            on_adjunto_renovar => adjunto_renovar(id),
+            on_filtrar_envios => poner_envios(),
+            on_envio_nuevo => envio_nuevo(de_archivo),
+            on_envio_ver => envio_ver(id),
+            on_envio_copiar => envio_copiar(id),
+            on_envio_borrar => envio_borrar(id),
+            on_envio_elegir => envio_elegir(),
+            on_envio_guardar => envio_guardar(),
+            on_envio_abrir_a_todos => envio_abrir_a_todos(),
+            on_cuenta_cambiar => cuenta_cambiar(id),
+            on_cuenta_anadir => cuenta_anadir(),
+            on_cuenta_volver => cuenta_volver(),
+            on_bloquear_todas => bloquear_todas(),
             on_zoom => cambiar_zoom(paso),
             on_pantalla_completa => pantalla_completa(),
             on_minimizar => minimizar(),

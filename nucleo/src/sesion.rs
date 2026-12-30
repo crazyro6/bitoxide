@@ -22,6 +22,7 @@ use bitwarden_core::{
 use bitwarden_crypto::CryptoError;
 use bitwarden_crypto_sync_handler::CryptoSyncData;
 use bitwarden_pm::{PasswordManagerClient, UnlockError, UnlockMethod};
+use bitwarden_send::{Send, SendId};
 use bitwarden_state::{
     DatabaseConfiguration, PersistedValueItem,
     registry::StateRegistry,
@@ -46,6 +47,9 @@ pub enum Sincronizacion {
     /// Las claves de la cuenta han cambiado y la boveda se ha bloqueado.
     HayQueDesbloquear,
 }
+
+/// Sube cuando la copia local empieza a guardar algo nuevo. 1: envios y si la cuenta es de pago.
+const PARTES: u32 = 1;
 
 pub struct Sesion {
     pub(crate) pm: PasswordManagerClient,
@@ -157,6 +161,16 @@ impl Sesion {
         self.cuenta.ver().await.no_entendidas
     }
 
+    pub(crate) async fn envios_no_entendidos(&self) -> usize {
+        self.cuenta.ver().await.envios_no_entendidos
+    }
+
+    /// Si la cuenta puede usar lo que en bitwarden.com es de pago: archivar, adjuntos y envios de
+    /// archivos. Quien decide es el servidor; esto solo sirve para explicarlo antes.
+    pub async fn premium(&self) -> bool {
+        self.cuenta.ver().await.premium
+    }
+
     pub(crate) async fn lista_generadas(&self) -> Vec<bitwarden_vault::PasswordHistory> {
         self.cuenta.ver().await.generadas.clone()
     }
@@ -253,7 +267,11 @@ impl Sesion {
         if revision < 0 {
             return Err(Fallo::SesionCaducada);
         }
-        if !siempre && self.cuenta.ver().await.revision == Some(revision) {
+        let igual = {
+            let c = self.cuenta.ver().await;
+            c.revision == Some(revision) && c.partes == PARTES
+        };
+        if !siempre && igual {
             self.cuenta
                 .cambiar(|c| c.sincronizada = Some(Utc::now()))
                 .await?;
@@ -305,9 +323,17 @@ impl Sesion {
             subir = es_nuevo(e) && !es_nuevo(&ahora.estado);
         }
         let descifrado = claves.user_decryption;
+        let en_prueba = perfil
+            .premium_trial_end_date
+            .as_deref()
+            .is_some_and(|f| DateTime::parse_from_rfc3339(f).is_ok_and(|f| f > Utc::now()));
+        let premium = perfil.premium == Some(true)
+            || perfil.premium_from_organization == Some(true)
+            || en_prueba;
         self.cuenta
             .cambiar(|c| {
                 c.sello = sello.or(c.sello.take());
+                c.premium = premium;
                 if let Some(e) = estado {
                     c.estado = e;
                 }
@@ -332,6 +358,8 @@ impl Sesion {
         // Una respuesta sin lista no es una boveda vacia.
         let entradas = r.ciphers.context("el servidor no envia las entradas")?;
         let carpetas = r.folders.context("el servidor no envia las carpetas")?;
+        // Un servidor puede no tener envios. Entonces se deja lo que haya.
+        let envios = r.sends;
         let total = entradas.len() + carpetas.len();
         let entradas: Vec<(CipherId, Cipher)> = entradas
             .into_iter()
@@ -353,9 +381,25 @@ impl Sesion {
             .replace_all(carpetas)
             .await
             .map_err(Fallo::de)?;
+        let mut envios_no_entendidos = 0;
+        if let Some(todos) = envios {
+            let total = todos.len();
+            let envios: Vec<(SendId, Send)> = todos
+                .into_iter()
+                .filter_map(|e| Send::try_from(e).ok())
+                .filter_map(|e| Some((e.id?, e)))
+                .collect();
+            envios_no_entendidos = total - envios.len();
+            self.almacen::<Send>()?
+                .replace_all(envios)
+                .await
+                .map_err(Fallo::de)?;
+        }
         self.cuenta
             .cambiar(|c| {
                 c.no_entendidas = no_entendidas;
+                c.envios_no_entendidos = envios_no_entendidos;
+                c.partes = PARTES;
                 c.revision = Some(revision);
                 c.sincronizada = Some(Utc::now());
             })
@@ -379,6 +423,10 @@ impl Sesion {
             .remove_all()
             .await
             .map_err(Fallo::de)?;
+        self.almacen::<Send>()?
+            .remove_all()
+            .await
+            .map_err(Fallo::de)?;
         match fichas {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Fallo::de(e)),
             _ => Ok(()),
@@ -394,6 +442,7 @@ fn tablas() -> RepositoryMigrations {
         Add(Folder::data()),
         Add(PersistedValueItem::data()),
         Add(LocalUserDataKeyState::data()),
+        Add(Send::data()),
     ])
 }
 
@@ -427,4 +476,58 @@ async fn abrir_boveda(
             )) if con_contrasena => Fallo::ClaveIncorrecta,
             e => Fallo::de(e),
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Los datos de quien ya usaba la version sin envios se tienen que poder abrir.
+    #[tokio::test]
+    async fn una_copia_local_antigua_se_abre_con_la_tabla_nueva() {
+        let carpeta = std::env::temp_dir().join(format!("nucleo-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let abrir = |tablas| {
+            let donde = DatabaseConfiguration::Sqlite {
+                db_name: "copia".into(),
+                folder_path: carpeta.clone(),
+            };
+            StateRegistry::new_with_db(donde, tablas)
+        };
+        let id = FolderId::new(uuid::Uuid::new_v4());
+        let carpeta_guardada = Folder {
+            id: Some(id),
+            name: "2.AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+                .parse()
+                .unwrap(),
+            revision_date: Utc::now(),
+        };
+        let antes = RepositoryMigrations::new(vec![
+            Add(Cipher::data()),
+            Add(Folder::data()),
+            Add(PersistedValueItem::data()),
+            Add(LocalUserDataKeyState::data()),
+        ]);
+        let vieja = abrir(antes).await.unwrap();
+        let folders = vieja.get::<Folder>().unwrap();
+        folders.set(id, carpeta_guardada).await.unwrap();
+        drop((folders, vieja));
+
+        let nueva = abrir(tablas()).await.unwrap();
+        assert_eq!(
+            nueva.get::<Folder>().unwrap().list().await.unwrap().len(),
+            1
+        );
+        assert!(
+            nueva
+                .get::<Send>()
+                .unwrap()
+                .list()
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        drop(nueva);
+        std::fs::remove_dir_all(carpeta).unwrap();
+    }
 }

@@ -4,7 +4,10 @@
 //! en otro dispositivo, o si contiene algo que no sabriamos devolver igual, no se guarda.
 
 use anyhow::Context;
-use bitwarden_api_api::models::{CipherDetailsResponseModel, FolderResponseModel};
+use bitwarden_api_api::models::{
+    CipherBulkArchiveRequestModel, CipherBulkUnarchiveRequestModel, CipherDetailsResponseModel,
+    FolderResponseModel,
+};
 use bitwarden_api_base::AuthRequired;
 use bitwarden_vault::{
     Cipher, CipherCreateRequest, CipherEditRequest, CipherId, CipherView, Folder,
@@ -50,7 +53,7 @@ const DE_ORGANIZACION: &str = "es de una organizacion, y eso aun no lo admitimos
 const PROTEGIDA: &str = "el servidor oculta parte de sus datos";
 const SIN_PERMISO: &str = "no tienes permiso para modificarla";
 
-fn motivo_solo_lectura(v: &CipherView) -> Option<&'static str> {
+pub(crate) fn motivo_solo_lectura(v: &CipherView) -> Option<&'static str> {
     if v.partial {
         Some(PROTEGIDA)
     } else if v.organization_id.is_some() {
@@ -159,24 +162,8 @@ impl Sesion {
             return Err(Fallo::SoloLectura(m.into()));
         }
         let _turno = self.turno.lock().await;
-        let texto = match self.pedir(&format!("/ciphers/{id}/details")).await {
-            // No todos los servidores contestan 404 cuando ya no existe.
-            Err(Fallo::Rechazado(m)) => {
-                self.al_dia().await?;
-                return Err(match self.almacen::<Cipher>()?.get(id).await {
-                    Ok(None) => Fallo::NoExiste,
-                    _ => Fallo::Rechazado(m),
-                });
-            }
-            r => r?,
-        };
-        let modelo: CipherDetailsResponseModel = sin_perder(&texto)?;
-        let mut actual = Cipher::try_from(modelo).map_err(Fallo::de)?;
-        let almacen = self.almacen::<Cipher>()?;
-        if let Some(local) = almacen.get(id).await.map_err(Fallo::de)? {
-            actual.local_data = local.local_data;
-        }
-        almacen.set(id, actual.clone()).await.map_err(Fallo::de)?;
+        let texto = self.pedir_entrada(id).await?;
+        let actual = self.apuntar(id, sin_perder(&texto)?).await?;
         if !puede_ser_la_misma(actual.revision_date, antes.revision_date) {
             return Err(Fallo::Conflicto);
         }
@@ -197,6 +184,39 @@ impl Sesion {
         ciphers.edit(cambio).await.map_err(Fallo::de)
     }
 
+    /// La entrada tal como la tiene ahora el servidor.
+    async fn pedir_entrada(&self, id: CipherId) -> Resultado<String> {
+        match self.pedir(&format!("/ciphers/{id}/details")).await {
+            // No todos los servidores contestan 404 cuando ya no existe.
+            Err(Fallo::Rechazado(m)) => {
+                self.al_dia().await?;
+                Err(match self.almacen::<Cipher>()?.get(id).await {
+                    Ok(None) => Fallo::NoExiste,
+                    _ => Fallo::Rechazado(m),
+                })
+            }
+            r => r,
+        }
+    }
+
+    /// Guarda en la copia local lo que acaba de decir el servidor.
+    async fn apuntar(&self, id: CipherId, modelo: CipherDetailsResponseModel) -> Resultado<Cipher> {
+        let mut actual = Cipher::try_from(modelo).map_err(Fallo::de)?;
+        let almacen = self.almacen::<Cipher>()?;
+        if let Some(local) = almacen.get(id).await.map_err(Fallo::de)? {
+            actual.local_data = local.local_data;
+        }
+        almacen.set(id, actual.clone()).await.map_err(Fallo::de)?;
+        Ok(actual)
+    }
+
+    /// Pone al dia una sola entrada.
+    pub(crate) async fn refrescar(&self, id: CipherId) -> Resultado<()> {
+        let texto = self.pedir_entrada(id).await?;
+        let modelo = serde_json::from_str(&texto).map_err(Fallo::de)?;
+        self.apuntar(id, modelo).await.map(drop)
+    }
+
     /// Manda entradas a la papelera.
     pub async fn a_la_papelera(&self, ids: Vec<CipherId>) -> Resultado<()> {
         let _turno = self.turno.lock().await;
@@ -210,6 +230,31 @@ impl Sesion {
         let _turno = self.turno.lock().await;
         let c = self.pm.vault().ciphers();
         c.restore_many(ids).await.map_err(Fallo::de)?;
+        self.al_dia().await
+    }
+
+    /// Aparta entradas sin borrarlas. En bitwarden.com es de pago.
+    pub async fn archivar(&self, ids: Vec<CipherId>) -> Resultado<()> {
+        let _turno = self.turno.lock().await;
+        let ids = ids.into_iter().map(Into::into).collect();
+        self.configuracion()
+            .api_client
+            .ciphers_api()
+            .put_archive_many(Some(CipherBulkArchiveRequestModel::new(ids)))
+            .await
+            .map_err(Fallo::de)?;
+        self.al_dia().await
+    }
+
+    pub async fn desarchivar(&self, ids: Vec<CipherId>) -> Resultado<()> {
+        let _turno = self.turno.lock().await;
+        let ids = ids.into_iter().map(Into::into).collect();
+        self.configuracion()
+            .api_client
+            .ciphers_api()
+            .put_unarchive_many(Some(CipherBulkUnarchiveRequestModel::new(ids)))
+            .await
+            .map_err(Fallo::de)?;
         self.al_dia().await
     }
 
@@ -329,7 +374,7 @@ impl Sesion {
 
     /// Estas operaciones cambian la fecha de las entradas en el servidor sin decir cual es, y sin
     /// ella la siguiente edicion pareceria un conflicto.
-    async fn al_dia(&self) -> Resultado<()> {
+    pub(crate) async fn al_dia(&self) -> Resultado<()> {
         self.sincronizar_con_turno(true).await.map(drop)
     }
 
@@ -357,7 +402,7 @@ impl Sesion {
 /// bitwarden.com no da siempre la misma fecha para la misma version: al guardar contesta con una y
 /// despues ensena otra casi igual. Su servidor admite un segundo de diferencia. Nosotros, ademas,
 /// exigimos que el contenido sea identico.
-fn puede_ser_la_misma(a: DateTime<Utc>, b: DateTime<Utc>) -> bool {
+pub(crate) fn puede_ser_la_misma(a: DateTime<Utc>, b: DateTime<Utc>) -> bool {
     (a - b).abs() <= TimeDelta::seconds(1)
 }
 

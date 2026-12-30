@@ -1,0 +1,226 @@
+import { LineEdit, TextEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
+import { Tema, Textos } from "tema.slint";
+import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema, Destino } from "comun.slint";
+import { Estado, Acciones, FilaEnvio } from "estado.slint";
+
+component Fila inherits Rectangle {
+    in property <FilaEnvio> envio;
+    in property <bool> elegida;
+    height: 60px;
+    background: elegida ? Tema.elegido : toque.has-hover || foco.has-focus ? Tema.encima : transparent;
+    accessible-role: list-item;
+    accessible-label: envio.nombre + ", " + envio.detalle;
+    accessible-item-selectable: true;
+    accessible-item-selected: elegida;
+    accessible-action-default => { Acciones.envio-ver(root.envio.id); }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { Acciones.envio-ver(root.envio.id); return accept; }
+            if (e.text == Key.Delete) { Acciones.envio-borrar(root.envio.id); return accept; }
+            reject
+        }
+    }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { Acciones.envio-ver(root.envio.id); } }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icono { source: root.envio.de-archivo ? @image-url("iconos/clip.svg") : @image-url("iconos/nota.svg"); color: Tema.marca; width: 22px; height: 22px; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.envio.nombre; color: Tema.texto; font-weight: 600; overflow: elide; accessible-role: none; }
+            Text { text: root.envio.detalle; color: Tema.suave; font-size: 12px; overflow: elide; accessible-role: none; }
+        }
+        VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("copyLink"); clicked => { Acciones.envio-copiar(root.envio.id); } } }
+        VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/papelera.svg"); etiqueta: Textos.t("deleteSend"); clicked => { Acciones.envio-borrar(root.envio.id); } } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borde; }
+}
+
+component Nuevo inherits Rectangle {
+    Boton { texto: Textos.t("createSend"); icono: @image-url("iconos/mas.svg"); principal: true; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: root.width - 220px;
+        y: root.height + 4px;
+        width: 220px;
+        Tarjeta {
+            VerticalLayout {
+                padding: 6px;
+                Destino { texto: Textos.t("sendTypeText"); icono: @image-url("iconos/nota.svg"); clicked => { menu.close(); Acciones.envio-nuevo(false); } }
+                Destino { texto: Textos.t("sendTypeFile"); icono: @image-url("iconos/clip.svg"); clicked => { menu.close(); Acciones.envio-nuevo(true); } }
+            }
+        }
+    }
+}
+
+export component ListaEnvios inherits VerticalLayout {
+    public function buscar() { buscador.focus(); buscador.select-all(); }
+    padding: 20px;
+    padding-bottom: 8px;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: "Send"; font-size: 22px; font-weight: 700; color: Tema.texto; horizontal-stretch: 1; vertical-alignment: center; }
+        BotonIcono { icono: @image-url("iconos/sincronizar.svg"); etiqueta: Textos.t("syncNow"); clicked => { Acciones.sincronizar(); } }
+        Nuevo { }
+    }
+    buscador := LineEdit {
+        text <=> Estado.texto-envios;
+        placeholder-text: Textos.t("searchSends");
+        accessible-label: Textos.t("searchSends");
+        edited => { Acciones.filtrar-envios(); }
+    }
+    if Estado.envios-no-entendidos > 0: Text { text: Textos.t("noEntendidas") + " " + Estado.envios-no-entendidos; color: Tema.aviso; wrap: word-wrap; }
+    Problema { texto: Estado.panel == "" && Estado.dialogo == "" ? Estado.problema : ""; }
+    if Estado.envios.length == 0: VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        vertical-stretch: 1;
+        Text { text: Estado.texto-envios != "" ? Textos.t("noItemsInList") : Textos.t("sendsTitleNoItems"); color: Tema.texto; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+        if Estado.texto-envios == "": Text { text: Textos.t("sendsBodyNoItems"); color: Tema.suave; horizontal-alignment: center; wrap: word-wrap; }
+    }
+    if Estado.envios.length > 0: ListView {
+        vertical-stretch: 1;
+        for e in Estado.envios: Fila { envio: e; elegida: e.id == Estado.elegida; }
+    }
+    HorizontalLayout {
+        Etiqueta { text: Textos.t("items") + ": " + Estado.envios.length; horizontal-stretch: 1; }
+        Etiqueta { text: Estado.sincronizada; }
+    }
+}
+
+export component FormularioEnvio inherits VerticalLayout {
+    spacing: 16px;
+    padding: 20px;
+    alignment: start;
+    property <bool> nuevo: Estado.envio-enlace == "";
+    property <bool> fijo: Estado.envio-solo-lectura != "";
+    if root.fijo: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: start; Icono { source: @image-url("iconos/candado.svg"); color: Tema.aviso; } }
+        Text { text: Estado.envio-solo-lectura; color: Tema.aviso; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    if !root.nuevo: VerticalLayout {
+        spacing: 6px;
+        Titulo { text: Textos.t("sendLink"); }
+        Tarjeta {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                TextInput {
+                    text: Estado.envio-enlace;
+                    read-only: true;
+                    single-line: false;
+                    wrap: char-wrap;
+                    color: Tema.texto;
+                    selection-background-color: Tema.marca-fondo;
+                    font-size: 12px;
+                    accessible-role: text;
+                    accessible-label: Textos.t("sendLink");
+                    accessible-value: Estado.envio-enlace;
+                }
+                Boton { texto: Textos.t("copyLink"); icono: @image-url("iconos/copiar.svg"); clicked => { Acciones.envio-copiar(Estado.elegida); } }
+                Text { text: Estado.envio-protegido == 2 ? Textos.t("enlaceConClave") : Estado.envio-protegido == 1 ? Textos.t("enlaceConCorreo") : Textos.t("enlaceExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Titulo { text: Textos.t("sendDetails"); }
+        Tarjeta {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("name"); }
+                    LineEdit { text <=> Estado.envio-nombre; accessible-label: Textos.t("name"); init => { if (root.nuevo) { self.focus(); } } accepted => { Acciones.envio-guardar(); } }
+                }
+                if !Estado.envio-de-archivo: VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("textoDelSend"); }
+                    TextEdit { height: 130px; text <=> Estado.envio-texto; accessible-label: Textos.t("textoDelSend"); }
+                    CheckBox { text: Textos.t("hideTextByDefault"); checked <=> Estado.envio-oculto; }
+                }
+                if Estado.envio-de-archivo: VerticalLayout {
+                    spacing: 8px;
+                    Etiqueta { text: Textos.t("fileToShare"); }
+                    Text { text: Estado.envio-archivo == "" ? Textos.t("noFileChosen") : Estado.envio-archivo; color: Tema.texto; wrap: char-wrap; accessible-role: text; }
+                    if root.nuevo: HorizontalLayout { alignment: start; Boton { texto: Textos.t("chooseFile"); icono: @image-url("iconos/clip.svg"); clicked => { Acciones.envio-elegir(); } } }
+                    if root.nuevo: Etiqueta { text: Textos.t("maxFileSize"); }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("deletionDate"); }
+                    ComboBox { model: Estado.envio-plazos; current-index <=> Estado.envio-plazo; accessible-label: Textos.t("deletionDate"); }
+                    Text { text: Textos.t("deletionDateDescV2"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Titulo { text: Textos.t("whoCanView"); }
+        Tarjeta {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                ComboBox {
+                    model: [Textos.t("noAuth"), Textos.t("specificPeople"), Textos.t("anyOneWithPassword")];
+                    current-index <=> Estado.envio-quien;
+                    // Para cambiarlo, antes hay que quitar lo que tiene.
+                    enabled: Estado.envio-protegido == 0;
+                    accessible-label: Textos.t("whoCanView");
+                }
+                if Estado.envio-quien == 1: VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("emails"); }
+                    LineEdit { text <=> Estado.envio-correos; accessible-label: Textos.t("emails"); }
+                    Text { text: Textos.t("enterMultipleEmailsSeparatedByComma") + " " + Textos.t("emailVerificationDesc"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+                }
+                if Estado.envio-quien == 2 && Estado.envio-protegido != 2: VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("password"); }
+                    HorizontalLayout {
+                        spacing: 2px;
+                        LineEdit { text <=> Estado.envio-clave; input-type: ver.marcado ? InputType.text : InputType.password; accessible-label: Textos.t("password"); horizontal-stretch: 1; }
+                        ver := BotonIcono { icono: self.marcado ? @image-url("iconos/ocultar.svg") : @image-url("iconos/ver.svg"); etiqueta: Textos.t("toggleVisibility"); marcable: true; clicked => { self.marcado = !self.marcado; } }
+                        BotonIcono { icono: @image-url("iconos/generar.svg"); etiqueta: Textos.t("generatePassword"); clicked => { Acciones.generador("clave", "envio.clave"); } }
+                        BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("copyPassword"); activo: Estado.envio-clave != ""; clicked => { Acciones.copiar-texto(Estado.envio-clave); } }
+                    }
+                    Text { text: Textos.t("claveEnvioExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+                }
+                if Estado.envio-protegido != 0 && !root.fijo: HorizontalLayout {
+                    alignment: start;
+                    Boton { texto: Estado.envio-protegido == 2 ? Textos.t("removePassword") : Textos.t("quitarCorreos"); peligro: true; activo: !Estado.ocupado; clicked => { Acciones.envio-abrir-a-todos(); } }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Titulo { text: Textos.t("additionalOptions"); }
+        Tarjeta {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("limitSendViews"); }
+                    LineEdit { text <=> Estado.envio-maximo; accessible-label: Textos.t("limitSendViews"); placeholder-text: Textos.t("sinLimite"); }
+                    Text { text: Textos.t("limitSendViewsHint") + (root.nuevo ? "" : " " + Textos.t("yaVisto") + " " + Estado.envio-usos); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+                }
+                CheckBox { text: Textos.t("ocultarMiCorreo"); checked <=> Estado.envio-ocultar-correo; }
+                VerticalLayout {
+                    spacing: 4px;
+                    Etiqueta { text: Textos.t("privateNote"); }
+                    TextEdit { height: 80px; text <=> Estado.envio-nota; accessible-label: Textos.t("privateNote"); }
+                    Text { text: Textos.t("notaPrivadaExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

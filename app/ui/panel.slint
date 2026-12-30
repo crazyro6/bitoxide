@@ -1,7 +1,8 @@
 import { LineEdit, TextEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Tema, Textos, Iconos } from "tema.slint";
 import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema } from "comun.slint";
-import { Estado, Acciones, Dato, Campo } from "estado.slint";
+import { Estado, Acciones, Dato, Campo, Adjunto } from "estado.slint";
+import { FormularioEnvio } from "envios.slint";
 
 component FilaDato inherits VerticalLayout {
     in property <Dato> dato;
@@ -71,7 +72,41 @@ component FilaDato inherits VerticalLayout {
     if !ultima: Rectangle { height: 1px; background: Tema.borde; }
 }
 
+component Adjuntos inherits VerticalLayout {
+    in property <bool> modificable;
+    spacing: 6px;
+    Titulo { text: Textos.t("attachments"); }
+    Tarjeta {
+        VerticalLayout {
+            for a in Estado.adjuntos: VerticalLayout {
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    spacing: 4px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text { text: a.nombre; color: Tema.texto; wrap: char-wrap; accessible-role: text; }
+                        Etiqueta { text: a.antiguo ? a.peso + " · " + Textos.t("fixEncryptionTooltip") : a.peso; }
+                    }
+                    if a.antiguo && root.modificable: VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/llave.svg"); tono: Tema.aviso; etiqueta: Textos.t("fixEncryption") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-renovar(a.id); } } }
+                    VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/bajar.svg"); etiqueta: Textos.t("download") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-bajar(a.id); } } }
+                    if root.modificable: VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("deleteAttachment") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-borrar(a.id); } } }
+                }
+                Rectangle { height: 1px; background: Tema.borde; }
+            }
+            if root.modificable: HorizontalLayout {
+                padding: 8px;
+                alignment: start;
+                Boton { texto: Textos.t("addAttachment"); icono: @image-url("iconos/clip.svg"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.adjunto-anadir(); } }
+            }
+        }
+    }
+}
+
 component Detalle inherits VerticalLayout {
+    property <bool> modificable: !Estado.borrada && Estado.solo-lectura == "";
     spacing: 16px;
     padding: 20px;
     alignment: start;
@@ -97,12 +132,17 @@ component Detalle inherits VerticalLayout {
         VerticalLayout { alignment: start; Icono { source: @image-url("iconos/candado.svg"); color: Tema.aviso; } }
         Text { text: Estado.solo-lectura; color: Tema.aviso; wrap: word-wrap; horizontal-stretch: 1; }
     }
-    for s in Estado.secciones: VerticalLayout {
-        spacing: 6px;
-        Titulo { text: s.titulo; }
-        Tarjeta {
-            VerticalLayout {
-                for d[i] in s.datos: FilaDato { dato: d; ultima: i == s.datos.length - 1; }
+    for s[n] in Estado.secciones: VerticalLayout {
+        spacing: 16px;
+        // La ultima es el historial, que siempre esta.
+        if n == Estado.secciones.length - 1 && (Estado.adjuntos.length > 0 || root.modificable): Adjuntos { modificable: root.modificable; }
+        VerticalLayout {
+            spacing: 6px;
+            Titulo { text: s.titulo; }
+            Tarjeta {
+                VerticalLayout {
+                    for d[i] in s.datos: FilaDato { dato: d; ultima: i == s.datos.length - 1; }
+                }
             }
         }
     }
@@ -209,6 +249,7 @@ export component Panel inherits Rectangle {
                 width: parent.visible-width;
                 if Estado.panel == "ver": Detalle { }
                 if Estado.panel == "editar": Formulario { }
+                if Estado.panel == "envio": FormularioEnvio { }
             }
         }
         Rectangle { height: 1px; background: Tema.borde; }
@@ -223,7 +264,13 @@ export component Panel inherits Rectangle {
                 if Estado.panel == "editar": Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.guardar(); } }
                 if Estado.panel == "editar" && Estado.conflicto: Boton { texto: Textos.t("verNueva"); clicked => { Acciones.ver-nueva(); } }
                 if Estado.panel == "editar": Boton { texto: Textos.t("cancel"); clicked => { Acciones.descartar(); } }
+                if Estado.panel == "envio" && Estado.envio-solo-lectura == "": Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.envio-guardar(); } }
+                if Estado.panel == "envio" && Estado.conflicto: Boton { texto: Textos.t("verNueva"); clicked => { Acciones.ver-nueva(); } }
+                if Estado.panel == "envio": Boton { texto: Textos.t("cancel"); clicked => { Acciones.cerrar-panel(); } }
                 Rectangle { horizontal-stretch: 1; }
+                if Estado.panel == "envio" && Estado.envio-enlace != "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("deleteSend"); activo: !Estado.ocupado; clicked => { Acciones.envio-borrar(Estado.elegida); } }
+                if Estado.panel == "ver" && !Estado.borrada && !Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/archivo.svg"); etiqueta: Textos.t("archiveVerb"); activo: !Estado.ocupado; clicked => { Acciones.archivar(); } }
+                if Estado.panel == "ver" && !Estado.borrada && Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/restaurar.svg"); etiqueta: Textos.t("unArchive"); activo: !Estado.ocupado; clicked => { Acciones.desarchivar(); } }
                 if Estado.panel == "ver" && !Estado.borrada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("delete"); activo: !Estado.ocupado; clicked => { Acciones.a-la-papelera(); } }
                 if Estado.panel == "ver" && Estado.borrada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("permanentlyDelete"); activo: !Estado.ocupado; clicked => { Acciones.borrar(); } }
             }

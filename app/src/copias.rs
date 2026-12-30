@@ -37,11 +37,11 @@ pub struct Importando {
 }
 
 /// El texto `clave` con el numero en su sitio.
-fn con(clave: &str, n: usize) -> String {
+pub fn con(clave: &str, n: usize) -> String {
     t(clave).replace("$N$", &n.to_string())
 }
 
-fn lineas(l: Vec<String>) -> ModelRc<SharedString> {
+pub fn lineas(l: Vec<String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from_iter(l.into_iter().map(Into::into)))
 }
 
@@ -83,7 +83,7 @@ fn lo_que_falta(f: &Fuera) -> Vec<String> {
 
 impl App {
     /// Elige un archivo con la ventana de Windows. `luego` no se llama si se cancela.
-    fn elegir(
+    pub fn elegir(
         &self,
         que: Elegir,
         luego: impl FnOnce(&Rc<App>, PathBuf) + 'static,
@@ -117,7 +117,7 @@ impl App {
         });
     }
 
-    fn trabajando(&self, titulo: &str) {
+    pub fn trabajando(&self, titulo: &str) {
         self.ver(|e| {
             e.set_ocupado(true);
             e.set_resultado_titulo(t(titulo).into());
@@ -173,7 +173,7 @@ impl App {
         });
         let que = Elegir::Guardar {
             nombre: format!("{nombre}_{hoy}.{extension}"),
-            extension,
+            extension: extension.into(),
         };
         self.trabajando("exportarTitulo");
         let escribir = move |app: &Rc<App>, ruta: PathBuf| {

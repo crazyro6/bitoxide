@@ -2,6 +2,7 @@ import { LineEdit, ComboBox, CheckBox, ScrollView, Spinner } from "std-widgets.s
 import { Tema, Textos } from "tema.slint";
 import { Boton, Tarjeta, Etiqueta, Problema, Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
+import { Cuentas } from "cuentas.slint";
 
 component Marco inherits Rectangle {
     in property <string> titulo;
@@ -128,6 +129,7 @@ export component PantallaEntrar inherits Marco {
         icono: @image-url("iconos/abrir.svg");
         clicked => { Acciones.abrir-web("#/settings/security/security-keys"); }
     }
+    if Estado.cuentas.length > 0: Boton { texto: Textos.t("cancel"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.cuenta-volver(); } }
 }
 
 export component PantallaCodigo inherits Marco {
@@ -173,11 +175,11 @@ export component PantallaPermiso inherits Marco {
 
 export component PantallaBloqueo inherits Marco {
     titulo: Textos.t("cajaBloqueada");
-    detalle: Estado.correo + "\n" + Estado.servidor;
     function abrir() {
         if (!Estado.ocupado) { Acciones.desbloquear(clave.texto); }
     }
     init => { clave.enfocar(); }
+    Cuentas { }
     clave := Clave { aceptada => { root.abrir(); } }
     Problema { texto: Estado.problema; }
     Boton { texto: Estado.ocupado ? Textos.t("espera") : Textos.t("unlock"); principal: true; activo: !Estado.ocupado; clicked => { root.abrir(); } }

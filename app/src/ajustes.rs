@@ -22,6 +22,8 @@ pub struct Ajustes {
     /// Direccion del ultimo servidor propio.
     pub direccion: String,
     pub donde: i32,
+    /// La cuenta en la que se estaba.
+    pub ultima: String,
     /// Donde estaba la ventana la ultima vez.
     pub hueco: Option<Hueco>,
     pub maximizada: bool,
@@ -110,6 +112,7 @@ impl Default for Ajustes {
             zoom: 100,
             direccion: String::new(),
             donde: 0,
+            ultima: String::new(),
             hueco: None,
             maximizada: false,
             generador: Generador::default(),

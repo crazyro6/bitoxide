@@ -50,6 +50,10 @@ pub enum ArchivoMalo {
     /// Esta cifrado con la clave de otra cuenta.
     OtraCuenta,
     Danado,
+    /// Pasa de lo que admite Bitwarden.
+    Grande,
+    /// La entrada ya tiene un adjunto con ese nombre.
+    Repetido,
 }
 
 impl Fallo {

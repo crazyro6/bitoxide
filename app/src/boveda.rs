@@ -9,7 +9,7 @@ use nucleo::{
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{
-    Fila, FilaCarpeta,
+    Estado, Fila, FilaCarpeta,
     app::{Abierta, App, CarpetaVista},
     formulario::{self, TIPOS},
     sistema, textos,
@@ -128,12 +128,17 @@ impl App {
                 })
                 .collect();
             carpetas.sort_by_key(|c| sin_acentos(&c.nombre));
-            Ok((resumen, carpetas, faltan))
+            let envios = s.envios().await?;
+            Ok((resumen, carpetas, faltan, envios, s.premium().await))
         };
         self.tarea(trabajo, |app, r| match r {
-            Ok((lista, carpetas, faltan)) => {
+            Ok((lista, carpetas, faltan, envios, premium)) => {
                 app.recibir(lista, carpetas);
-                app.ver(|e| e.set_no_entendidas(faltan as i32));
+                app.recibir_envios(envios);
+                app.ver(|e| {
+                    e.set_no_entendidas(faltan as i32);
+                    e.set_premium(premium);
+                });
                 app.poner_hora();
             }
             Err(Fallo::Bloqueada) => {}
@@ -310,10 +315,10 @@ impl App {
             match r {
                 _ if otra => {}
                 Ok(entrada) => {
-                    // Si se movio a la papelera o salio de ella, ya no esta en esta lista.
-                    let antes = app.abierta.borrow().as_ref().map(borrada);
+                    // Si entro o salio de la papelera o del archivo, ya no esta en esta lista.
+                    let antes = app.abierta.borrow().as_ref().map(sitio);
                     let nueva = Abierta { id, entrada };
-                    if antes != Some(borrada(&nueva)) {
+                    if antes != Some(sitio(&nueva)) {
                         return app.soltar_panel();
                     }
                     *app.abierta.borrow_mut() = Some(nueva);
@@ -346,10 +351,12 @@ impl App {
             e.set_nombre_carpeta(carpeta.into());
             e.set_favorita(v.favorite);
             e.set_borrada(v.deleted_date.is_some());
+            e.set_archivada(v.archived_date.is_some());
             e.set_solo_lectura(motivo.unwrap_or_default().into());
             e.set_cuantas_antiguas(if v.view_password { antiguas as i32 } else { 0 });
             e.set_secciones(ModelRc::new(VecModel::from(secciones)));
         });
+        self.poner_adjuntos(v.attachments.as_ref());
         drop((abierta, visibles, carpetas));
         self.poner_codigo();
     }
@@ -467,6 +474,7 @@ impl App {
     pub fn soltar_panel(&self) {
         self.abierta.take();
         self.edicion.take();
+        self.envio_abierto.take();
         self.visibles.borrow_mut().clear();
         self.ver(|e| {
             e.set_panel("".into());
@@ -477,13 +485,26 @@ impl App {
             e.set_nombre("".into());
             e.set_secciones(ModelRc::default());
             e.set_formulario(ModelRc::default());
+            e.set_adjuntos(ModelRc::default());
+            // Lo escrito en un envio tampoco se queda.
+            for borrar in [
+                Estado::set_envio_nombre,
+                Estado::set_envio_texto,
+                Estado::set_envio_archivo,
+                Estado::set_envio_correos,
+                Estado::set_envio_clave,
+                Estado::set_envio_nota,
+                Estado::set_envio_enlace,
+            ] {
+                borrar(&e, "".into());
+            }
         });
     }
 
     // -----------------------------------------------------------------------------------------
     // Papelera
 
-    fn id_abierta(&self) -> Option<CipherId> {
+    pub fn id_abierta(&self) -> Option<CipherId> {
         self.abierta.borrow().as_ref().map(|a| a.id)
     }
 
@@ -535,7 +556,7 @@ impl App {
         );
     }
 
-    fn hecho(&self, aviso: &str) {
+    pub fn hecho(&self, aviso: &str) {
         self.soltar_panel();
         self.recargar();
         self.avisar(&t(aviso));
@@ -626,6 +647,11 @@ impl App {
         });
         self.filtrar();
     }
+}
+
+/// En que lista esta: la normal, el archivo o la papelera.
+fn sitio(a: &Abierta) -> (bool, bool) {
+    (borrada(a), a.entrada.vista.archived_date.is_some())
 }
 
 fn borrada(a: &Abierta) -> bool {

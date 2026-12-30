@@ -153,6 +153,15 @@ impl Servidor {
         self.identidad.trim_end_matches("/identity").to_owned()
     }
 
+    /// Donde se abre un envio. Le falta quien es y su clave.
+    pub(crate) fn web_envios(&self) -> String {
+        let web = self.web();
+        if web == "https://vault.bitwarden.com" {
+            return "https://send.bitwarden.com/#".into();
+        }
+        format!("{web}/#/send/")
+    }
+
     /// `bitwarden.com`, o el nombre del equipo si es un servidor propio.
     pub fn nombre(&self) -> String {
         let web = self.web();

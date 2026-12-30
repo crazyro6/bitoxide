@@ -60,6 +60,8 @@ pub fn fallo(f: &Fallo) -> String {
             ArchivoMalo::Cifrado => t("importUnsupportedKdfSettings"),
             ArchivoMalo::OtraCuenta => t("archivoOtraCuenta"),
             ArchivoMalo::Danado => t("archivoDanado"),
+            ArchivoMalo::Grande => t("maxFileSize"),
+            ArchivoMalo::Repetido => t("duplicateAttachmentNameError"),
         },
         Fallo::Incierto => t("importarIncierto"),
         Fallo::Otro(e) => format!("{} {e:#}", t("falloOtro")),

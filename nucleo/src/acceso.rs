@@ -545,6 +545,9 @@ async fn abrir(
         sincronizada: None,
         no_entendidas: 0,
         generadas: Vec::new(),
+        premium: false,
+        envios_no_entendidos: 0,
+        partes: 0,
     };
     Sesion::nueva(interior.clone(), cuenta, metodo).await
 }

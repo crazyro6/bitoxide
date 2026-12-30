@@ -60,6 +60,31 @@ pub(crate) async fn registrar(raiz: &str, correo: &str, clave: &str, permiso: &s
         .unwrap();
 }
 
+/// Cierra la sesion de la cuenta en todos los equipos, como se hace desde la web.
+#[cfg(feature = "pruebas")]
+pub async fn echar_a_todos(s: &crate::Sesion, clave: &str) {
+    let r = reqwest::Client::new()
+        .post(format!(
+            "{}/accounts/security-stamp",
+            s.servidor().await.api
+        ))
+        .bearer_auth(s.fichas.dar(None).await.unwrap().as_str())
+        .json(&json!({ "masterPasswordHash": resumen(s, clave).await }))
+        .send();
+    r.await.unwrap().error_for_status().unwrap();
+}
+
+#[cfg(feature = "pruebas")]
+async fn resumen(s: &crate::Sesion, clave: &str) -> String {
+    use bitwarden_core::key_management::MasterPasswordAuthenticationData;
+    let correo = s.correo().await;
+    let kdf = s.pm.0.auth().prelogin(correo.clone()).await.unwrap();
+    MasterPasswordAuthenticationData::derive(clave, &kdf, &correo)
+        .unwrap()
+        .master_password_authentication_hash
+        .to_string()
+}
+
 /// Lo que hace falta para probar las otras formas de entrar.
 #[cfg(feature = "pruebas")]
 pub struct Accesos {
@@ -72,13 +97,7 @@ pub struct Accesos {
 /// Pide la clave API de la cuenta y le activa el segundo paso con app.
 #[cfg(feature = "pruebas")]
 pub async fn preparar_accesos(s: &crate::Sesion, clave: &str) -> Accesos {
-    use bitwarden_core::key_management::MasterPasswordAuthenticationData;
-    let correo = s.correo().await;
-    let kdf = s.pm.0.auth().prelogin(correo.clone()).await.unwrap();
-    let resumen = MasterPasswordAuthenticationData::derive(clave, &kdf, &correo)
-        .unwrap()
-        .master_password_authentication_hash
-        .to_string();
+    let resumen = resumen(s, clave).await;
     let api = s.servidor().await.api;
     let ficha = s.fichas.dar(None).await.unwrap();
     let http = reqwest::Client::new();

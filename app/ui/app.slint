@@ -20,6 +20,7 @@ export component Ventana inherits Window {
     always-on-top: Estado.encima;
 
     in property <bool> abierta: Estado.pantalla == "boveda";
+    property <bool> con-cuenta: Estado.dialogo == "" && (Estado.pantalla == "boveda" || Estado.pantalla == "bloqueo");
     property <bool> libre: abierta && Estado.dialogo == "";
     callback buscar;
 
@@ -43,6 +44,8 @@ export component Ventana inherits Window {
                 MenuItem { title: Textos.t("typeDriversLicense"); enabled: root.libre; activated => { Acciones.nueva(7); } }
                 MenuItem { title: Textos.t("typePassport"); enabled: root.libre; activated => { Acciones.nueva(8); } }
             }
+            MenuItem { title: Textos.t("sendDeTexto"); enabled: root.libre; activated => { Acciones.envio-nuevo(false); } }
+            MenuItem { title: Textos.t("sendDeArchivo"); enabled: root.libre; activated => { Acciones.envio-nuevo(true); } }
             MenuItem { title: Textos.t("newFolder"); enabled: root.libre; activated => { Acciones.carpeta-nueva(); } }
             MenuSeparator { }
             MenuItem { title: Textos.t("importData"); enabled: root.libre; activated => { Acciones.importar-abrir(); } }
@@ -52,6 +55,7 @@ export component Ventana inherits Window {
             MenuSeparator { }
             MenuItem { title: Textos.t("settings"); shortcut: @keys(Control + ","); enabled: Estado.dialogo == ""; activated => { Acciones.ver-ajustes(); } }
             MenuItem { title: Textos.t("lockVault"); shortcut: @keys(Control + L); enabled: root.abierta; activated => { Acciones.bloquear(); } }
+            MenuItem { title: Textos.t("lockAllVaults"); enabled: Estado.cuentas.length > 1 && Estado.dialogo == ""; activated => { Acciones.bloquear-todas(); } }
             MenuItem { title: Textos.t("logOut"); enabled: Estado.pantalla == "boveda" || Estado.pantalla == "bloqueo"; activated => { Acciones.cerrar-sesion(); } }
             MenuSeparator { }
             MenuItem { title: Textos.t("salir"); activated => { Acciones.cerrar(); } }
@@ -77,6 +81,12 @@ export component Ventana inherits Window {
         }
         Menu {
             title: Textos.t("account");
+            Menu {
+                title: Textos.t("switchAccount");
+                for c in Estado.cuentas: MenuItem { title: c.correo + " (" + c.servidor + ")"; enabled: !c.activa && root.con-cuenta; activated => { Acciones.cuenta-cambiar(c.id); } }
+            }
+            MenuItem { title: Textos.t("addAccount"); enabled: root.con-cuenta; activated => { Acciones.cuenta-anadir(); } }
+            MenuSeparator { }
             MenuItem { title: Textos.t("fingerprintPhrase"); enabled: root.libre; activated => { Acciones.ver-huella(); } }
             MenuItem { title: Textos.t("changeMasterPassword"); enabled: root.libre; activated => { Acciones.abrir-web("#/settings/security/password"); } }
             MenuItem { title: Textos.t("twoStepLogin"); enabled: root.libre; activated => { Acciones.abrir-web("#/settings/security/two-factor"); } }

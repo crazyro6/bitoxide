@@ -184,7 +184,7 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 
 **Falta a propósito:**
 
-- Fase 3: Send, abrir adjuntos (se ve el nombre), archivar, varias cuentas, editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
+- Fase 3: editar entradas de organizaciones, iconos de los sitios, más idiomas y alias de correo.
 - Fase 4: icono junto al reloj, Windows Hello, bloqueo al bloquear Windows y extensión del navegador.
 
 **Sin comprobar o por pulir:**
@@ -212,8 +212,24 @@ Distinto de la oficial, o pendiente:
 
 - No se elige el programa de origen en una lista.
 - Una entrada con un dato que no se entiende se deja fuera y se avisa.
-- No está el ZIP con adjuntos: irá con los adjuntos. Tampoco pegar el contenido, ni KeePass, 1Password y los demás.
+- No está el ZIP con adjuntos. Tampoco pegar el contenido, ni KeePass, 1Password y los demás.
 - No se busca si lo importado ya existía; la oficial tampoco.
+
+#### Hecho: adjuntos, Send, archivar y varias cuentas (30-12-2026)
+
+- **Adjuntos:** añadir, guardar en el equipo, borrar y corregir los antiguos que no llevan clave propia. Hasta 500 MB. Si la subida falla, no queda nada a medias. Los nombres que vienen de fuera se limpian antes de proponerlos a Windows.
+- **Send:** de texto y de archivo, con fecha de borrado, contraseña, límite de visualizaciones y nota privada. Si otro equipo lo ha cambiado mientras se edita, avisa y no lo pisa.
+- **Archivar** y desarchivar.
+- **Varias cuentas:** hasta cinco, como la oficial. Las desbloqueadas siguen al día aunque no se vean. El bloqueo por inactividad las bloquea todas.
+- Archivar, añadir adjuntos y los Send de archivo piden una cuenta Premium, como en la oficial.
+- **Comprobado** contra el servidor local, con pruebas automáticas y con el programa real y las ventanas de Windows. Los Send se abren con la parte de Bitwarden que usa quien los recibe.
+
+Distinto de la oficial, o pendiente:
+
+- Los Send para personas concretas (piden un código por correo) están hechos, pero sin probar: el servidor local no los admite.
+- Nada de esto se ha probado todavía con bitwarden.com ni leído con la app oficial.
+- Un Send que comparte una entrada entera se puede copiar y borrar, no modificar.
+- No se pueden arrastrar archivos a la ventana.
 
 **Terminada cuando** la lista de funciones de la app oficial esté completa o cada ausencia esté anotada.
 

@@ -4858,6 +4858,7 @@ dependencies = [
  "bitwarden-encoding",
  "bitwarden-generators",
  "bitwarden-pm",
+ "bitwarden-send",
  "bitwarden-ssh",
  "bitwarden-state",
  "bitwarden-vault",

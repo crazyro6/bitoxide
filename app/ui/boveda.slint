@@ -1,39 +1,10 @@
 import { LineEdit, ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { Tema, Textos, Iconos } from "tema.slint";
-import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema } from "comun.slint";
+import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema, Destino } from "comun.slint";
+import { ListaEnvios } from "envios.slint";
+import { Cuentas } from "cuentas.slint";
 import { Estado, Acciones, Fila } from "estado.slint";
 import { Panel } from "panel.slint";
-
-component Destino inherits Rectangle {
-    in property <string> texto;
-    in property <image> icono;
-    in property <bool> aqui;
-    callback clicked;
-    height: 38px;
-    border-radius: 8px;
-    background: aqui ? Tema.elegido : toque.has-hover ? Tema.encima : transparent;
-    accessible-role: button;
-    accessible-label: texto;
-    accessible-checked: aqui;
-    accessible-action-default => { root.clicked(); }
-    border-width: foco.has-focus ? 2px : 0px;
-    border-color: Tema.marca;
-    foco := FocusScope {
-        focus-on-click: false;
-        key-pressed(e) => {
-            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
-            reject
-        }
-    }
-    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 8px;
-        spacing: 10px;
-        VerticalLayout { alignment: center; Icono { source: root.icono; color: root.aqui ? Tema.marca : Tema.suave; } }
-        Text { text: root.texto; color: root.aqui ? Tema.marca : Tema.texto; font-weight: root.aqui ? 600 : 400; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
-    }
-}
 
 component Lateral inherits Rectangle {
     width: 220px;
@@ -52,6 +23,7 @@ component Lateral inherits Rectangle {
         Rectangle { height: 8px; }
         Etiqueta { text: Textos.t("tools"); }
         Destino { texto: Textos.t("generator"); icono: @image-url("iconos/generar.svg"); clicked => { Acciones.generador("", ""); } }
+        Destino { texto: "Send"; icono: @image-url("iconos/enviar.svg"); aqui: Estado.seccion == "envios"; clicked => { Acciones.ir-a("envios"); } }
         Rectangle { height: 8px; }
         Etiqueta { text: Textos.t("manage"); }
         Destino { texto: Textos.t("myFolders"); icono: @image-url("iconos/carpeta.svg"); aqui: Estado.seccion == "carpetas"; clicked => { Acciones.ir-a("carpetas"); } }
@@ -66,12 +38,7 @@ component Lateral inherits Rectangle {
         }
         Destino { texto: Textos.t("settings"); icono: @image-url("iconos/ajustes.svg"); clicked => { Acciones.ver-ajustes(); } }
         Destino { texto: Textos.t("lockVault"); icono: @image-url("iconos/candado.svg"); clicked => { Acciones.bloquear(); } }
-        VerticalLayout {
-            padding: 8px;
-            spacing: 2px;
-            Text { text: Estado.correo; color: Tema.texto; font-size: 12px; font-weight: 600; overflow: elide; }
-            Text { text: Estado.servidor; color: Tema.suave; font-size: 11px; overflow: elide; }
-        }
+        Cuentas { hacia-arriba: true; }
     }
 }
 
@@ -263,7 +230,7 @@ export component PantallaBoveda inherits Rectangle {
     background: Tema.fondo;
     public function buscar() {
         if (Estado.seccion == "carpetas") { Acciones.ir-a("todo"); }
-        lista.buscar();
+        if (Estado.seccion == "envios") { envios.buscar(); } else { lista.buscar(); }
     }
     HorizontalLayout {
         Lateral { }
@@ -272,8 +239,14 @@ export component PantallaBoveda inherits Rectangle {
             lista := Lista {
                 width: parent.width;
                 height: parent.height;
-                visible: Estado.seccion != "carpetas";
+                visible: Estado.seccion != "carpetas" && Estado.seccion != "envios";
                 ancha: self.width > 620px;
+            }
+            // La lista queda debajo, y no puede recibir ni clics ni teclas.
+            envios := ListaEnvios {
+                width: parent.width;
+                height: parent.height;
+                visible: Estado.seccion == "envios";
             }
             if Estado.seccion == "carpetas": Rectangle { background: Tema.fondo; Carpetas { } }
         }

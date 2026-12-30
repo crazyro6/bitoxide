@@ -17,7 +17,7 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 http = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json", "form"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "multipart"] }
 reqwest-middleware = "0.5"
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
 rustls-platform-verifier = "0.7"
@@ -39,6 +39,7 @@ bitwarden-crypto-sync-handler = { git = "https://github.com/bitwarden/sdk-intern
 bitwarden-encoding = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-generators = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-pm = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-send = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-ssh = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-state = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-vault = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }

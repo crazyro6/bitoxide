@@ -3,7 +3,7 @@
 Solo con cuentas inventadas y el servidor de pruebas de este equipo (ver `../nucleo/pruebas/LEEME.md`). No abren ninguna ventana ni tocan el portapapeles de verdad.
 
 - `cargo test`: las que no necesitan servidor.
-- Las demás, de una en una, porque la interfaz solo admite un bucle por proceso: `cargo test un_dia_entero -- --ignored`, y lo mismo con `dialogos_y_tipos`, `dos_equipos`, `otras_formas_de_entrar` y `muchas_entradas`.
+- Las demás, de una en una, porque la interfaz solo admite un bucle por proceso: `cargo test un_dia_entero -- --ignored`, y lo mismo con `dialogos_y_tipos`, `dos_equipos`, `otras_formas_de_entrar`, `copias`, `archivar_adjuntar_y_enviar`, `varias_cuentas` y `muchas_entradas`.
 - Con `FOTOS=<carpeta>` guardan cada pantalla en un archivo `.ppm`.
 
 ## A mano, sin usar una cuenta real

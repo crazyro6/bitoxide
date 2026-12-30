@@ -10,11 +10,13 @@
 //! [`motor`].
 
 mod acceso;
+mod adjuntos;
 #[cfg(any(test, feature = "pruebas"))]
 pub mod alta;
 mod avisos;
 mod copias;
 mod entradas;
+mod envios;
 mod fallo;
 mod fichas;
 mod guardado;
@@ -26,14 +28,17 @@ mod sesion;
 mod utiles;
 
 pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
+pub use adjuntos::MAXIMO_ARCHIVO;
 pub use avisos::{Aviso, Escucha};
 pub use bitwarden_core::UserId;
+pub use bitwarden_send as envio;
 pub use bitwarden_vault as boveda;
 pub use copias::{
     Exportacion, Formato, Fuera, Importacion, Importado, Lectura, Motivo, Omitida, Origen,
     guardar_archivo, leer_texto,
 };
 pub use entradas::{Carpeta, Entrada, Lista};
+pub use envios::{Envio, Envios};
 pub use fallo::{ArchivoMalo, Fallo, Resultado};
 pub use nucleo::{CuentaGuardada, Nucleo};
 pub use servidor::Servidor;
