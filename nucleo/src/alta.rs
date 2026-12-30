@@ -279,3 +279,47 @@ impl OrganizacionInventada {
         directo(dueno, http::Method::PUT, &ruta, cuerpo).await;
     }
 }
+
+/// Hace lo que haria la persona en el navegador para entrar con la empresa inventada de
+/// `identidad.py`: `direccion` es la pagina que abre el programa.
+pub async fn identificarse(direccion: &str, correo: &str) {
+    let (web, datos) = direccion.split_once("/#/sso?").unwrap();
+    let url = reqwest::Url::parse(&format!("http://x/?{datos}")).unwrap();
+    let d: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let mut sitio = reqwest::Url::parse(&format!("{web}/identity/connect/authorize")).unwrap();
+    sitio
+        .query_pairs_mut()
+        .append_pair("client_id", &d["clientId"])
+        .append_pair("redirect_uri", &d["redirectUri"])
+        .append_pair("response_type", "code")
+        .append_pair("scope", "api offline_access")
+        .append_pair("state", &format!("{}_identifier=empresa", d["state"]))
+        .append_pair("code_challenge", &d["codeChallenge"])
+        .append_pair("code_challenge_method", "S256");
+    let mut galleta = String::new();
+    loop {
+        if sitio.path() == "/entrar" {
+            sitio.query_pairs_mut().append_pair("correo", correo);
+        }
+        let r = http.get(sitio.clone()).header("cookie", &galleta).send();
+        let r = r.await.unwrap();
+        if let Some(g) = r.headers().get("set-cookie") {
+            let g = g.to_str().unwrap();
+            if !g.contains("Max-Age=0") {
+                galleta = g.split(';').next().unwrap().to_owned();
+            }
+        }
+        let Some(otro) = r.headers().get("location") else {
+            let estado = r.status();
+            let texto = r.text().await.unwrap();
+            let bien = estado.is_success() && texto.contains("volver al programa");
+            assert!(bien, "{estado} {texto}");
+            return;
+        };
+        sitio = sitio.join(otro.to_str().unwrap()).unwrap();
+    }
+}

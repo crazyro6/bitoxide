@@ -2,7 +2,7 @@
 
 Solo con cuentas inventadas y servidores locales, salvo `internet_`, que envía datos inventados a bitwarden.com y bitwarden.eu.
 
-1. En Ubuntu (WSL), como root: `sh pruebas/servidores.sh`. Arranca dos Vaultwarden y un buzón de mentira.
+1. En Ubuntu (WSL), como root: `sh pruebas/servidores.sh`. Arranca tres Vaultwarden, un buzón de mentira y una empresa inventada para el SSO.
 2. `cargo test -- --include-ignored --skip oficial_`
 
 ## Con la app oficial

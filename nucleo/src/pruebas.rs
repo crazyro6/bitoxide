@@ -107,10 +107,19 @@ async fn registrar_en(raiz: &str, cifrado_nuevo: bool) -> CuentaInventada {
     c
 }
 
+/// La sesion que da el ultimo codigo.
+fn ya_dentro(p: Option<Paso>) -> Sesion {
+    let Some(Paso::Dentro(s)) = p else {
+        panic!("no ha entrado")
+    };
+    *s
+}
+
 async fn entrar(n: &Nucleo, s: &Servidor, c: &CuentaInventada) -> Sesion {
     match n.entrar(s, &c.correo, &c.clave).await.unwrap() {
         Paso::Dentro(s) => *s,
         Paso::FaltaCodigo(p) => panic!("no se esperaba un codigo: {:?}", p.metodos()),
+        Paso::FaltaClave(_) => panic!("no se esperaba SSO"),
     }
 }
 
@@ -442,7 +451,7 @@ fn segundo_paso_con_app_y_recordar_equipo() {
         else {
             panic!("debia pedir un codigo")
         };
-        assert_eq!(p.metodos(), [Metodo::App]);
+        assert_eq!(p.metodos(), [Metodo::App, Metodo::Recuperacion]);
         falla!(
             p.responder(Metodo::App, "000000", false).await,
             Fallo::Rechazado(_)
@@ -451,11 +460,7 @@ fn segundo_paso_con_app_y_recordar_equipo() {
         // El servidor no acepta dos veces el mismo codigo: se usa el del tramo siguiente.
         let bueno = codigo(30);
         let con_espacio = format!(" {} {} ", &bueno[..3], &bueno[3..]);
-        let s = p
-            .responder(Metodo::App, &con_espacio, true)
-            .await
-            .unwrap()
-            .unwrap();
+        let s = ya_dentro(p.responder(Metodo::App, &con_espacio, true).await.unwrap());
         s.cerrar_sesion().await.unwrap();
         drop(s);
         // Recordado: ya no lo pide en este equipo, y en otro si.
@@ -529,7 +534,7 @@ fn segundo_paso_por_correo() {
         else {
             panic!("debia pedir un codigo")
         };
-        assert_eq!(p.metodos(), [Metodo::Correo]);
+        assert_eq!(p.metodos(), [Metodo::Correo, Metodo::Recuperacion]);
         tokio::time::sleep(Duration::from_secs(1)).await;
         p.enviar_correo().await.unwrap();
         falla!(
@@ -538,11 +543,7 @@ fn segundo_paso_por_correo() {
         );
         tokio::time::sleep(Duration::from_secs(1)).await;
         let codigo = codigo_del_correo().await;
-        let s = p
-            .responder(Metodo::Correo, &codigo, false)
-            .await
-            .unwrap()
-            .unwrap();
+        let s = ya_dentro(p.responder(Metodo::Correo, &codigo, false).await.unwrap());
         s.sincronizar(true).await.unwrap();
     });
 }
@@ -617,7 +618,7 @@ fn codigo_de_dispositivo_nuevo() {
             .responder(Metodo::DispositivoNuevo, "123456", false)
             .await
             .unwrap();
-        assert!(!bien.unwrap().bloqueada());
+        assert!(!ya_dentro(bien).bloqueada());
     });
 }
 
@@ -1817,6 +1818,8 @@ fn el_archivo_se_escribe_entero() {
     assert_eq!(std::fs::read_dir(&d.0).unwrap().count(), 2);
 }
 
+#[path = "pruebas_accesos.rs"]
+mod accesos;
 #[path = "pruebas_compartir.rs"]
 mod compartir;
 #[path = "pruebas_organizaciones.rs"]

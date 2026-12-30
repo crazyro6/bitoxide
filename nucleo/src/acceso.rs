@@ -30,8 +30,10 @@ use crate::{
     CLIENTE, Fallo, NOMBRE, Resultado, Servidor, TIPO_DISPOSITIVO,
     fichas::{datos_clave_api, leer_ficha},
     guardado::{Credencial, Cuenta},
+    llave::{self, FirmaLlave, PeticionLlave},
     nucleo::{Interior, Nucleo},
     sesion::Sesion,
+    sso::PorAbrir,
 };
 
 /// Formas de dar el codigo que pide el servidor.
@@ -41,6 +43,10 @@ pub enum Metodo {
     Correo,
     /// Llave YubiKey que escribe un codigo de un solo uso.
     YubiKey,
+    /// Llave de seguridad (WebAuthn): ver [`Pendiente::pedir_llave`].
+    Llave,
+    /// Codigo de recuperacion. Al usarlo, el servidor quita el segundo paso de la cuenta.
+    Recuperacion,
     /// El servidor manda un codigo por correo porque no conoce este equipo.
     DispositivoNuevo,
 }
@@ -51,6 +57,8 @@ impl Metodo {
             Self::App => Some("0"),
             Self::Correo => Some("1"),
             Self::YubiKey => Some("3"),
+            Self::Llave => Some("7"),
+            Self::Recuperacion => Some("8"),
             Self::DispositivoNuevo => None,
         }
     }
@@ -60,6 +68,8 @@ impl Metodo {
 pub enum Paso {
     Dentro(Box<Sesion>),
     FaltaCodigo(Box<Pendiente>),
+    /// Solo con [`Nucleo::entrar_con_sso`].
+    FaltaClave(Box<PorAbrir>),
 }
 
 /// Un login que espera un codigo.
@@ -71,22 +81,30 @@ pub struct Pendiente {
     datos: Vec<(&'static str, Zeroizing<String>)>,
     apertura: Apertura,
     metodos: Vec<Metodo>,
+    /// Lo que hay que firmar con la llave. Vale para un intento.
+    llave: Option<Value>,
+    /// Demuestra que ya se paso por SSO, para pedir el codigo por correo.
+    permiso_correo: Option<String>,
+    con_duo: bool,
     /// bitwarden.com ha contestado como contesta a los programas que toma por bots.
     generica: bool,
 }
 
 /// Con que se abre la boveda una vez dentro.
 #[derive(Clone)]
-enum Apertura {
+pub(crate) enum Apertura {
     Clave(Zeroizing<String>),
     OtroDispositivo {
         privada: B64,
         protegida: UnsignedSharedKey,
     },
+    /// Aun no se tiene.
+    Preguntar,
 }
 
 enum Respuesta {
     Dentro(Box<Sesion>),
+    FaltaClave(Box<PorAbrir>),
     FaltaCodigo,
 }
 
@@ -135,7 +153,10 @@ impl Nucleo {
                 cliente,
                 servidor,
                 correo,
-                vec![("password", resumen.into())],
+                vec![
+                    ("grant_type", "password".to_owned().into()),
+                    ("password", resumen.into()),
+                ],
                 apertura,
                 generica,
             )
@@ -237,6 +258,7 @@ impl PeticionAcceso {
                 .map_err(Fallo::de)?,
         };
         let datos = vec![
+            ("grant_type", "password".to_owned().into()),
             ("password", self.codigo.clone()),
             ("authRequest", self.id.to_string().into()),
         ];
@@ -264,7 +286,7 @@ impl Interior {
         )
     }
 
-    async fn empezar(
+    pub(crate) async fn empezar(
         self: &Arc<Self>,
         cliente: Client,
         servidor: &Servidor,
@@ -275,7 +297,6 @@ impl Interior {
     ) -> Resultado<Paso> {
         let texto = |t: &str| Zeroizing::new(t.to_owned());
         let mut datos = vec![
-            ("grant_type", texto("password")),
             ("scope", texto("api offline_access")),
             ("client_id", texto(CLIENTE)),
             ("deviceType", texto(TIPO_DISPOSITIVO)),
@@ -292,6 +313,9 @@ impl Interior {
             datos,
             apertura,
             metodos: Vec::new(),
+            llave: None,
+            permiso_correo: None,
+            con_duo: false,
             generica,
         };
         let recordado = self.equipo.ver().await.recordados.get(&p.quien()).cloned();
@@ -300,8 +324,10 @@ impl Interior {
                 ("twoFactorToken", permiso),
                 ("twoFactorProvider", texto("5")),
             ];
-            if let Respuesta::Dentro(s) = p.enviar(&extra).await? {
-                return Ok(Paso::Dentro(s));
+            match p.enviar(&extra).await? {
+                Respuesta::Dentro(s) => return Ok(Paso::Dentro(s)),
+                Respuesta::FaltaClave(p) => return Ok(Paso::FaltaClave(p)),
+                Respuesta::FaltaCodigo => {}
             }
             // El permiso ya no vale.
             let quien = p.quien();
@@ -312,6 +338,7 @@ impl Interior {
         }
         Ok(match p.enviar(&[]).await? {
             Respuesta::Dentro(s) => Paso::Dentro(s),
+            Respuesta::FaltaClave(p) => Paso::FaltaClave(p),
             Respuesta::FaltaCodigo => Paso::FaltaCodigo(Box::new(p)),
         })
     }
@@ -321,6 +348,11 @@ impl Pendiente {
     /// Metodos que admite la cuenta, por orden de comodidad.
     pub fn metodos(&self) -> &[Metodo] {
         &self.metodos
+    }
+
+    /// La cuenta usa Duo, que aun no sabemos usar.
+    pub fn con_duo(&self) -> bool {
+        self.con_duo
     }
 
     fn quien(&self) -> String {
@@ -346,6 +378,7 @@ impl Pendiente {
                 "email": self.correo,
                 "deviceIdentifier": self.interior.dispositivo,
                 "masterPasswordHash": if con_peticion { None } else { secreto },
+                "ssoEmail2FaSessionToken": self.permiso_correo,
                 "authRequestId": self.dato("authRequest"),
                 "authRequestAccessCode": if con_peticion { secreto } else { None },
             }))
@@ -367,7 +400,7 @@ impl Pendiente {
         metodo: Metodo,
         codigo: &str,
         recordar: bool,
-    ) -> Resultado<Option<Box<Sesion>>> {
+    ) -> Resultado<Option<Paso>> {
         let codigo: Zeroizing<String> = codigo
             .chars()
             .filter(|c| !c.is_whitespace())
@@ -384,10 +417,41 @@ impl Pendiente {
             ],
             None => vec![("newDeviceOtp", codigo)],
         };
-        Ok(match self.enviar(&extra).await? {
-            Respuesta::Dentro(s) => Some(s),
+        self.seguir(&extra).await
+    }
+
+    async fn seguir(&mut self, extra: &[(&str, Zeroizing<String>)]) -> Resultado<Option<Paso>> {
+        Ok(match self.enviar(extra).await? {
+            Respuesta::Dentro(s) => Some(Paso::Dentro(s)),
+            Respuesta::FaltaClave(p) => Some(Paso::FaltaClave(p)),
             Respuesta::FaltaCodigo => None,
         })
+    }
+
+    /// Lo que tiene que firmar la llave de seguridad. Cada peticion vale para un intento.
+    pub async fn pedir_llave(&mut self) -> Resultado<PeticionLlave> {
+        if self.llave.is_none() {
+            // Repetir el primer paso es la forma de que el servidor de otro reto.
+            self.enviar(&[]).await?;
+        }
+        let opciones = self.llave.take().ok_or(Fallo::NoExiste)?;
+        Ok(llave::preparar(&opciones, &self.servidor.web())?)
+    }
+
+    /// Como [`Self::responder`], con lo que ha firmado la llave.
+    pub async fn responder_llave(
+        &mut self,
+        peticion: &PeticionLlave,
+        firma: &FirmaLlave,
+        recordar: bool,
+    ) -> Resultado<Option<Paso>> {
+        let recordar = if recordar { "1" } else { "0" };
+        let extra = [
+            ("twoFactorToken", llave::escribir(peticion, firma).into()),
+            ("twoFactorProvider", "7".to_owned().into()),
+            ("twoFactorRemember", recordar.to_owned().into()),
+        ];
+        self.seguir(&extra).await
     }
 
     async fn enviar(&mut self, extra: &[(&str, Zeroizing<String>)]) -> Resultado<Respuesta> {
@@ -406,6 +470,20 @@ impl Pendiente {
                     .equipo
                     .cambiar(|e| drop(e.recordados.insert(quien, permiso)))
                     .await?;
+            }
+            if matches!(self.apertura, Apertura::Preguntar) {
+                let opciones = campo(&r, "UserDecryptionOptions");
+                if opciones
+                    .and_then(|o| campo(o, "MasterPasswordUnlock"))
+                    .is_none()
+                {
+                    return Err(Fallo::SinClaveMaestra);
+                }
+                return Ok(Respuesta::FaltaClave(Box::new(PorAbrir {
+                    interior: self.interior.clone(),
+                    servidor: self.servidor.clone(),
+                    respuesta: r,
+                })));
             }
             let sesion = abrir(
                 &self.interior,
@@ -426,6 +504,11 @@ impl Pendiente {
                         && metodos != [Metodo::DispositivoNuevo])
             });
             self.metodos = metodos;
+            let otros = campo(&r, "TwoFactorProviders2");
+            self.con_duo = otros.is_some_and(|o| o.get("2").is_some() || o.get("6").is_some());
+            self.llave = otros.and_then(|o| campo(o, "7")).cloned();
+            let permiso = campo(&r, "SsoEmail2faSessionToken").and_then(Value::as_str);
+            self.permiso_correo = permiso.map(str::to_owned);
             if repetido {
                 return Err(Fallo::Rechazado("el codigo no es correcto".into()));
             }
@@ -512,7 +595,7 @@ impl Sesion {
 }
 
 /// Lee la respuesta del servidor, abre la boveda y guarda la cuenta en este equipo.
-async fn abrir(
+pub(crate) async fn abrir(
     interior: &Arc<Interior>,
     servidor: &Servidor,
     r: &Value,
@@ -531,6 +614,7 @@ async fn abrir(
             request_private_key: privada,
             protected_user_key: protegida,
         },
+        Apertura::Preguntar => return Err(Fallo::Bloqueada),
     };
     let cuenta = Cuenta {
         usuario,
@@ -592,13 +676,13 @@ pub(crate) fn campo<'a>(v: &'a Value, nombre: &str) -> Option<&'a Value> {
 /// Que codigos pide el servidor, o `None` si el fallo es otro.
 fn codigos_pedidos(r: &Value) -> Result<Option<Vec<Metodo>>> {
     if let Some(p) = campo(r, "TwoFactorProviders2").and_then(Value::as_object) {
-        let metodos: Vec<Metodo> = [Metodo::App, Metodo::YubiKey, Metodo::Correo]
+        let conocidos = [Metodo::App, Metodo::YubiKey, Metodo::Llave, Metodo::Correo];
+        let mut metodos: Vec<Metodo> = conocidos
             .into_iter()
             .filter(|m| m.numero().is_some_and(|n| p.contains_key(n)))
             .collect();
-        if metodos.is_empty() {
-            bail!("la cuenta solo tiene metodos de segundo paso que aun no admitimos");
-        }
+        // Vale siempre, aunque el servidor no lo diga.
+        metodos.push(Metodo::Recuperacion);
         return Ok(Some(metodos));
     }
     // El servidor usa `device_error` para varios fallos: solo dos se arreglan con un codigo.
@@ -731,12 +815,21 @@ mod tests {
             json!({"error": "invalid_grant", "TwoFactorProviders2": p})
         };
         let pide = |r: &Value| codigos_pedidos(r).unwrap();
-        assert_eq!(pide(&dos(&["0"])), Some(vec![Metodo::App]));
+        assert_eq!(
+            pide(&dos(&["0"])),
+            Some(vec![Metodo::App, Metodo::Recuperacion])
+        );
         assert_eq!(
             pide(&dos(&["1", "7", "3", "0"])),
-            Some(vec![Metodo::App, Metodo::YubiKey, Metodo::Correo])
+            Some(vec![
+                Metodo::App,
+                Metodo::YubiKey,
+                Metodo::Llave,
+                Metodo::Correo,
+                Metodo::Recuperacion
+            ])
         );
-        assert!(codigos_pedidos(&dos(&["7"])).is_err());
+        assert_eq!(pide(&dos(&["2"])), Some(vec![Metodo::Recuperacion]));
         let equipo = |m: &str| json!({"error": "device_error", "ErrorModel": {"Message": m}});
         for m in ["new device verification required", "invalid new device otp"] {
             assert_eq!(pide(&equipo(m)), Some(vec![Metodo::DispositivoNuevo]));

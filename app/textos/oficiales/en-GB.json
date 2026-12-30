@@ -1,0 +1,20 @@
+{
+"capitalize": "Capitalise",
+"cityTown": "City / town",
+"deletedItem": "Sent item to bin",
+"favorite": "Favourite",
+"favorites": "Favourites",
+"issuingState": "Issuing state",
+"licenseClass": "Licence class",
+"licenseNumber": "Licence number",
+"minimize": "Minimise",
+"minimizeOnCopyToClipboard": "Minimise when copying to clipboard",
+"organization": "Organisation",
+"personalOwnershipPolicyInEffectImports": "An organisation policy has blocked importing items into your individual vault.",
+"personalOwnershipSubmitError": "Due to an enterprise policy, you are restricted from saving items to your individual vault. Change the ownership option to an organisation and choose from available collections.",
+"personalVaultExportPolicyInEffect": "One or more organisation policies prevents you from exporting your personal vault.",
+"ssn": "National Insurance number",
+"stateProvince": "County",
+"trash": "Bin",
+"zipPostalCode": "Postcode"
+}

@@ -6,7 +6,7 @@ use nucleo::{
     CollectionId, Entrada, Fallo, OrganizationId,
     boveda::{CipherId, CipherRepromptType, CipherType, CipherView, FolderId},
 };
-use slint::{Model, ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::{
     Estado, Fila, FilaCarpeta,
@@ -31,6 +31,8 @@ pub struct Resumen {
     adjuntos: bool,
     usuario: bool,
     clave: bool,
+    /// De donde es su icono.
+    sitio: String,
     /// Nombre, detalle y webs, sin acentos ni mayusculas.
     buscable: String,
     orden: String,
@@ -58,12 +60,38 @@ impl Resumen {
             adjuntos: v.attachments.as_ref().is_some_and(|a| !a.is_empty()),
             usuario: formulario::valor(&v, "usuario").is_some(),
             clave: formulario::valor(&v, "clave").is_some(),
+            sitio: sitio_del_icono(&v),
             buscable: sin_acentos(&buscable),
             orden: sin_acentos(&v.name),
             nombre: v.name.clone(),
             detalle,
         })
     }
+}
+
+/// El sitio de la primera web, si es de internet.
+fn sitio_del_icono(v: &nucleo::boveda::CipherView) -> String {
+    let web = v.login.iter().flat_map(|l| l.uris.iter().flatten()).next();
+    let web = web.and_then(|u| u.uri.as_deref());
+    web.and_then(nucleo::sitio_de).unwrap_or_default()
+}
+
+/// Llega de fuera: se mira el tamano antes de abrirla.
+fn abrir_imagen(datos: &[u8]) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let mut limites = image::Limits::default();
+    limites.max_image_width = Some(1024);
+    limites.max_image_height = Some(1024);
+    limites.max_alloc = Some(16 * 1024 * 1024);
+    let mut lector = image::ImageReader::new(std::io::Cursor::new(datos));
+    lector.limits(limites);
+    let imagen = lector.with_guessed_format().ok()?.decode().ok()?;
+    // Al doble de como se ve, para que con zoom no se note.
+    let imagen = imagen.thumbnail(64, 64).into_rgba8();
+    Some(SharedPixelBuffer::clone_from_slice(
+        imagen.as_raw(),
+        imagen.width(),
+        imagen.height(),
+    ))
 }
 
 /// Minusculas y sin los acentos del espanol y los idiomas cercanos.
@@ -228,6 +256,7 @@ impl App {
                 nombre: r.nombre.clone().into(),
                 detalle: r.detalle.clone().into(),
                 icono: TIPOS[formulario::puesto_del_tipo(r.tipo)].2.into(),
+                sitio: r.sitio.clone().into(),
                 carpeta: nombre_carpeta(r.carpeta).into(),
                 favorita: r.favorita,
                 adjuntos: r.adjuntos,
@@ -374,6 +403,7 @@ impl App {
             e.set_titulo_panel(t(tipo.1).into());
             e.set_nombre(v.name.clone().into());
             e.set_icono(tipo.2.into());
+            e.set_sitio(sitio_del_icono(v).into());
             e.set_nombre_carpeta(carpeta.into());
             e.set_favorita(v.favorite);
             e.set_borrada(v.deleted_date.is_some());
@@ -496,7 +526,56 @@ impl App {
         }
     }
 
-    fn navegador(&self, web: &str) {
+    /// El icono de un sitio. Si no se tiene, se pide, y la lista se vuelve a pintar al llegar. Solo
+    /// se llama con las filas que se ven.
+    pub fn icono_de(&self, sitio: &str) -> slint::Image {
+        if sitio.is_empty() || !self.ajustes.borrow().iconos {
+            return slint::Image::default();
+        }
+        if let Some(i) = self.iconos.borrow().get(sitio) {
+            return i.clone();
+        }
+        let Some(s) = self.sesion() else {
+            return slint::Image::default();
+        };
+        self.iconos
+            .borrow_mut()
+            .insert(sitio.to_owned(), slint::Image::default());
+        #[cfg(test)]
+        let de_prueba = Some(self.icono_de_prueba.borrow().clone());
+        #[cfg(not(test))]
+        let de_prueba: Option<Option<Vec<u8>>> = None;
+        let (turno, pedido) = (self.pocos_a_la_vez.clone(), sitio.to_owned());
+        let trabajo = async move {
+            let datos = match de_prueba {
+                Some(d) => d?,
+                None => {
+                    let _turno = turno.acquire().await.ok()?;
+                    let plazo = std::time::Duration::from_secs(15);
+                    let r = tokio::time::timeout(plazo, s.icono(&pedido)).await;
+                    r.ok()?.ok()??
+                }
+            };
+            Some((pedido, abrir_imagen(&datos)?))
+        };
+        self.tarea(trabajo, |app, r| {
+            if let Some((sitio, imagen)) = r {
+                let imagen = slint::Image::from_rgba8(imagen);
+                app.iconos.borrow_mut().insert(sitio, imagen);
+                app.ver(|e| e.set_iconos_llegados(e.get_iconos_llegados() + 1));
+            }
+        });
+        slint::Image::default()
+    }
+
+    pub fn abrir_navegador(&self) {
+        let web = self.ver(|e| e.get_web_navegador());
+        if !web.is_empty() {
+            self.navegador(&web);
+        }
+    }
+
+    pub fn navegador(&self, web: &str) {
         if let Some(abiertas) = &mut *self.webs_abiertas.borrow_mut() {
             abiertas.push(web.to_owned());
         } else {

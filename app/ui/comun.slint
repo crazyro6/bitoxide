@@ -1,4 +1,5 @@
-import { Tema, Textos } from "tema.slint";
+import { Tema, Textos, Iconos, Webs } from "tema.slint";
+import { Estado } from "estado.slint";
 
 export component Icono inherits Image {
     in property <color> color: Tema.suave;
@@ -81,6 +82,18 @@ export component Boton inherits Pulsable {
             accessible-role: none;
         }
     }
+}
+
+/// El icono de un sitio, o el del tipo de entrada mientras no lo haya.
+export component IconoSitio inherits Rectangle {
+    in property <string> sitio;
+    in property <string> tipo;
+    in property <length> lado: 22px;
+    property <image> suyo: Estado.ajuste-iconos && root.sitio != "" ? Webs.icono(root.sitio, Estado.iconos-llegados) : @image-url("");
+    width: root.lado;
+    height: root.lado;
+    if suyo.width > 0: Image { source: suyo; width: root.lado; height: root.lado; image-fit: contain; accessible-role: none; }
+    if suyo.width == 0: Icono { source: Iconos.de(root.tipo); color: Tema.marca; width: root.lado; height: root.lado; }
 }
 
 export component BotonIcono inherits Pulsable {

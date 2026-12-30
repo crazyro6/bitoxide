@@ -209,6 +209,83 @@ pub fn elegir_archivo(_: isize, _: &Elegir) -> Option<std::path::PathBuf> {
     None
 }
 
+/// Pide a Windows que firme con una llave de seguridad, y espera a que la persona la toque. `None`
+/// si se cancela, se acaba el tiempo o la llave no es de la cuenta.
+#[cfg(windows)]
+pub fn firmar_con_llave(ventana: isize, p: &nucleo::PeticionLlave) -> Option<nucleo::FirmaLlave> {
+    use windows_sys::Win32::Networking::WindowsWebServices::*;
+    let sitio: Vec<u16> = p.sitio.encode_utf16().chain([0]).collect();
+    let mut datos = p.datos.clone().into_bytes();
+    let cliente = WEBAUTHN_CLIENT_DATA {
+        dwVersion: WEBAUTHN_CLIENT_DATA_CURRENT_VERSION,
+        cbClientDataJSON: u32::try_from(datos.len()).ok()?,
+        pbClientDataJSON: datos.as_mut_ptr(),
+        pwszHashAlgId: WEBAUTHN_HASH_ALGORITHM_SHA_256,
+    };
+    let mut ids = p.llaves.clone();
+    let mut llaves = Vec::with_capacity(ids.len());
+    for id in &mut ids {
+        llaves.push(WEBAUTHN_CREDENTIAL_EX {
+            dwVersion: WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION,
+            cbId: u32::try_from(id.len()).ok()?,
+            pbId: id.as_mut_ptr(),
+            pwszCredentialType: WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY,
+            // Cero: por cualquier via (USB, NFC, telefono...).
+            dwTransports: 0,
+        });
+    }
+    let mut punteros: Vec<*mut WEBAUTHN_CREDENTIAL_EX> =
+        llaves.iter_mut().map(std::ptr::from_mut).collect();
+    let mut lista = WEBAUTHN_CREDENTIAL_LIST {
+        cCredentials: u32::try_from(punteros.len()).ok()?,
+        ppCredentials: punteros.as_mut_ptr(),
+    };
+    let opciones = WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS {
+        dwVersion: WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_4,
+        dwTimeoutMilliseconds: p.espera_ms,
+        dwAuthenticatorAttachment: WEBAUTHN_AUTHENTICATOR_ATTACHMENT_ANY,
+        dwUserVerificationRequirement: match p.persona {
+            nucleo::Persona::Siempre => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED,
+            nucleo::Persona::SiSePuede => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED,
+            nucleo::Persona::Nunca => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED,
+        },
+        pAllowCredentialList: &mut lista,
+        ..Default::default()
+    };
+    let mut r: *mut WEBAUTHN_ASSERTION = std::ptr::null_mut();
+    // SAFETY: todo lo que se apunta vive hasta el final de la funcion, y los tamanos son los suyos.
+    let error = unsafe {
+        WebAuthNAuthenticatorGetAssertion(ventana as _, sitio.as_ptr(), &cliente, &opciones, &mut r)
+    };
+    if error < 0 || r.is_null() {
+        return None;
+    }
+    let copia = |d: *const u8, n: u32| {
+        if d.is_null() || n == 0 {
+            return Vec::new();
+        }
+        // SAFETY: Windows da cada puntero con su tamano, y valen hasta que se libera `r`.
+        unsafe { std::slice::from_raw_parts(d, n as usize) }.to_vec()
+    };
+    // SAFETY: Windows ha dicho que bien, asi que `r` apunta a una respuesta completa. Se libera
+    // una vez, despues de copiarla.
+    unsafe {
+        let a = &*r;
+        let firma = nucleo::FirmaLlave {
+            llave: copia(a.Credential.pbId, a.Credential.cbId),
+            autenticador: copia(a.pbAuthenticatorData, a.cbAuthenticatorData),
+            firma: copia(a.pbSignature, a.cbSignature),
+        };
+        WebAuthNFreeAssertion(r);
+        Some(firma)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn firmar_con_llave(_: isize, _: &nucleo::PeticionLlave) -> Option<nucleo::FirmaLlave> {
+    None
+}
+
 /// Tiempo desde la ultima tecla o movimiento de raton, si nuestra ventana esta delante.
 #[cfg(windows)]
 pub fn sin_tocar() -> Option<Duration> {
@@ -321,15 +398,24 @@ pub fn reloj() -> Duration {
         .unwrap_or_default()
 }
 
+/// El idioma de Windows, como `es-ES`.
 #[cfg(windows)]
-pub fn en_espanol() -> bool {
-    // SAFETY: no recibe nada. El idioma principal son los 10 bits bajos; 0x0a es espanol.
-    unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == 0x0a }
+pub fn idioma() -> String {
+    use windows_sys::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+    let mut nombre = [0u16; 85];
+    // SAFETY: el tamano que se da es el del hueco, que vive durante la llamada.
+    let n = unsafe {
+        let numero = GetUserDefaultUILanguage();
+        LCIDToLocaleName(numero.into(), nombre.as_mut_ptr(), 85, 0)
+    };
+    let n = usize::try_from(n).unwrap_or(0).saturating_sub(1);
+    String::from_utf16_lossy(&nombre[..n])
 }
 
 #[cfg(not(windows))]
-pub fn en_espanol() -> bool {
-    std::env::var("LANG").is_ok_and(|l| l.starts_with("es"))
+pub fn idioma() -> String {
+    let l = std::env::var("LANG").unwrap_or_default();
+    l.split('.').next().unwrap_or_default().replace('_', "-")
 }
 
 /// Abre una pagina en el navegador. `web` ya ha pasado por `direccion_web`.
@@ -354,4 +440,18 @@ pub fn abrir_web(web: &str) {
 #[cfg(not(windows))]
 pub fn abrir_web(web: &str) {
     let _ = std::process::Command::new("xdg-open").arg(web).spawn();
+}
+
+/// La biblioteca de las llaves esta y responde. Sin sitio, dice que no antes de ensenar nada.
+#[cfg(all(test, windows))]
+#[test]
+fn windows_rechaza_una_peticion_sin_sitio() {
+    let p = nucleo::PeticionLlave {
+        sitio: String::new(),
+        datos: "{}".into(),
+        llaves: vec![vec![1; 16]],
+        persona: nucleo::Persona::Nunca,
+        espera_ms: 15_000,
+    };
+    assert!(firmar_con_llave(0, &p).is_none());
 }

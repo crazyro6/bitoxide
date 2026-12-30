@@ -1,12 +1,12 @@
 import { Palette } from "std-widgets.slint";
-import { Tema, Textos, Iconos } from "tema.slint";
+import { Tema, Textos, Iconos, Webs } from "tema.slint";
 import { Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
-import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaBloqueo } from "entrar.slint";
+import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaNavegador, PantallaClave, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
 import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
 
-export { Estado, Acciones, Textos, Tema }
+export { Estado, Acciones, Textos, Tema, Webs }
 
 export component Ventana inherits Window {
     title: Textos.t("nombreApp");
@@ -122,6 +122,8 @@ export component Ventana inherits Window {
         if Estado.pantalla == "entrar": PantallaEntrar { }
         if Estado.pantalla == "codigo": PantallaCodigo { }
         if Estado.pantalla == "permiso": PantallaPermiso { }
+        if Estado.pantalla == "navegador": PantallaNavegador { }
+        if Estado.pantalla == "clave": PantallaClave { }
         if Estado.pantalla == "bloqueo": PantallaBloqueo { }
         if Estado.pantalla == "boveda": boveda := PantallaBoveda {
             property <int> pedida: root.pedidas;

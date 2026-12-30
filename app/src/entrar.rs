@@ -135,8 +135,13 @@ impl App {
             Ok(Paso::FaltaCodigo(p)) => {
                 app.pantalla("codigo");
                 app.poner_metodos(p.metodos());
+                app.ver(|e| e.set_con_duo(p.con_duo()));
                 *app.pendiente.borrow_mut() = Some(Arc::new(Mutex::new(*p)));
                 app.cambiar_metodo();
+            }
+            Ok(Paso::FaltaClave(p)) => {
+                app.pantalla("clave");
+                *app.por_abrir.borrow_mut() = Some(Arc::new(*p));
             }
             // Con la clave API no se sabe de quien es hasta el final.
             Err(Fallo::EnUso) => app.falta("cuentaYaAnadida"),
@@ -150,6 +155,8 @@ impl App {
                 Metodo::App => "enterTheCodeFromYourAuthenticatorApp",
                 Metodo::Correo => "metodoCorreo",
                 Metodo::YubiKey => "metodoYubiKey",
+                Metodo::Llave => "securityKeyWebAuthn",
+                Metodo::Recuperacion => "recoveryCodeTitle",
                 Metodo::DispositivoNuevo => "metodoDispositivoNuevo",
             }))
         });
@@ -172,14 +179,20 @@ impl App {
         let puesto = self.metodo();
         let trabajo = async move {
             let p = p.lock().await;
-            let correo = p.metodos().get(puesto) == Some(&Metodo::Correo);
-            if correo {
-                return (true, p.enviar_correo().await);
-            }
-            (false, Ok(()))
+            let metodo = p.metodos().get(puesto).copied();
+            let r = match metodo {
+                Some(Metodo::Correo) => p.enviar_correo().await,
+                _ => Ok(()),
+            };
+            (metodo, r)
         };
-        self.tarea(trabajo, |app, (correo, r)| {
-            app.ver(|e| e.set_metodo_correo(correo));
+        self.tarea(trabajo, |app, (metodo, r)| {
+            let correo = metodo == Some(Metodo::Correo);
+            app.ver(|e| {
+                e.set_metodo_correo(correo);
+                e.set_metodo_llave(metodo == Some(Metodo::Llave));
+                e.set_metodo_recuperacion(metodo == Some(Metodo::Recuperacion));
+            });
             match r {
                 Ok(()) if correo => app.avisar(&t("correoEnviado")),
                 Ok(()) => {}
@@ -208,18 +221,98 @@ impl App {
             let r = p.responder(metodo, &codigo, recordar).await?;
             Ok((r, p.metodos().to_vec()))
         };
-        self.tarea(trabajo, |app, r| {
-            app.ver(|e| e.set_ocupado(false));
-            match r {
-                Ok((Some(s), _)) => app.dentro(Arc::new(*s)),
-                // Falta otro mas: pasa si a la vez hay segundo paso y equipo nuevo.
-                Ok((None, metodos)) => {
-                    app.poner_metodos(&metodos);
-                    app.ver(|e| e.set_problema(t("faltaOtroCodigo").into()));
-                    app.cambiar_metodo();
-                }
-                Err(f) => app.problema(&f),
+        self.tarea(trabajo, App::tras_codigo);
+    }
+
+    fn tras_codigo(app: &Rc<App>, r: Result<(Option<Paso>, Vec<Metodo>), Fallo>) {
+        app.ver(|e| e.set_ocupado(false));
+        match r {
+            Ok((Some(paso), _)) => App::tras_paso(app, Ok(paso)),
+            // Falta otro mas: pasa si a la vez hay segundo paso y equipo nuevo.
+            Ok((None, metodos)) => {
+                app.poner_metodos(&metodos);
+                app.ver(|e| e.set_problema(t("faltaOtroCodigo").into()));
+                app.cambiar_metodo();
             }
+            Err(f) => app.problema(&f),
+        }
+    }
+
+    /// La ventana para tocar la llave es de Windows: aqui solo se espera.
+    pub fn usar_llave(&self, recordar: bool) {
+        let Some(p) = self.pendiente.borrow().clone() else {
+            return;
+        };
+        self.ver(|e| {
+            e.set_ocupado(true);
+            e.set_problema("".into());
+        });
+        let en_pruebas = self.webs_abiertas.borrow().is_some();
+        let ventana = sistema::ventana_activa();
+        let trabajo = async move {
+            let mut p = p.lock().await;
+            let peticion = p.pedir_llave().await?;
+            let para_firmar = peticion.clone();
+            let firmar = move || sistema::firmar_con_llave(ventana, &para_firmar);
+            let firma = if en_pruebas {
+                None
+            } else {
+                // Espera a la persona: no puede ocupar un hilo de los de trabajar.
+                tokio::task::spawn_blocking(firmar).await.ok().flatten()
+            };
+            let Some(firma) = firma else { return Ok(None) };
+            let r = p.responder_llave(&peticion, &firma, recordar).await?;
+            Ok(Some((r, p.metodos().to_vec())))
+        };
+        self.tarea(trabajo, |app, r| match r {
+            Ok(Some(r)) => App::tras_codigo(app, Ok(r)),
+            Ok(None) => app.falta_y_libre("webauthnCancelOrTimeout"),
+            Err(f) => App::tras_codigo(app, Err(f)),
+        });
+    }
+
+    /// Entrar con la cuenta de la empresa: sigue en el navegador y la respuesta vuelve sola.
+    pub fn usar_sso(&self, correo: SharedString) {
+        if correo.trim().is_empty() {
+            return self.falta("emailRequired");
+        }
+        let Some((nucleo, servidor)) = self.empezar_a_entrar() else {
+            return;
+        };
+        self.ver(|e| e.set_correo(correo.trim().into()));
+        if self.ya_anadida(&correo, &servidor) {
+            return self.falta_y_libre("cuentaYaAnadida");
+        }
+        let trabajo = async move { nucleo.entrar_con_sso(&servidor, &correo).await };
+        self.tarea(trabajo, |app, r| {
+            let entrada = match r {
+                Ok(e) => e,
+                Err(f) => {
+                    app.ver(|e| e.set_ocupado(false));
+                    return app.problema(&f);
+                }
+            };
+            app.pantalla("navegador");
+            app.ver(|e| e.set_web_navegador(entrada.direccion.clone().into()));
+            app.navegador(&entrada.direccion);
+            let espera = app.tarea(entrada.esperar(), App::tras_paso);
+            *app.espera.borrow_mut() = Some(espera);
+        });
+    }
+
+    pub fn abrir_con_clave(&self, clave: SharedString) {
+        let Some(p) = self.por_abrir.borrow().clone() else {
+            return;
+        };
+        if clave.is_empty() {
+            return self.falta("masterPasswordRequired");
+        }
+        self.ver(|e| {
+            e.set_ocupado(true);
+            e.set_problema("".into());
+        });
+        self.tarea(async move { p.abrir(&clave).await }, |app, r| {
+            App::tras_paso(app, r.map(|s| Paso::Dentro(Box::new(s))));
         });
     }
 
@@ -286,6 +379,7 @@ impl App {
     /// La boveda esta abierta: se ensena lo que hay en este equipo y se buscan cambios.
     pub fn dentro(&self, s: Arc<Sesion>) {
         self.pendiente.take();
+        self.por_abrir.take();
         self.espera.take();
         self.actividad.set(sistema::reloj());
         let usuario = s.usuario();

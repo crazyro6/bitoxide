@@ -19,6 +19,9 @@ impl App {
             tarea.abort();
         }
         self.pendiente.take();
+        self.por_abrir.take();
+        // Con sus nombres se sabria que sitios tiene la cuenta.
+        self.iconos.borrow_mut().clear();
         self.pregunta.take();
         self.tras_clave.take();
         self.solicitud.take();
@@ -53,6 +56,7 @@ impl App {
             e.set_importar_omitidas(ModelRc::default());
             e.set_generadas(ModelRc::default());
             e.set_huella("".into());
+            e.set_web_navegador("".into());
             e.set_texto_carpeta("".into());
             e.set_generador_para("".into());
             e.set_sincronizada("".into());
@@ -410,6 +414,7 @@ impl App {
             a.al_bloquear = e.get_ajuste_al_bloquear();
             a.portapapeles = e.get_ajuste_portapapeles();
             a.minimizar_al_copiar = e.get_ajuste_minimizar();
+            a.iconos = e.get_ajuste_iconos();
         });
         if idioma == self.ajustes.borrow().idioma {
             let tema = self.ajustes.borrow().tema;

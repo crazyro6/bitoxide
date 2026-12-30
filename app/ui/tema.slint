@@ -26,6 +26,11 @@ export global Textos {
     public pure function t(clave: string) -> string { traducir(clave, idioma) }
 }
 
+/// Los iconos de los sitios. El numero cambia cuando llega alguno.
+export global Webs {
+    pure callback icono(string, int) -> image;
+}
+
 export global Iconos {
     pure public function de(n: string) -> image {
         n == "llave" ? @image-url("iconos/llave.svg") :

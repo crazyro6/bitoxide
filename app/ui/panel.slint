@@ -1,6 +1,6 @@
 import { LineEdit, TextEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
-import { Tema, Textos, Iconos } from "tema.slint";
-import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema } from "comun.slint";
+import { Tema, Textos } from "tema.slint";
+import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, IconoSitio, Problema } from "comun.slint";
 import { Estado, Acciones, Dato, Campo, Adjunto } from "estado.slint";
 import { FormularioEnvio } from "envios.slint";
 
@@ -116,7 +116,7 @@ component Detalle inherits VerticalLayout {
             spacing: 10px;
             HorizontalLayout {
                 spacing: 12px;
-                VerticalLayout { alignment: center; Icono { source: Iconos.de(Estado.icono); color: Tema.marca; width: 30px; height: 30px; } }
+                VerticalLayout { alignment: center; IconoSitio { sitio: Estado.sitio; tipo: Estado.icono; lado: 30px; } }
                 Text { text: Estado.nombre; font-size: 18px; font-weight: 700; color: Tema.texto; wrap: char-wrap; horizontal-stretch: 1; vertical-alignment: center; accessible-role: text; }
                 if Estado.favorita: VerticalLayout { alignment: center; Icono { source: @image-url("iconos/estrella-llena.svg"); color: Tema.marca; } }
             }

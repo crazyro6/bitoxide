@@ -1,6 +1,6 @@
 import { LineEdit, ComboBox, ListView, ScrollView } from "std-widgets.slint";
-import { Tema, Textos, Iconos } from "tema.slint";
-import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, Problema, Destino } from "comun.slint";
+import { Tema, Textos } from "tema.slint";
+import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, IconoSitio, Problema, Destino } from "comun.slint";
 import { ListaEnvios } from "envios.slint";
 import { Cuentas } from "cuentas.slint";
 import { Estado, Acciones, Fila } from "estado.slint";
@@ -62,7 +62,7 @@ component FilaEntrada inherits Rectangle {
         padding-left: 14px;
         padding-right: 10px;
         spacing: 12px;
-        VerticalLayout { alignment: center; Icono { source: Iconos.de(root.fila.icono); color: Tema.marca; width: 22px; height: 22px; } }
+        VerticalLayout { alignment: center; IconoSitio { sitio: root.fila.sitio; tipo: root.fila.icono; } }
         VerticalLayout {
             alignment: center;
             spacing: 2px;

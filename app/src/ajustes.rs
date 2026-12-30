@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ajustes {
-    /// 0 el del sistema, 1 espanol, 2 ingles
+    /// 0 el del sistema, 1 espanol, 2 ingles, y despues los de [`crate::idiomas::OTROS`]
     pub idioma: i32,
     /// 0 el del sistema, 1 claro, 2 oscuro
     pub tema: i32,
@@ -20,6 +20,8 @@ pub struct Ajustes {
     /// Puesto en [`SEGUNDOS`]
     pub portapapeles: i32,
     pub minimizar_al_copiar: bool,
+    /// Pedir los iconos de los sitios, como la app oficial.
+    pub iconos: bool,
     pub encima: bool,
     /// En tantos por ciento.
     pub zoom: u32,
@@ -119,6 +121,7 @@ impl Default for Ajustes {
             al_bloquear: 0,
             portapapeles: 4,
             minimizar_al_copiar: false,
+            iconos: true,
             encima: false,
             zoom: 100,
             direccion: String::new(),

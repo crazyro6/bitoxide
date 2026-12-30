@@ -5,7 +5,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     future::Future,
     path::PathBuf,
     rc::Rc,
@@ -14,11 +14,13 @@ use std::{
 };
 
 use nucleo::{
-    Entrada, Envio, Fallo, Nucleo, Pendiente, Resultado, Servidor, Sesion, Solicitud, UserId,
+    Entrada, Envio, Fallo, Nucleo, Pendiente, PorAbrir, Resultado, Servidor, Sesion, Solicitud,
+    UserId,
     boveda::{CipherId, CipherView, FolderId},
 };
 use slint::{
-    CloseRequestResponse, ComponentHandle, Global, Timer, TimerMode, platform::WindowEvent,
+    CloseRequestResponse, ComponentHandle, Global, ModelRc, SharedString, Timer, TimerMode,
+    VecModel, platform::WindowEvent,
 };
 use tokio::{runtime::Handle, sync::Mutex, task::AbortHandle};
 
@@ -47,6 +49,14 @@ pub struct App {
     pub nucleo: RefCell<Option<Nucleo>>,
     pub sesion: RefCell<Option<Arc<Sesion>>>,
     pub pendiente: RefCell<Option<Arc<Mutex<Pendiente>>>>,
+    /// Los iconos ya pedidos. Sin imagen, si no ha llegado o no tiene.
+    pub iconos: RefCell<HashMap<String, slint::Image>>,
+    pub pocos_a_la_vez: Arc<tokio::sync::Semaphore>,
+    /// Lo que "llega" en las pruebas.
+    #[cfg(test)]
+    pub icono_de_prueba: RefCell<Option<Vec<u8>>>,
+    /// Tras el SSO, a falta de la contrasena maestra.
+    pub por_abrir: RefCell<Option<Arc<PorAbrir>>>,
     /// Todas las de este equipo, tambien la que se ve.
     pub cuentas: RefCell<Vec<Cuenta>>,
     /// La que se veia antes de anadir otra.
@@ -131,6 +141,11 @@ impl App {
             nucleo: RefCell::default(),
             sesion: RefCell::default(),
             pendiente: RefCell::default(),
+            por_abrir: RefCell::default(),
+            iconos: RefCell::default(),
+            pocos_a_la_vez: Arc::new(tokio::sync::Semaphore::new(6)),
+            #[cfg(test)]
+            icono_de_prueba: RefCell::default(),
             cuentas: RefCell::default(),
             anterior: Cell::default(),
             espera: RefCell::default(),
@@ -195,6 +210,11 @@ impl App {
     pub fn empezar(&self) {
         let v = self.ventana();
         Textos::get(&v).on_traducir(|clave, _| t(&clave).into());
+        let yo = self.yo.clone();
+        crate::Webs::get(&v).on_icono(move |sitio, _| {
+            let app = yo.upgrade();
+            app.map_or_else(slint::Image::default, |a| a.icono_de(&sitio))
+        });
         self.ver(|e| {
             e.set_version(env!("CARGO_PKG_VERSION").into());
             let a = self.ajustes.borrow();
@@ -203,6 +223,7 @@ impl App {
             e.set_ajuste_bloqueo(a.bloqueo);
             e.set_ajuste_minutos(a.minutos as i32);
             e.set_ajuste_al_bloquear(a.al_bloquear);
+            e.set_ajuste_iconos(a.iconos);
             e.set_ajuste_portapapeles(a.portapapeles);
             e.set_ajuste_minimizar(a.minimizar_al_copiar);
             e.set_encima(a.encima);
@@ -289,14 +310,16 @@ impl App {
 
     pub fn poner_idioma(&self) {
         let idioma = self.ajustes.borrow().idioma;
-        textos::poner_espanol(match idioma {
-            1 => true,
-            2 => false,
-            _ => sistema::en_espanol(),
-        });
+        textos::poner_idioma(idioma);
         let v = self.ventana();
         let textos = Textos::get(&v);
         textos.set_idioma(textos.get_idioma() + 1);
+        let nombres = textos::idiomas().into_iter().map(SharedString::from);
+        let nombres = ModelRc::new(VecModel::from(nombres.collect::<Vec<_>>()));
+        self.ver(|e| {
+            e.set_idiomas(nombres);
+            e.set_ajuste_idioma(idioma);
+        });
         self.poner_opciones();
         v.invoke_poner_tema(self.ajustes.borrow().tema);
     }
@@ -513,6 +536,10 @@ impl App {
             on_entrar => entrar(quien, secreto, clave),
             on_pedir_permiso => pedir_permiso(correo),
             on_volver => volver(),
+            on_abrir_navegador => abrir_navegador(),
+            on_usar_sso => usar_sso(correo),
+            on_abrir_con_clave => abrir_con_clave(clave),
+            on_usar_llave => usar_llave(recordar),
             on_responder => responder(codigo, recordar),
             on_enviar_correo => cambiar_metodo(),
             on_desbloquear => desbloquear(clave),

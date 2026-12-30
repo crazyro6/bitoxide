@@ -1,18 +1,19 @@
-//! Textos en espanol y en ingles.
+//! Los textos de la app. En espanol y en ingles estan todos; en los demas idiomas, los que tiene la
+//! app oficial.
 
 use std::{
     collections::HashMap,
-    sync::{
-        LazyLock,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{LazyLock, RwLock},
 };
 
 use nucleo::{ArchivoMalo, Fallo};
 
+use crate::idiomas::OTROS;
+
 type Tabla = HashMap<&'static str, &'static str>;
 
-static ESPANOL: AtomicBool = AtomicBool::new(true);
+/// Con lo que falta sale en ingles.
+static ELEGIDO: LazyLock<RwLock<&Tabla>> = LazyLock::new(|| RwLock::new(&*ES));
 static ES: LazyLock<Tabla> = LazyLock::new(|| leer(include_str!("../textos/es.json")));
 static EN: LazyLock<Tabla> = LazyLock::new(|| leer(include_str!("../textos/en.json")));
 
@@ -24,18 +25,57 @@ fn leer(json: &'static str) -> Tabla {
         .collect()
 }
 
-pub fn poner_espanol(si: bool) {
-    ESPANOL.store(si, Ordering::Relaxed);
+/// Con el puesto que guardan los ajustes: 0 es el del sistema.
+pub fn poner_idioma(puesto: i32) {
+    let puesto = usize::try_from(puesto).unwrap_or(0);
+    let tabla = match if puesto == 0 {
+        el_del_sistema()
+    } else {
+        puesto
+    } {
+        1 => &*ES,
+        2 => &*EN,
+        // Se queda en la memoria: son pocos KB, y nadie cambia de idioma muchas veces.
+        n => OTROS
+            .get(n - 3)
+            .map_or(&*EN, |o| &*Box::leak(Box::new(leer(o.2)))),
+    };
+    *ELEGIDO.write().expect("nadie falla con el idioma") = tabla;
+}
+
+/// "Como el sistema" y cada idioma con su nombre.
+pub fn idiomas() -> Vec<String> {
+    let propios = [t("comoElSistema"), "Español".into(), "English".into()];
+    let otros = OTROS.iter().map(|o| o.1.to_owned());
+    propios.into_iter().chain(otros).collect()
+}
+
+fn el_del_sistema() -> usize {
+    puesto_de(&crate::sistema::idioma())
+}
+
+/// El puesto del idioma que mas se parece a uno de Windows, como `pt-BR` o `de-AT`.
+fn puesto_de(nombre: &str) -> usize {
+    let nombre = match nombre {
+        n if n.starts_with("zh-Hant") || n == "zh-HK" || n == "zh-MO" => "zh-TW",
+        n if n.starts_with("zh") && n != "zh-TW" => "zh-CN",
+        n if n.starts_with("pt") && n != "pt-BR" => "pt-PT",
+        n if n == "no" || n.starts_with("no-") => "nb",
+        n => n,
+    };
+    let raiz = nombre.split('-').next().unwrap_or_default();
+    let buscar = |n: &str| OTROS.iter().position(|o| o.0.eq_ignore_ascii_case(n));
+    match raiz {
+        "es" => 1,
+        "en" => buscar(nombre).map_or(2, |p| p + 3),
+        _ => buscar(nombre).or_else(|| buscar(raiz)).map_or(2, |p| p + 3),
+    }
 }
 
 /// El texto en el idioma elegido. Una clave que no existe se devuelve tal cual.
 pub fn t(clave: &str) -> String {
-    let (este, otro) = if ESPANOL.load(Ordering::Relaxed) {
-        (&*ES, &*EN)
-    } else {
-        (&*EN, &*ES)
-    };
-    let texto = este.get(clave).or_else(|| otro.get(clave));
+    let elegido = *ELEGIDO.read().expect("nadie falla con el idioma");
+    let texto = elegido.get(clave).or_else(|| EN.get(clave));
     texto.map_or_else(|| clave.to_owned(), |t| (*t).to_owned())
 }
 
@@ -64,6 +104,9 @@ pub fn fallo(f: &Fallo) -> String {
             ArchivoMalo::Repetido => t("duplicateAttachmentNameError"),
         },
         Fallo::AdjuntoAntiguo => t("falloAdjuntoAntiguo"),
+        Fallo::SinClaveMaestra => t("falloSinClaveMaestra"),
+        Fallo::Tarde => t("falloTarde"),
+        Fallo::SinPuerto => t("ssoError"),
         Fallo::Incierto => t("importarIncierto"),
         Fallo::Otro(e) => format!("{} {e:#}", t("falloOtro")),
     }
@@ -83,6 +126,45 @@ pub fn motivo(m: &str) -> String {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn cada_idioma_oficial_se_lee_y_encaja() {
+        for (nombre, _, json) in OTROS {
+            let tabla = leer(json);
+            assert!(tabla.len() > 10, "{nombre}");
+            for (clave, texto) in tabla {
+                let huecos = |t: &str| t.matches('$').count();
+                assert_eq!(huecos(texto), huecos(EN[clave]), "{nombre} {clave}");
+                assert!(!texto.is_empty() && !texto.contains("itwarden"));
+            }
+        }
+    }
+
+    #[test]
+    fn el_idioma_de_windows() {
+        let nombre = |w: &str| match puesto_de(w) {
+            1 => "es",
+            2 => "en",
+            n => OTROS[n - 3].0,
+        };
+        for (windows, bien) in [
+            ("es-ES", "es"),
+            ("es-419", "es"),
+            ("en-US", "en"),
+            ("en-GB", "en-GB"),
+            ("de-AT", "de"),
+            ("pt-BR", "pt-BR"),
+            ("pt-AO", "pt-PT"),
+            ("zh-Hans-CN", "zh-CN"),
+            ("zh-HK", "zh-TW"),
+            ("nb-NO", "nb"),
+            ("ar-SA", "en"),
+            ("xx", "en"),
+            ("", "en"),
+        ] {
+            assert_eq!(nombre(windows), bien, "{windows}");
+        }
+    }
 
     /// Toda clave que usa la interfaz o el codigo tiene texto en los dos idiomas.
     #[test]

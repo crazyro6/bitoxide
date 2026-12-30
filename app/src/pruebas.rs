@@ -1271,6 +1271,8 @@ fn muchas_entradas() {
     );
 }
 
+#[path = "pruebas_accesos.rs"]
+mod accesos;
 #[path = "pruebas_compartir.rs"]
 mod compartir;
 #[path = "pruebas_organizaciones.rs"]

@@ -117,6 +117,11 @@ export component PantallaEntrar inherits Marco {
         activo: !Estado.ocupado;
         clicked => { Acciones.pedir-permiso(quien.text); }
     }
+    if Estado.con-que == 0: Boton {
+        texto: Textos.t("useSingleSignOn");
+        activo: !Estado.ocupado;
+        clicked => { Acciones.usar-sso(quien.text); }
+    }
     Boton {
         texto: Estado.con-que == 1 ? Textos.t("usarContrasena") : Textos.t("usarClaveApi");
         plano: true;
@@ -134,8 +139,10 @@ export component PantallaEntrar inherits Marco {
 
 export component PantallaCodigo inherits Marco {
     titulo: Textos.t("confirmIdentity");
+    property <bool> recordar;
     function mandar() {
-        if (!Estado.ocupado) { Acciones.responder(codigo.text, recordar.checked); }
+        if (Estado.ocupado) { return; }
+        if (Estado.metodo-llave) { Acciones.usar-llave(root.recordar && !Estado.metodo-recuperacion); } else { Acciones.responder(codigo.text, root.recordar && !Estado.metodo-recuperacion); }
     }
     init => { codigo.focus(); }
     if Estado.metodos.length > 1: ComboBox {
@@ -145,11 +152,19 @@ export component PantallaCodigo inherits Marco {
         selected => { Acciones.enviar-correo(); }
     }
     if Estado.metodos.length == 1: Text { text: Estado.metodos[0]; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
-    Etiqueta { text: Textos.t("verificationCode"); }
-    codigo := LineEdit { accessible-label: Textos.t("verificationCode"); accepted => { root.mandar(); } }
-    recordar := CheckBox { text: Textos.t("recordarEquipo"); }
+    if Estado.con-duo: Text { text: Textos.t("duoAun"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+    if Estado.metodo-recuperacion: Text { text: Textos.t("recuperacionExplica"); color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+    if Estado.metodo-llave: Text { text: Textos.t("llaveExplica"); color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+    VerticalLayout {
+        visible: !Estado.metodo-llave;
+        height: Estado.metodo-llave ? 0px : self.preferred-height;
+        spacing: 4px;
+        Etiqueta { text: Textos.t("verificationCode"); }
+        codigo := LineEdit { enabled: !Estado.metodo-llave; accessible-label: Textos.t("verificationCode"); accepted => { root.mandar(); } }
+    }
+    if !Estado.metodo-recuperacion: CheckBox { text: Textos.t("recordarEquipo"); checked <=> root.recordar; }
     Problema { texto: Estado.problema; }
-    Boton { texto: Textos.t("continueLoggingIn"); principal: true; activo: !Estado.ocupado; clicked => { root.mandar(); } }
+    Boton { texto: Estado.metodo-llave ? Textos.t("usarLlave") : Textos.t("continueLoggingIn"); principal: true; activo: !Estado.ocupado; clicked => { root.mandar(); } }
     if Estado.metodo-correo: Boton { texto: Textos.t("resendCode"); activo: !Estado.ocupado; clicked => { Acciones.enviar-correo(); } }
     Boton { texto: Textos.t("cancel"); plano: true; clicked => { Acciones.volver(); } }
 }
@@ -171,6 +186,30 @@ export component PantallaPermiso inherits Marco {
     HorizontalLayout { alignment: center; Spinner { indeterminate: Estado.problema == ""; } }
     Problema { texto: Estado.problema; }
     Boton { texto: Textos.t("cancelRequest"); clicked => { Acciones.volver(); } }
+}
+
+/// Se sigue en el navegador.
+export component PantallaNavegador inherits Marco {
+    titulo: Textos.t("continuaNavegador");
+    detalle: Textos.t("navegadorExplica");
+    HorizontalLayout { alignment: center; Spinner { indeterminate: Estado.problema == ""; } }
+    Problema { texto: Estado.problema; }
+    if Estado.problema == "": Boton { texto: Textos.t("abrirOtraVez"); icono: @image-url("iconos/abrir.svg"); clicked => { Acciones.abrir-navegador(); } }
+    Boton { texto: Textos.t("cancel"); plano: true; clicked => { Acciones.volver(); } }
+}
+
+/// Ya se sabe quien es: falta abrir la caja.
+export component PantallaClave inherits Marco {
+    titulo: Textos.t("masterPass");
+    detalle: Textos.t("claveTrasSso");
+    function abrir() {
+        if (!Estado.ocupado) { Acciones.abrir-con-clave(clave.texto); }
+    }
+    init => { clave.enfocar(); }
+    clave := Clave { aceptada => { root.abrir(); } }
+    Problema { texto: Estado.problema; }
+    Boton { texto: Estado.ocupado ? Textos.t("espera") : Textos.t("unlock"); principal: true; activo: !Estado.ocupado; clicked => { root.abrir(); } }
+    Boton { texto: Textos.t("cancel"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.volver(); } }
 }
 
 export component PantallaBloqueo inherits Marco {

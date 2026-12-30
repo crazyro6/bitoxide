@@ -55,7 +55,7 @@ async fn entrar(n: &Nucleo) -> Resultado<Sesion> {
         let s = Servidor::propio(servidor)?;
         return match n.entrar(&s, &campo("correo"), &campo("clave")).await? {
             Paso::Dentro(s) => Ok(*s),
-            Paso::FaltaCodigo(_) => Err("pide un codigo".into()),
+            Paso::FaltaCodigo(_) | Paso::FaltaClave(_) => Err("pide algo mas".into()),
         };
     }
     println!("Usa solo tu cuenta de PRUEBA de bitwarden.com, nunca la de verdad.");

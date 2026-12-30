@@ -11,6 +11,13 @@ pub enum Fallo {
     AdjuntoAntiguo,
     #[error("la contrasena maestra no es correcta")]
     ClaveIncorrecta,
+    /// La cuenta se abre con otro dispositivo o con un servidor de claves de la empresa.
+    #[error("la cuenta no tiene contrasena maestra")]
+    SinClaveMaestra,
+    #[error("nadie ha contestado a tiempo")]
+    Tarde,
+    #[error("no queda ningun puerto libre para la respuesta del navegador")]
+    SinPuerto,
     #[error("la boveda esta bloqueada")]
     Bloqueada,
     #[error("no hay conexion con el servidor")]

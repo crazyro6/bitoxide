@@ -3,6 +3,7 @@ export struct Fila {
     nombre: string,
     detalle: string,
     icono: string,
+    sitio: string,
     carpeta: string,
     favorita: bool,
     adjuntos: bool,
@@ -73,6 +74,11 @@ export global Estado {
     in-out property <[string]> metodos;
     in-out property <int> metodo;
     in-out property <bool> metodo-correo;
+    in-out property <bool> metodo-llave;
+    in-out property <bool> metodo-recuperacion;
+    in-out property <bool> con-duo;
+    /// La pagina en la que se sigue entrando.
+    in-out property <string> web-navegador;
     in-out property <string> huella;
 
     // Boveda
@@ -101,6 +107,8 @@ export global Estado {
     in-out property <string> titulo-panel;
     in-out property <string> nombre;
     in-out property <string> icono;
+    in-out property <string> sitio;
+    in-out property <int> iconos-llegados;
     in-out property <string> nombre-carpeta;
     in-out property <bool> favorita;
     in-out property <bool> borrada;
@@ -192,7 +200,9 @@ export global Estado {
     in-out property <string> usuario-dominio;
 
     // Ajustes
+    in-out property <[string]> idiomas;
     in-out property <int> ajuste-idioma;
+    in-out property <bool> ajuste-iconos;
     in-out property <int> ajuste-tema;
     in-out property <int> ajuste-bloqueo;
     /// Si el anterior es "a medida".
@@ -233,6 +243,10 @@ export global Acciones {
     callback entrar(string, string, string);
     callback pedir-permiso(string);
     callback volver();
+    callback usar-sso(string);
+    callback abrir-con-clave(string);
+    callback usar-llave(bool);
+    callback abrir-navegador();
     callback responder(string, bool);
     callback enviar-correo();
     callback desbloquear(string);

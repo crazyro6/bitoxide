@@ -231,11 +231,35 @@ Distinto de la oficial, o pendiente:
 - Un Send que comparte una entrada entera se puede copiar y borrar, no modificar.
 - No se pueden arrastrar archivos a la ventana.
 
+#### Hecho: organizaciones, SSO, segundo paso, ajustes e idiomas (30-12-2026)
+
+- **Organizaciones y carpetas compartidas:** ver, crear, editar, mover una entrada propia a una organización y elegir en qué carpetas está. Se respetan los permisos: solo ver, contraseñas ocultas y quién puede borrar. En lo que solo se puede ver, la carpeta y el favorito siguen siendo de cada uno.
+- **Normas de la empresa:** nada personal, sin Send, sin exportar, tipos prohibidos, mínimos del generador y plazo de bloqueo. Se cumple la más estricta.
+- **Clonar** entradas.
+- **SSO:** se entra en el navegador y la respuesta vuelve por `http://localhost`, una de las dos vías de la app oficial. No toca los enlaces `bitwarden://` de este equipo. La caja la sigue abriendo la contraseña maestra.
+- **Segundo paso:** llaves de seguridad, con la ventana de Windows, y código de recuperación. Antes de firmar se comprueba que la petición es para el sitio del servidor de la cuenta.
+- **Ajustes:** plazo de bloqueo a medida, cerrar la sesión en vez de bloquear e iconos de los sitios. Los iconos se piden al mismo servidor que la oficial, sin la ficha de la cuenta. No se piden los de la red de casa ni se guardan en el disco.
+- **Idiomas:** 62, con las traducciones de la app oficial.
+- **Comprobado** contra el servidor local, con una empresa y una llave inventadas.
+
+Distinto de la oficial, o pendiente:
+
+- **Sin probar:** nada de esto con bitwarden.com, ni las llaves con una de verdad.
+- **Duo:** solo vuelve por enlaces `bitwarden://`. Pasa a la fase 4.
+- **Cuentas de empresa sin contraseña maestra** (dispositivos de confianza o servidor de claves): no se pueden abrir. El programa lo dice.
+- Entrar con una llave de acceso en vez de la contraseña no está.
+- Las frases que son nuestras, un tercio, solo están en español y en inglés; en los demás idiomas salen en inglés. Faltan el árabe, el persa y el hebreo, que se escriben de derecha a izquierda.
+- **Bloquear "nunca"** no está a propósito: obliga a guardar la clave en el disco. Bloquear al suspender o al bloquear Windows va en la fase 4; si una organización lo exige, mientras tanto se bloquea a los 5 minutos.
+- No se importa ni se exporta la caja de una organización, ni se administra: eso se hace en la web.
+- Siguen faltando los alias de correo, el ZIP con adjuntos y más importadores.
+
 **Terminada cuando** la lista de funciones de la app oficial esté completa o cada ausencia esté anotada.
+
+**Terminada el 30-12-2026**, con las ausencias de arriba anotadas.
 
 ### Fase 4. Integración con Windows
 - Windows Hello, PIN, bandeja, inicio con el sistema y bloqueo de capturas.
-- Extensión oficial, agente SSH, autoescritura y enlaces `bitwarden://`.
+- Extensión oficial, agente SSH, autoescritura y enlaces `bitwarden://` (con ellos, Duo).
 
 **Terminada cuando** la extensión se desbloquee con Windows Hello a través de nuestra app en Chrome, Edge y Firefox.
 
