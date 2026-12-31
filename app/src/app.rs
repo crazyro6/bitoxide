@@ -709,6 +709,7 @@ impl App {
             on_reveal => reveal(key),
             on_open => open(key),
             on_open_website => open_website(part),
+            on_support => support(),
             on_new => new_item(item_type),
             on_edit => edit(),
             on_save => save(),

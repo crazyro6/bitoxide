@@ -589,6 +589,10 @@ impl App {
         }
     }
 
+    pub fn support(&self) {
+        self.browser("https://ko-fi.com/roypara");
+    }
+
     pub fn browser(&self, web: &str) {
         if let Some(opened) = &mut *self.opened_websites.borrow_mut() {
             opened.push(web.to_owned());

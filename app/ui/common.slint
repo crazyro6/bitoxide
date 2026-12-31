@@ -53,6 +53,9 @@ component Clickable inherits Rectangle {
 export component AppButton inherits Clickable {
     in property <string> text;
     in property <image> icon;
+    /// Transparent leaves the icon with its own colours.
+    in property <color> icon-color: ink;
+    in property <length> icon-side: 16px;
     in property <bool> primary;
     in property <bool> danger;
     in property <bool> flat;
@@ -73,7 +76,7 @@ export component AppButton inherits Clickable {
         alignment: center;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
-            AppIcon { source: root.icon; color: root.ink; width: 16px; height: 16px; }
+            AppIcon { source: root.icon; color: root.icon-color; width: root.icon-side; height: root.icon-side; }
         }
         Text {
             text: root.text;

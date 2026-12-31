@@ -3,6 +3,8 @@
 <p align="center">Un programa de escritorio nativo para Windows, Linux y macOS y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
 <p align="center"><a href="https://roypara.com/bitoxide/es">Web</a> · <a href="README.md">English</a> · <b>Español</b></p>
 
+<p align="center"><a href="https://ko-fi.com/roypara"><img src="website/kofi.png" height="40" alt="Apóyame en Ko-fi"></a></p>
+
 ![La caja fuerte en Bitoxide, tema claro](website/screenshot-light.png)
 
 > [!IMPORTANT]

@@ -36,6 +36,9 @@ component Sidebar inherits Rectangle {
             AppIcon { source: @image-url("icons/warning.svg"); color: Theme.notice; }
             Text { text: Texts.t("workingOffline"); color: Theme.notice; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; }
         }
+        // In the smallest window there is only room for the rest.
+        if root.height > 600px: AppButton { text: Texts.t("supportApp"); icon: @image-url("icons/kofi.svg"); icon-color: transparent; icon-side: 24px; primary: true; clicked => { Actions.support(); } }
+        Rectangle { height: 4px; }
         NavButton { text: Texts.t("settings"); icon: @image-url("icons/settings.svg"); clicked => { Actions.view-settings(); } }
         NavButton { text: Texts.t("lockVault"); icon: @image-url("icons/lock.svg"); clicked => { Actions.lock(); } }
         AccountMenu { upwards: true; }

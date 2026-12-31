@@ -978,15 +978,19 @@ fn dialogs_and_item_types() {
     m.snapshot("fingerprint");
     a.invoke_cancel();
     a.invoke_open_website("#/settings/security/password".into());
-    let web = m
-        .app
-        .opened_websites
-        .borrow()
-        .clone()
-        .unwrap()
-        .pop()
-        .unwrap();
-    assert_eq!(web, format!("{LOCAL}/#/settings/security/password"));
+    m.press("Support Bitoxide");
+    let webs = m.app.opened_websites.borrow().clone().unwrap();
+    let last = &webs[webs.len() - 2..];
+    assert_eq!(
+        last,
+        [
+            &*format!("{LOCAL}/#/settings/security/password"),
+            "https://ko-fi.com/roypara"
+        ]
+    );
+    m.e().set_dialog("about".into());
+    m.snapshot("about");
+    m.e().set_dialog("".into());
 
     // Language, theme and zoom.
     a.invoke_view_settings();

@@ -347,6 +347,7 @@ export component AboutDialog inherits Card {
     Text { text: Texts.t("aboutText"); color: Theme.muted; wrap: word-wrap; }
     if State.newer-version != "": Text { text: State.newer-version; color: Theme.text; font-weight: 600; accessible-role: text; }
     ProblemBox { text: State.problem; }
+    HorizontalLayout { alignment: start; AppButton { text: Texts.t("supportApp"); icon: @image-url("icons/kofi.svg"); icon-color: transparent; icon-side: 24px; primary: true; clicked => { Actions.support(); } } }
     if State.updatable: HorizontalLayout {
         alignment: end;
         if State.newer-version == "": AppButton { text: Texts.t("updateCheck"); clicked => { Actions.find-version(true); } }
