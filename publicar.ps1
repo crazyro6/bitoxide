@@ -26,20 +26,22 @@ if ($LASTEXITCODE) { throw 'No compila.' }
 
 $sitio = Join-Path $Destino $version
 New-Item -ItemType Directory -Force $sitio | Out-Null
-$programa = Join-Path $sitio 'cliente-no-oficial-instalar.exe'
+$programa = Join-Path $sitio 'bitoxide-setup.exe'
 Copy-Item "$Compilado\release\app.exe" $programa -Force
 
-# La portatil es el mismo programa con una carpeta "datos" al lado.
+# La portatil es el mismo programa con una carpeta "data" al lado.
 $portatil = Join-Path $sitio 'portatil'
-New-Item -ItemType Directory -Force "$portatil\datos" | Out-Null
-Copy-Item $programa "$portatil\cliente-no-oficial.exe" -Force
-Set-Content "$portatil\datos\LEEME.txt" 'Aqui se guardan tus cuentas, cifradas. Mueve esta carpeta junto con el programa.'
-Compress-Archive "$portatil\*" (Join-Path $sitio 'cliente-no-oficial-portatil.zip') -Force
+New-Item -ItemType Directory -Force "$portatil\data" | Out-Null
+Copy-Item $programa "$portatil\bitoxide.exe" -Force
+Set-Content "$portatil\data\README.txt" 'Your accounts are stored here, encrypted. Keep this folder next to the program.'
+Copy-Item "$PSScriptRoot\LICENSE", "$PSScriptRoot\THIRD-PARTY-LICENSES.txt" $portatil
+Copy-Item "$PSScriptRoot\LICENSE", "$PSScriptRoot\THIRD-PARTY-LICENSES.txt" $sitio
+Compress-Archive "$portatil\*" (Join-Path $sitio 'bitoxide-portable.zip') -Force
 Remove-Item $portatil -Recurse -Force
 
 $ficha = Join-Path $sitio 'version.json'
 $resumen = (Get-FileHash $programa -Algorithm SHA256).Hash.ToLower()
-$texto = '{{"version":"{0}","archivo":"cliente-no-oficial-instalar.exe","sha256":"{1}"}}' -f $version, $resumen
+$texto = '{{"version":"{0}","archivo":"bitoxide-setup.exe","sha256":"{1}"}}' -f $version, $resumen
 [IO.File]::WriteAllText($ficha, $texto)
 Remove-Item "$ficha.sig" -ErrorAction SilentlyContinue
 if ($Clave) {

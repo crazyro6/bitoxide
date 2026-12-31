@@ -1,4 +1,4 @@
-//! Nucleo del cliente no oficial: cuenta, boveda y avisos, sin interfaz.
+//! Nucleo de Bitoxide: cuenta, boveda y avisos, sin interfaz.
 //!
 //! Toda la criptografia de la boveda es la del SDK oficial. Lo propio es entrar (el login del SDK
 //! no admite segundo paso), guardar la cuenta en este equipo, comprobar cada cambio antes de
@@ -82,7 +82,7 @@ pub use utiles::{
 
 /// Nos presentamos como lo que somos, no como la app oficial.
 const NOMBRE: &str = "Cliente no oficial";
-const AGENTE: &str = concat!("cliente-no-oficial/", env!("CARGO_PKG_VERSION"));
+const AGENTE: &str = concat!("bitoxide/", env!("CARGO_PKG_VERSION"));
 /// Version de servidor con la que se ha probado.
 const VERSION_PROBADA: &str = "2026.12.0";
 /// Provisional: hay que pedir a Bitwarden un identificador propio.

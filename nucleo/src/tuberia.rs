@@ -109,7 +109,7 @@ pub fn nombre_de_canal(carpeta: &Path) -> String {
     let carpeta = carpeta.canonicalize().unwrap_or(carpeta.to_path_buf());
     let resumen = Sha256::digest(carpeta.to_string_lossy().as_bytes());
     let resumen: String = resumen[..16].iter().map(|b| format!("{b:02x}")).collect();
-    format!(r"\\.\pipe\cliente-no-oficial-{resumen}")
+    format!(r"\\.\pipe\bitoxide-{resumen}")
 }
 
 pub(crate) async fn conectar(nombre: &str) -> io::Result<NamedPipeClient> {

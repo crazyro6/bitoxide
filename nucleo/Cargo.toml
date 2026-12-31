@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
-description = "Nucleo del cliente no oficial: cuenta, boveda cifrada y avisos, sin interfaz."
+description = "Nucleo de Bitoxide: cuenta, boveda cifrada y avisos, sin interfaz."
 
 [features]
 # Crea cuentas inventadas en el servidor de pruebas.

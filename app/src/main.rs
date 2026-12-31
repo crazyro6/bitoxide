@@ -119,8 +119,11 @@ fn carpeta_de_datos() -> anyhow::Result<PathBuf> {
     } else {
         "HOME"
     });
-    Ok(
-        PathBuf::from(base.context("no se sabe donde guardar los datos")?)
-            .join("cliente-no-oficial"),
-    )
+    let base = PathBuf::from(base.context("no se sabe donde guardar los datos")?);
+    let (antes, ahora) = (base.join("cliente-no-oficial"), base.join("Bitoxide"));
+    // Asi se llamaba antes de tener nombre. Si Windows no deja, porque esta abierto, se sigue con la vieja.
+    if antes.is_dir() && !ahora.exists() && std::fs::rename(&antes, &ahora).is_err() {
+        return Ok(antes);
+    }
+    Ok(ahora)
 }

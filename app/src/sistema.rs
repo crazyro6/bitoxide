@@ -38,7 +38,7 @@ mod vigia {
     use super::{Momento, ancho};
     use crate::app::App;
 
-    const CLASE: &str = "cliente-no-oficial-vigia";
+    const CLASE: &str = "bitoxide-vigia";
     const ENSENAR: u32 = WM_APP + 1;
 
     /// Cada carpeta de datos es un programa distinto.
@@ -513,7 +513,7 @@ mod inicio {
     use super::registro;
 
     const DONDE: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NOMBRE: &str = "cliente-no-oficial";
+    const NOMBRE: &str = "Bitoxide";
 
     fn orden() -> std::io::Result<String> {
         let programa = std::env::current_exe()?;

@@ -3,18 +3,18 @@ import { Palette } from "std-widgets.slint";
 export global Tema {
     // Se mira lo que pintan los campos: con "el del sistema", `color-scheme` no dice cual es.
     out property <bool> oscuro: Palette.foreground == #ffffff;
-    out property <color> fondo: oscuro ? #0f172b : #ffffff;
-    out property <color> lateral: oscuro ? #0a1122 : #f3f6f9;
-    out property <color> tarjeta: oscuro ? #1d293d : #ffffff;
-    out property <color> alterno: oscuro ? #141d33 : #f7f9fa;
-    out property <color> borde: oscuro ? #314158 : #d5dde8;
-    out property <color> texto: oscuro ? #f7f9fa : #0f172b;
-    out property <color> suave: oscuro ? #b4c2d4 : #45556c;
-    out property <color> marca: oscuro ? #6baefa : #175ddc;
-    out property <color> marca-fondo: oscuro ? #2a70f4 : #175ddc;
-    out property <color> elegido: oscuro ? #22345a : #dbeafe;
-    out property <color> encima: oscuro ? #ffffff14 : #0f172b0d;
-    out property <color> peligro: oscuro ? #ff6467 : #c10007;
+    out property <color> fondo: oscuro ? #1c1229 : #ffffff;
+    out property <color> lateral: oscuro ? #150d20 : #faf6f3;
+    out property <color> tarjeta: oscuro ? #2b1e3d : #ffffff;
+    out property <color> alterno: oscuro ? #241833 : #fbf8f6;
+    out property <color> borde: oscuro ? #4a3a5e : #e3d9d6;
+    out property <color> texto: oscuro ? #faf6f3 : #1f1430;
+    out property <color> suave: oscuro ? #c6b9d2 : #5e5069;
+    out property <color> marca: oscuro ? #ff8a57 : #c2410c;
+    out property <color> marca-fondo: #c2410c;
+    out property <color> elegido: oscuro ? #46293f : #ffe8dc;
+    out property <color> encima: oscuro ? #ffffff14 : #1f14300d;
+    out property <color> peligro: oscuro ? #ff6467 : #a3001b;
     out property <color> aviso: oscuro ? #ffbf00 : #8e4000;
     out property <string> mono: "Consolas";
 }

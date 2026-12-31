@@ -1,5 +1,5 @@
 //! Instalar, quitar y poner al dia. No hay otro programa para ello: el instalador es este mismo
-//! archivo con «instalar» en el nombre, y la version portatil, con una carpeta `datos` al lado.
+//! archivo con «setup» en el nombre, y la version portatil, con una carpeta `data` al lado.
 
 use std::{
     fs, io,
@@ -24,8 +24,8 @@ pub const QUITAR: &str = "--desinstalar";
 const SITIO: &str = "https://github.com/crazyro6/rustwarden/releases/latest/download/";
 /// Clave publica de quien firma las versiones. Mientras este vacia, no se buscan.
 const FIRMA: &str = include_str!("../firma.pub");
-const PROGRAMA: &str = "cliente-no-oficial.exe";
-const EN_WINDOWS: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\cliente-no-oficial";
+const PROGRAMA: &str = "bitoxide.exe";
+const EN_WINDOWS: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Bitoxide";
 
 pub struct Instalacion {
     carpeta: PathBuf,
@@ -38,7 +38,7 @@ impl Instalacion {
     fn nueva() -> io::Result<Self> {
         let sitio = |v| std::env::var_os(v).map(PathBuf::from).ok_or_else(falta);
         Ok(Self {
-            carpeta: sitio("LOCALAPPDATA")?.join(r"Programs\cliente-no-oficial"),
+            carpeta: sitio("LOCALAPPDATA")?.join(r"Programs\Bitoxide"),
             acceso: sitio("APPDATA")?
                 .join(r"Microsoft\Windows\Start Menu\Programs")
                 .join(format!("{}.lnk", t("nombreApp"))),
@@ -158,13 +158,13 @@ fn crear_acceso(acceso: &Path, programa: &Path) -> io::Result<()> {
 pub fn es_instalador() -> bool {
     std::env::current_exe().is_ok_and(|p| {
         let nombre = p.file_stem().unwrap_or_default().to_string_lossy();
-        nombre.to_lowercase().contains("instalar")
+        nombre.to_lowercase().contains("setup")
     })
 }
 
-/// La carpeta `datos` que hay junto al programa, si es la version portatil.
+/// La carpeta `data` que hay junto al programa, si es la version portatil.
 pub fn datos_al_lado() -> Option<PathBuf> {
-    let datos = std::env::current_exe().ok()?.parent()?.join("datos");
+    let datos = std::env::current_exe().ok()?.parent()?.join("data");
     datos.is_dir().then_some(datos)
 }
 
@@ -338,10 +338,10 @@ fn se_instala_se_pone_al_dia_y_se_quita() {
     let i = Instalacion {
         carpeta: carpeta.join("programa"),
         acceso: carpeta.join(r"menu\El programa.lnk"),
-        base: format!(r"Software\cliente-no-oficial-pruebas\{id}\"),
+        base: format!(r"Software\bitoxide-pruebas\{id}\"),
     };
     fs::create_dir_all(&carpeta).unwrap();
-    let origen = carpeta.join("instalar.exe");
+    let origen = carpeta.join("setup.exe");
     fs::write(&origen, "uno").unwrap();
     i.instalar(&origen).unwrap();
     // El segundo pisa al primero.
@@ -350,11 +350,7 @@ fn se_instala_se_pone_al_dia_y_se_quita() {
     assert_eq!(fs::read(i.programa()).unwrap(), b"dos");
     assert!(i.acceso.exists());
     let orden = registro::leer(&i.clave(), "UninstallString").unwrap();
-    assert!(
-        orden
-            .unwrap()
-            .ends_with("cliente-no-oficial.exe\" --desinstalar")
-    );
+    assert!(orden.unwrap().ends_with("bitoxide.exe\" --desinstalar"));
 
     // Uno en marcha tambien se cambia, y sigue funcionando.
     let largo = Path::new(&std::env::var_os("SystemRoot").unwrap()).join(r"System32\PING.EXE");
@@ -381,6 +377,6 @@ fn se_instala_se_pone_al_dia_y_se_quita() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     assert!(!i.carpeta.exists());
-    registro::borrar_todo(&format!(r"Software\cliente-no-oficial-pruebas\{id}"));
+    registro::borrar_todo(&format!(r"Software\bitoxide-pruebas\{id}"));
     fs::remove_dir_all(&carpeta).unwrap();
 }

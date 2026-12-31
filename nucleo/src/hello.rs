@@ -51,7 +51,8 @@ mod windows_hello {
 
     use super::{Hello, HelloDeWindows};
 
-    /// Distinto del de la app oficial, para no compartir su clave.
+    /// Distinto del de la app oficial, para no compartir su clave. No cambiarlo: de el dependen los
+    /// sobres ya guardados.
     const NOMBRE: &HSTRING = h!("cliente-no-oficial");
 
     impl Hello for HelloDeWindows {

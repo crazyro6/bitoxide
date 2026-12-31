@@ -189,7 +189,7 @@ impl Reemplazo {
 #[cfg(all(test, windows))]
 #[test]
 fn se_pone_y_se_quita_sin_perder_lo_que_habia() {
-    let nombre = format!("cliente-no-oficial-prueba-{}", uuid::Uuid::new_v4());
+    let nombre = format!("bitoxide-prueba-{}", uuid::Uuid::new_v4());
     let carpeta = std::env::temp_dir().join(&nombre);
     fs::create_dir_all(&carpeta).unwrap();
     let mut r = Reemplazo::nuevo(&carpeta).unwrap();
