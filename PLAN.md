@@ -184,20 +184,17 @@ La prueba con el programa real destapó cuatro fallos que las automáticas no ve
 
 **Falta a propósito:**
 
-- Fase 3: editar entradas de organizaciones, iconos de los sitios y más idiomas (ya hechos) y alias de correo (pendiente).
-- Fase 4: extensión del navegador. El icono junto al reloj, Windows Hello y el bloqueo al bloquear Windows ya están.
+- Nada pendiente de otras fases: lo que faltaba aquí se hizo en las fases 3 y 4.
 
 **Sin comprobar o por pulir:**
 
 - El código por correo y el de equipo nuevo están probados en el núcleo, no desde la pantalla.
-- No se puede pegar una clave SSH protegida con contraseña.
-- Con un diálogo abierto, el tabulador puede llegar a lo que hay detrás.
-- `Ctrl+C` sobre un texto a la vista usa el portapapeles normal, que no se vacía solo.
+- `Ctrl+C` sobre un texto a la vista se vacía solo, como el botón de copiar, pero durante una décima de segundo pasa por el portapapeles normal: el historial de Windows (Win+V) puede quedárselo.
 
 ### Fase 3. Igualar funciones
 - Adjuntos, Send, archivo, varias cuentas, organizaciones y colecciones.
 - SSO y los métodos 2FA restantes.
-- Exportar e importar. Hechos los de Bitwarden, Chrome (y Edge, Brave, Opera y Vivaldi), Firefox, Safari y LastPass; el resto, uno a uno.
+- Exportar e importar. Hechos los de Bitwarden, Chrome (y Edge, Brave, Opera y Vivaldi), Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane y Proton Pass (CSV).
 - Todos los ajustes y el resto de idiomas.
 
 #### Hecho: exportar e importar (30-12-2026)
@@ -211,7 +208,10 @@ Distinto de la oficial, o pendiente:
 
 - No se elige el programa de origen en una lista.
 - Una entrada con un dato que no se entiende se deja fuera y se avisa.
-- No está el ZIP con adjuntos. Tampoco pegar el contenido, ni KeePass, 1Password y los demás.
+- KeePass (`.kdbx`) lo abre el SDK y se importa al dar la contraseña, sin enseñar antes qué hay. No admite archivo de llave.
+- 1Password, solo en CSV, no en `.1pux`. De Proton Pass no entran las tarjetas ni las identidades, y se avisa. Los de NordPass se rechazan, para no perder las tarjetas.
+- Los demás programas de la lista oficial no están: hay que pasar por un CSV conocido.
+- El ZIP con adjuntos se exporta, sin cifrar. No se importa.
 - No se busca si lo importado ya existía; la oficial tampoco.
 
 #### Hecho: adjuntos, Send, archivar y varias cuentas (30-12-2026)
@@ -244,13 +244,13 @@ Distinto de la oficial, o pendiente:
 Distinto de la oficial, o pendiente:
 
 - **Sin probar:** nada de esto con bitwarden.com, ni las llaves con una de verdad. Tampoco el SSO de punta a punta en un navegador: la página del servidor de pruebas se abre bien con nuestro enlace, pero no sigue sin `https`; el resto del camino se probó con un programa que hace de navegador.
-- **Duo:** solo vuelve por enlaces `bitwarden://`. Pasa a la fase 4.
+- **Duo:** hecho en la fase 4.
 - **Cuentas de empresa sin contraseña maestra** (dispositivos de confianza o servidor de claves): no se pueden abrir. El programa lo dice.
 - Entrar con una llave de acceso en vez de la contraseña no está.
 - Las frases que son nuestras, un tercio, solo están en español y en inglés; en los demás idiomas salen en inglés. Faltan el árabe, el persa y el hebreo, que se escriben de derecha a izquierda.
 - **Bloquear "nunca"** no está a propósito: obliga a guardar la clave en el disco. Bloquear al suspender o al bloquear Windows ya está, con la fase 4.
 - No se importa ni se exporta la caja de una organización, ni se administra: eso se hace en la web.
-- Siguen faltando los alias de correo, el ZIP con adjuntos y más importadores.
+- **Alias de correo:** hechos después, con los seis servicios del SDK. La dirección se crea solo al pulsar el botón y la clave del servicio se guarda cifrada con la de la cuenta. Probado contra un servicio de mentira, no con uno de verdad.
 
 **Terminada cuando** la lista de funciones de la app oficial esté completa o cada ausencia esté anotada.
 
@@ -282,11 +282,43 @@ Sin comprobar: la ventana verdadera de Windows Hello, bloquear y suspender de ve
 
 Distinto de la oficial: Windows Hello no se pide solo al bloquear, hay que pulsar el botón (o Intro). El PIN no se prueba solo al llegar a su largo.
 
+#### Hecho: otros programas (31-12-2026)
+
+- **Extensión oficial del navegador:** se conecta a nuestro programa y le pide la clave cada vez. Hace falta tener puesto Windows Hello en esa cuenta: sin él no se entrega nada.
+- **Enlaces `bitwarden://`**, y con ellos **Duo**.
+- **Agente SSH:** `ssh`, `git` y los demás usan las claves guardadas. Pregunta en cada uso y dice qué programa la pide.
+- **Autoescritura:** un atajo con Ctrl+Alt escribe usuario y contraseña en la ventana que estaba delante, si la entrada es de esa ventana. Pide Premium, como la oficial.
+- Todo viene apagado. La extensión y los enlaces solo se conectan al pulsar "Usar en lugar de Bitwarden".
+
+| Comprobado | Cómo |
+|---|---|
+| Extensión 2026.11.3 sin modificar, en Chrome | Con nuestro puente en un Chrome aparte: si se dice que no, sigue cerrada; si se dice que sí, se abre |
+| Agente SSH | Con el `ssh-add` y el `ssh-keygen` de Windows, claves RSA y Ed25519 |
+| Autoescritura | Escribiendo de verdad en una ventana propia |
+| Duo | Las pantallas y la vuelta del enlace. El servidor local no tiene Duo |
+
+**No está cerrada:** falta desbloquear la extensión con el Windows Hello de verdad en Chrome, Edge y Firefox. Pide pulsar el botón de sustituir en tu Windows, y eso lo decides tú. Tampoco se ha probado Duo de verdad.
+
 ### Fase 5. Reemplazo
 - Botón "Usar en lugar de Bitwarden" que guarda la configuración anterior, y otro para restaurarla.
 - Instalador, actualizaciones firmadas y versión portátil.
 - Proveedor de passkeys de Windows, si se puede sin un certificado de pago.
 - Revisión externa de seguridad y alta en rustyard.
+
+#### Hecho (31-12-2026)
+
+- **"Usar en lugar de Bitwarden"** y volver atrás: guarda lo que había antes en Windows y lo repone igual. Está en Ajustes. Nunca se ha pulsado en este equipo.
+- **Instalador:** es el mismo programa con otro nombre. Se instala solo para tu usuario, sin pedir permisos, y se quita desde la lista de aplicaciones de Windows.
+- **Portátil:** el programa con una carpeta `datos` al lado. Lo guardado va cifrado con tu usuario de Windows: en otro equipo hay que volver a entrar.
+- **Actualizaciones firmadas:** solo acepta una versión más nueva, firmada con nuestra clave y que llegue entera. **Apagadas hasta que exista la clave de firma**, que tienes que crear tú.
+- `publicar.ps1` prepara los archivos de una versión. No sube nada.
+
+#### No hecho, y por qué
+
+- **Proveedor de llaves de acceso de Windows:** Windows lo exige empaquetado y firmado con un certificado de confianza. Sin pagarlo no se puede ofrecer a nadie. Queda fuera.
+- **Cuentas de empresa sin contraseña maestra y entrar con una llave de acceso:** el servidor de pruebas no los admite. Escribirlos sin poder comprobarlos es un riesgo en algo así, y quedan fuera. El programa dice por qué no puede.
+- **Árabe, persa y hebreo:** la biblioteca de pantallas no sabe colocar la ventana de derecha a izquierda.
+- **Revisión externa, alta en rustyard, certificado y publicar versiones:** dependen de ti. Hasta la revisión sigue en pie la regla 8.
 
 ## 6. Pruebas
 
