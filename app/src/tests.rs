@@ -978,7 +978,10 @@ fn dialogs_and_item_types() {
     m.snapshot("fingerprint");
     a.invoke_cancel();
     a.invoke_open_website("#/settings/security/password".into());
+    m.e().set_dialog("about".into());
     m.press("Support Bitoxide");
+    m.snapshot("about");
+    m.e().set_dialog("".into());
     let webs = m.app.opened_websites.borrow().clone().unwrap();
     let last = &webs[webs.len() - 2..];
     assert_eq!(
@@ -988,9 +991,6 @@ fn dialogs_and_item_types() {
             "https://ko-fi.com/roypara"
         ]
     );
-    m.e().set_dialog("about".into());
-    m.snapshot("about");
-    m.e().set_dialog("".into());
 
     // Language, theme and zoom.
     a.invoke_view_settings();

@@ -3,8 +3,6 @@
 <p align="center">A native desktop client for Bitwarden accounts on Windows, Linux and macOS, written in Rust.<br>No Electron, no web view, one file.</p>
 <p align="center"><a href="https://roypara.com/bitoxide/">Website</a> · <b>English</b> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><a href="https://ko-fi.com/roypara"><img src="website/kofi.png" height="40" alt="Support me on Ko-fi"></a></p>
-
 ![The vault in Bitoxide, light theme](website/screenshot-light.png)
 
 > [!IMPORTANT]
