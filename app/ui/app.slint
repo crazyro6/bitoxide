@@ -1,221 +1,221 @@
 import { Palette } from "std-widgets.slint";
-import { Tema, Textos, Iconos, Webs } from "tema.slint";
-import { Boton, Icono } from "comun.slint";
-import { Estado, Acciones } from "estado.slint";
-import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaNavegador, PantallaClave, PantallaBloqueo } from "entrar.slint";
-import { PantallaBoveda } from "boveda.slint";
-import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoPin, DialogoClaveLlave, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
+import { Theme, Texts, Icons, SiteIcons } from "theme.slint";
+import { AppButton, AppIcon } from "common.slint";
+import { State, Actions } from "state.slint";
+import { LoginScreen, CodeScreen, ApprovalScreen, BrowserScreen, PasswordScreen, LockScreen } from "login.slint";
+import { VaultScreen } from "vault.slint";
+import { QuestionDialog, PasswordDialog, FolderDialog, ShareDialog, GeneratorDialog, ListDialog, SettingsDialog, PinDialog, KeyPasswordDialog, FingerprintDialog, LoginRequestDialog, AboutDialog, ExportDialog, ImportDialog, WorkingDialog, ResultDialog } from "dialogs.slint";
 
-export { Estado, Acciones, Textos, Tema, Webs }
+export { State, Actions, Texts, Theme, SiteIcons }
 
-/// El icono junto al reloj. Va aparte de la ventana, y por eso los textos le llegan ya traducidos.
-export component Bandeja inherits SystemTrayIcon {
-    in property <bool> puesto;
-    in property <string> ayuda;
-    in property <string> mostrar;
-    in property <string> salir;
-    callback abrir;
-    callback cerrar;
-    icon: @image-url("iconos/logo.svg");
-    tooltip: ayuda;
-    visible: puesto;
-    clicked => { root.abrir(); }
+/// The tray icon. It is separate from the window, so its texts arrive already translated.
+export component Tray inherits SystemTrayIcon {
+    in property <bool> shown;
+    in property <string> tooltip-text;
+    in property <string> show-label;
+    in property <string> exit-label;
+    callback open;
+    callback close;
+    icon: @image-url("icons/logo.svg");
+    tooltip: tooltip-text;
+    visible: shown;
+    clicked => { root.open(); }
     Menu {
-        MenuItem { title: root.mostrar; activated => { root.abrir(); } }
+        MenuItem { title: root.show-label; activated => { root.open(); } }
         MenuSeparator { }
-        MenuItem { title: root.salir; activated => { root.cerrar(); } }
+        MenuItem { title: root.exit-label; activated => { root.close(); } }
     }
 }
 
-/// Una pregunta delante de lo que haya. Solo en Linux y en Mac: Windows tiene la suya.
-export component Pregunta inherits Window {
-    in property <string> titulo;
-    in property <string> texto;
-    in property <string> si;
+/// A question in front of whatever is there. Only on Linux and Mac: Windows has its own.
+export component Question inherits Window {
+    in property <string> heading;
+    in property <string> text;
+    in property <string> yes;
     in property <string> no;
-    callback contestar(bool);
-    title: titulo;
-    icon: @image-url("iconos/logo.svg");
-    background: Tema.fondo;
+    callback answer(bool);
+    title: heading;
+    icon: @image-url("icons/logo.svg");
+    background: Theme.background;
     default-font-size: 13px;
     always-on-top: true;
     width: 420px;
-    height: todo.preferred-height;
-    forward-focus: niega;
-    todo := VerticalLayout {
+    height: layout.preferred-height;
+    forward-focus: deny-button;
+    layout := VerticalLayout {
         padding: 20px;
         spacing: 16px;
-        Text { text: root.texto; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+        Text { text: root.text; color: Theme.text; wrap: word-wrap; accessible-role: AccessibleRole.text; }
         HorizontalLayout {
             spacing: 8px;
             alignment: end;
-            niega := Boton { texto: root.no; clicked => { root.contestar(false); } }
-            Boton { texto: root.si; principal: true; clicked => { root.contestar(true); } }
+            deny-button := AppButton { text: root.no; clicked => { root.answer(false); } }
+            AppButton { text: root.yes; primary: true; clicked => { root.answer(true); } }
         }
     }
 }
 
-export component Ventana inherits Window {
-    title: Textos.t("nombreApp");
-    icon: @image-url("iconos/logo.svg");
+export component AppWindow inherits Window {
+    title: Texts.t("appName");
+    icon: @image-url("icons/logo.svg");
     preferred-width: 1100px;
     preferred-height: 720px;
     min-width: 760px;
     min-height: 560px;
-    background: Tema.fondo;
+    background: Theme.background;
     default-font-size: 13px;
-    always-on-top: Estado.encima;
+    always-on-top: State.always-on-top;
 
-    in property <bool> abierta: Estado.pantalla == "boveda";
-    property <bool> con-cuenta: Estado.dialogo == "" && (Estado.pantalla == "boveda" || Estado.pantalla == "bloqueo");
-    property <bool> libre: abierta && Estado.dialogo == "";
-    callback buscar;
+    in property <bool> unlocked: State.screen == "vault";
+    property <bool> with-account: State.dialog == "" && (State.screen == "vault" || State.screen == "locked");
+    property <bool> free: unlocked && State.dialog == "";
+    callback search;
 
-    /// 0 el del sistema, 1 claro, 2 oscuro
-    public function poner-tema(cual: int) {
-        Palette.color-scheme = cual == 1 ? ColorScheme.light : cual == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    /// 0 the system's, 1 light, 2 dark
+    public function set-theme(which: int) {
+        Palette.color-scheme = which == 1 ? ColorScheme.light : which == 2 ? ColorScheme.dark : ColorScheme.unknown;
     }
 
     MenuBar {
         Menu {
-            title: Textos.t("file");
-            MenuItem { title: Textos.t("addNewLogin"); shortcut: @keys(Control + N); enabled: root.libre; activated => { Acciones.nueva(1); } }
+            title: Texts.t("file");
+            MenuItem { title: Texts.t("addNewLogin"); shortcut: @keys(Control + N); enabled: root.free; activated => { Actions.new(1); } }
             Menu {
-                title: Textos.t("addNewItem");
-                MenuItem { title: Textos.t("typeLogin"); shortcut: @keys(Control + Shift + L); enabled: root.libre; activated => { Acciones.nueva(1); } }
-                MenuItem { title: Textos.t("typeCard"); shortcut: @keys(Control + Shift + C); enabled: root.libre; activated => { Acciones.nueva(2); } }
-                MenuItem { title: Textos.t("typeIdentity"); shortcut: @keys(Control + Shift + I); enabled: root.libre; activated => { Acciones.nueva(3); } }
-                MenuItem { title: Textos.t("typeNote"); shortcut: @keys(Control + Shift + S); enabled: root.libre; activated => { Acciones.nueva(4); } }
-                MenuItem { title: Textos.t("typeSshKey"); shortcut: @keys(Control + Shift + K); enabled: root.libre; activated => { Acciones.nueva(5); } }
-                MenuItem { title: Textos.t("typeBankAccount"); enabled: root.libre; activated => { Acciones.nueva(6); } }
-                MenuItem { title: Textos.t("typeDriversLicense"); enabled: root.libre; activated => { Acciones.nueva(7); } }
-                MenuItem { title: Textos.t("typePassport"); enabled: root.libre; activated => { Acciones.nueva(8); } }
+                title: Texts.t("addNewItem");
+                MenuItem { title: Texts.t("typeLogin"); shortcut: @keys(Control + Shift + L); enabled: root.free; activated => { Actions.new(1); } }
+                MenuItem { title: Texts.t("typeCard"); shortcut: @keys(Control + Shift + C); enabled: root.free; activated => { Actions.new(2); } }
+                MenuItem { title: Texts.t("typeIdentity"); shortcut: @keys(Control + Shift + I); enabled: root.free; activated => { Actions.new(3); } }
+                MenuItem { title: Texts.t("typeNote"); shortcut: @keys(Control + Shift + S); enabled: root.free; activated => { Actions.new(4); } }
+                MenuItem { title: Texts.t("typeSshKey"); shortcut: @keys(Control + Shift + K); enabled: root.free; activated => { Actions.new(5); } }
+                MenuItem { title: Texts.t("typeBankAccount"); enabled: root.free; activated => { Actions.new(6); } }
+                MenuItem { title: Texts.t("typeDriversLicense"); enabled: root.free; activated => { Actions.new(7); } }
+                MenuItem { title: Texts.t("typePassport"); enabled: root.free; activated => { Actions.new(8); } }
             }
-            MenuItem { title: Textos.t("sendDeTexto"); enabled: root.libre && !Estado.sin-envios; activated => { Acciones.envio-nuevo(false); } }
-            MenuItem { title: Textos.t("sendDeArchivo"); enabled: root.libre && !Estado.sin-envios; activated => { Acciones.envio-nuevo(true); } }
-            MenuItem { title: Textos.t("newFolder"); enabled: root.libre; activated => { Acciones.carpeta-nueva(); } }
+            MenuItem { title: Texts.t("textSend"); enabled: root.free && !State.without-sends; activated => { Actions.send-new(false); } }
+            MenuItem { title: Texts.t("fileSend"); enabled: root.free && !State.without-sends; activated => { Actions.send-new(true); } }
+            MenuItem { title: Texts.t("newFolder"); enabled: root.free; activated => { Actions.folder-new(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("importData"); enabled: root.libre; activated => { Acciones.importar-abrir(); } }
-            MenuItem { title: Textos.t("exportarTitulo"); enabled: root.libre; activated => { Acciones.exportar-abrir(); } }
+            MenuItem { title: Texts.t("importData"); enabled: root.free; activated => { Actions.import-open(); } }
+            MenuItem { title: Texts.t("exportTitle"); enabled: root.free; activated => { Actions.export-open(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("syncNow"); enabled: root.libre; activated => { Acciones.sincronizar(); } }
+            MenuItem { title: Texts.t("syncNow"); enabled: root.free; activated => { Actions.sync(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("settings"); shortcut: @keys(Control + ","); enabled: Estado.dialogo == ""; activated => { Acciones.ver-ajustes(); } }
-            MenuItem { title: Textos.t("lockVault"); shortcut: @keys(Control + L); enabled: root.abierta; activated => { Acciones.bloquear(); } }
-            MenuItem { title: Textos.t("lockAllVaults"); enabled: Estado.cuentas.length > 1 && Estado.dialogo == ""; activated => { Acciones.bloquear-todas(); } }
-            MenuItem { title: Textos.t("logOut"); enabled: Estado.pantalla == "boveda" || Estado.pantalla == "bloqueo"; activated => { Acciones.cerrar-sesion(); } }
+            MenuItem { title: Texts.t("settings"); shortcut: @keys(Control + ","); enabled: State.dialog == ""; activated => { Actions.view-settings(); } }
+            MenuItem { title: Texts.t("lockVault"); shortcut: @keys(Control + L); enabled: root.unlocked; activated => { Actions.lock(); } }
+            MenuItem { title: Texts.t("lockAllVaults"); enabled: State.accounts.length > 1 && State.dialog == ""; activated => { Actions.lock-all(); } }
+            MenuItem { title: Texts.t("logOut"); enabled: State.screen == "vault" || State.screen == "locked"; activated => { Actions.log-out(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("salir"); activated => { Acciones.cerrar(); } }
+            MenuItem { title: Texts.t("exitApp"); activated => { Actions.close(); } }
         }
         Menu {
-            title: Textos.t("edit");
-            MenuItem { title: Textos.t("copyUsername"); shortcut: @keys(Control + U); enabled: root.libre && Estado.elegida != ""; activated => { Acciones.copiar-de(Estado.elegida, "usuario"); } }
-            MenuItem { title: Textos.t("copyPassword"); shortcut: @keys(Control + P); enabled: root.libre && Estado.elegida != ""; activated => { Acciones.copiar-de(Estado.elegida, "clave"); } }
-            MenuItem { title: Textos.t("copyVerificationCodeTotp"); shortcut: @keys(Control + T); enabled: root.libre && Estado.elegida != ""; activated => { Acciones.copiar-de(Estado.elegida, "totp"); } }
+            title: Texts.t("edit");
+            MenuItem { title: Texts.t("copyUsername"); shortcut: @keys(Control + U); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "user"); } }
+            MenuItem { title: Texts.t("copyPassword"); shortcut: @keys(Control + P); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "password"); } }
+            MenuItem { title: Texts.t("copyVerificationCodeTotp"); shortcut: @keys(Control + T); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "totp"); } }
         }
         Menu {
-            title: Textos.t("view");
-            MenuItem { title: Textos.t("searchVault"); shortcut: @keys(Control + F); enabled: root.libre; activated => { root.buscar(); } }
+            title: Texts.t("view");
+            MenuItem { title: Texts.t("searchVault"); shortcut: @keys(Control + F); enabled: root.free; activated => { root.search(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("generator"); shortcut: @keys(Control + G); enabled: root.libre; activated => { Acciones.generador("", ""); } }
-            MenuItem { title: Textos.t("generatorHistory"); enabled: root.libre; activated => { Acciones.ver-generadas(); } }
+            MenuItem { title: Texts.t("generator"); shortcut: @keys(Control + G); enabled: root.free; activated => { Actions.open-generator("", ""); } }
+            MenuItem { title: Texts.t("generatorHistory"); enabled: root.free; activated => { Actions.view-generated(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("zoomIn"); shortcut: @keys(Control + "="); activated => { Acciones.zoom(1); } }
-            MenuItem { title: Textos.t("zoomOut"); shortcut: @keys(Control + "-"); activated => { Acciones.zoom(-1); } }
-            MenuItem { title: Textos.t("resetZoom"); shortcut: @keys(Control + "0"); activated => { Acciones.zoom(0); } }
+            MenuItem { title: Texts.t("zoomIn"); shortcut: @keys(Control + "="); activated => { Actions.zoom(1); } }
+            MenuItem { title: Texts.t("zoomOut"); shortcut: @keys(Control + "-"); activated => { Actions.zoom(-1); } }
+            MenuItem { title: Texts.t("resetZoom"); shortcut: @keys(Control + "0"); activated => { Actions.zoom(0); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("toggleFullScreen"); shortcut: @keys(F11); activated => { Acciones.pantalla-completa(); } }
+            MenuItem { title: Texts.t("toggleFullScreen"); shortcut: @keys(F11); activated => { Actions.full-screen(); } }
         }
         Menu {
-            title: Textos.t("account");
+            title: Texts.t("account");
             Menu {
-                title: Textos.t("switchAccount");
-                for c in Estado.cuentas: MenuItem { title: c.correo + " (" + c.servidor + ")"; enabled: !c.activa && root.con-cuenta; activated => { Acciones.cuenta-cambiar(c.id); } }
+                title: Texts.t("switchAccount");
+                for c in State.accounts: MenuItem { title: c.email + " (" + c.server + ")"; enabled: !c.active && root.with-account; activated => { Actions.account-switch(c.id); } }
             }
-            MenuItem { title: Textos.t("addAccount"); enabled: root.con-cuenta; activated => { Acciones.cuenta-anadir(); } }
+            MenuItem { title: Texts.t("addAccount"); enabled: root.with-account; activated => { Actions.account-add(); } }
             MenuSeparator { }
-            MenuItem { title: Textos.t("fingerprintPhrase"); enabled: root.libre; activated => { Acciones.ver-huella(); } }
-            MenuItem { title: Textos.t("changeMasterPassword"); enabled: root.libre; activated => { Acciones.abrir-web("#/settings/security/password"); } }
-            MenuItem { title: Textos.t("twoStepLogin"); enabled: root.libre; activated => { Acciones.abrir-web("#/settings/security/two-factor"); } }
-            MenuItem { title: Textos.t("devices"); enabled: root.libre; activated => { Acciones.abrir-web("#/settings/security/device-management"); } }
+            MenuItem { title: Texts.t("fingerprintPhrase"); enabled: root.free; activated => { Actions.view-fingerprint(); } }
+            MenuItem { title: Texts.t("changeMasterPassword"); enabled: root.free; activated => { Actions.open-website("#/settings/security/password"); } }
+            MenuItem { title: Texts.t("twoStepLogin"); enabled: root.free; activated => { Actions.open-website("#/settings/security/two-factor"); } }
+            MenuItem { title: Texts.t("devices"); enabled: root.free; activated => { Actions.open-website("#/settings/security/device-management"); } }
         }
         Menu {
-            title: Textos.t("window");
-            MenuItem { title: Textos.t("minimize"); activated => { Acciones.minimizar(); } }
-            MenuItem { title: Textos.t("alwaysOnTop"); shortcut: @keys(Control + Shift + T); checkable: true; checked: Estado.encima; activated => { Estado.encima = !Estado.encima; } }
+            title: Texts.t("window");
+            MenuItem { title: Texts.t("minimize"); activated => { Actions.minimize(); } }
+            MenuItem { title: Texts.t("alwaysOnTop"); shortcut: @keys(Control + Shift + T); checkable: true; checked: State.always-on-top; activated => { State.always-on-top = !State.always-on-top; } }
         }
         Menu {
-            title: Textos.t("help");
-            MenuItem { title: Textos.t("acerca"); enabled: Estado.dialogo == ""; activated => { Estado.problema = ""; Estado.dialogo = "acerca"; } }
+            title: Texts.t("help");
+            MenuItem { title: Texts.t("aboutApp"); enabled: State.dialog == ""; activated => { State.problem = ""; State.dialog = "about"; } }
         }
     }
 
-    // Al cerrar un dialogo o cambiar de pantalla, el teclado vuelve a la ventana.
-    property <string> dialogo: Estado.dialogo;
-    changed dialogo => { if (root.dialogo == "" && root.abierta) { raiz.focus(); } }
-    property <string> panel: Estado.panel;
-    changed panel => { if (root.panel != "editar" && root.dialogo == "" && !raiz.has-focus && root.abierta) { raiz.recuperar(); } }
-    changed abierta => { if (root.abierta) { raiz.focus(); } }
+    // When a dialog closes or the screen changes, the keyboard goes back to the window.
+    property <string> dialog: State.dialog;
+    changed dialog => { if (root.dialog == "" && root.unlocked) { focus-root.focus(); } }
+    property <string> panel: State.panel;
+    changed panel => { if (root.panel != "edit" && root.dialog == "" && !focus-root.has-focus && root.unlocked) { focus-root.restore-focus(); } }
+    changed unlocked => { if (root.unlocked) { focus-root.focus(); } }
 
-    raiz := FocusScope {
+    focus-root := FocusScope {
         focus-on-click: false;
-        // Lo que se copia de un texto a la vista tambien se vacia solo.
+        // Text copied by hand from the window is also cleared from the clipboard.
         capture-key-pressed(e) => {
-            if (e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "c" || e.text == "x")) { Acciones.copiado-a-mano(); }
+            if (e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "c" || e.text == "x")) { Actions.copied-by-hand(); }
             reject
         }
-        function recuperar() { if (root.panel == "") { self.focus(); } }
+        function restore-focus() { if (root.panel == "") { self.focus(); } }
         key-pressed(e) => {
-            if (e.text == Key.Escape && Estado.panel != "" && Estado.dialogo == "") { Acciones.cerrar-panel(); return accept; }
+            if (e.text == Key.Escape && State.panel != "" && State.dialog == "") { Actions.close-panel(); return accept; }
             reject
         }
-        if Estado.pantalla == "cargando": Text { text: Textos.t("espera"); color: Tema.suave; }
-        if Estado.pantalla == "error": Text { width: parent.width - 80px; text: Estado.problema; color: Tema.peligro; font-size: 16px; wrap: word-wrap; horizontal-alignment: center; accessible-role: text; }
-        if Estado.pantalla == "entrar": PantallaEntrar { }
-        if Estado.pantalla == "codigo": PantallaCodigo { }
-        if Estado.pantalla == "permiso": PantallaPermiso { }
-        if Estado.pantalla == "navegador": PantallaNavegador { }
-        if Estado.pantalla == "clave": PantallaClave { }
-        if Estado.pantalla == "bloqueo": PantallaBloqueo { }
-        if Estado.pantalla == "boveda": boveda := PantallaBoveda {
-            property <int> pedida: root.pedidas;
-            changed pedida => { self.buscar(); }
+        if State.screen == "loading": Text { text: Texts.t("pleaseWait"); color: Theme.muted; }
+        if State.screen == "error": Text { width: parent.width - 80px; text: State.problem; color: Theme.danger; font-size: 16px; wrap: word-wrap; horizontal-alignment: center; accessible-role: text; }
+        if State.screen == "login": LoginScreen { }
+        if State.screen == "code": CodeScreen { }
+        if State.screen == "approval": ApprovalScreen { }
+        if State.screen == "browser": BrowserScreen { }
+        if State.screen == "password": PasswordScreen { }
+        if State.screen == "locked": LockScreen { }
+        if State.screen == "vault": vault := VaultScreen {
+            property <int> requested: root.search-requests;
+            changed requested => { self.search(); }
         }
-        if Estado.dialogo == "pregunta": DialogoPregunta { }
-        if Estado.dialogo == "clave": DialogoClave { }
-        if Estado.dialogo == "carpeta": DialogoCarpeta { }
-        if Estado.dialogo == "compartir": DialogoCompartir { }
-        if Estado.dialogo == "generador": DialogoGenerador { }
-        if Estado.dialogo == "generadas": DialogoLista { }
-        if Estado.dialogo == "antiguas": DialogoLista { antiguas: true; }
-        if Estado.dialogo == "ajustes": DialogoAjustes { }
-        if Estado.dialogo == "pin": DialogoPin { }
-        if Estado.dialogo == "clave-llave": DialogoClaveLlave { }
-        if Estado.dialogo == "huella": DialogoHuella { }
-        if Estado.dialogo == "solicitud": DialogoSolicitud { }
-        if Estado.dialogo == "acerca": DialogoAcerca { }
-        if Estado.dialogo == "exportar": DialogoExportar { }
-        if Estado.dialogo == "importar": DialogoImportar { }
-        if Estado.dialogo == "trabajando": DialogoTrabajando { }
-        if Estado.dialogo == "resultado": DialogoResultado { }
-        if Estado.aviso != "": Rectangle {
+        if State.dialog == "question": QuestionDialog { }
+        if State.dialog == "password": PasswordDialog { }
+        if State.dialog == "folder": FolderDialog { }
+        if State.dialog == "share": ShareDialog { }
+        if State.dialog == "generator": GeneratorDialog { }
+        if State.dialog == "generator-history": ListDialog { }
+        if State.dialog == "password-history": ListDialog { password-history: true; }
+        if State.dialog == "settings": SettingsDialog { }
+        if State.dialog == "pin": PinDialog { }
+        if State.dialog == "key-password": KeyPasswordDialog { }
+        if State.dialog == "fingerprint": FingerprintDialog { }
+        if State.dialog == "login-request": LoginRequestDialog { }
+        if State.dialog == "about": AboutDialog { }
+        if State.dialog == "export-vault": ExportDialog { }
+        if State.dialog == "import": ImportDialog { }
+        if State.dialog == "working": WorkingDialog { }
+        if State.dialog == "outcome": ResultDialog { }
+        if State.notice != "": Rectangle {
             y: root.height - 90px;
             height: 44px;
-            width: min(root.width - 40px, texto-aviso.preferred-width + 72px);
+            width: min(root.width - 40px, notice-text.preferred-width + 72px);
             border-radius: 22px;
-            background: Tema.texto;
+            background: Theme.text;
             accessible-role: text;
-            accessible-label: Estado.aviso;
+            accessible-label: State.notice;
             accessible-live-region: polite;
             HorizontalLayout {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 10px;
-                VerticalLayout { alignment: center; Icono { source: @image-url("iconos/bien.svg"); color: Tema.fondo; } }
-                texto-aviso := Text { text: Estado.aviso; color: Tema.fondo; vertical-alignment: center; overflow: elide; accessible-role: none; }
+                VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/check.svg"); color: Theme.background; } }
+                notice-text := Text { text: State.notice; color: Theme.background; vertical-alignment: center; overflow: elide; accessible-role: none; }
             }
         }
     }
-    property <int> pedidas;
-    buscar => { root.pedidas += 1; }
+    property <int> search-requests;
+    search => { root.search-requests += 1; }
 }

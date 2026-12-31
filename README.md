@@ -1,9 +1,9 @@
-<p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
+<p align="center"><img src="assets/bitoxide-icon.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
 <p align="center">A native desktop client for Bitwarden accounts on Windows, Linux and macOS, written in Rust.<br>No Electron, no web view, one file.</p>
 <p align="center"><a href="https://roypara.com/bitoxide/">Website</a> · <b>English</b> · <a href="README.es.md">Español</a></p>
 
-![The vault in Bitoxide, light theme](docs/captura-claro.png)
+![The vault in Bitoxide, light theme](website/screenshot-light.png)
 
 > [!IMPORTANT]
 > Bitoxide is **unofficial**. It is not made, endorsed or supported by Bitwarden Inc.
@@ -71,7 +71,7 @@ What changes from one system to another:
 - Optional screen capture blocking.
 - Light and dark themes, 62 languages and screen reader support.
 
-![Bitoxide, dark theme](docs/captura-oscuro.png)
+![Bitoxide, dark theme](website/screenshot-dark.png)
 
 ## Install
 
@@ -167,7 +167,7 @@ Your data is in `%LOCALAPPDATA%\Bitoxide` on Windows, `~/.local/share/Bitoxide` 
 - On Linux, Bitoxide locks after a period without use on GNOME, KDE and any X11 desktop. On other Wayland desktops it only counts the time since you last touched its window.
 - Not tried yet against the real thing: Duo, a physical security key, the alias services, and unlocking the extension in Edge and Firefox. Many features have only been tested against Vaultwarden.
 
-The full list, with the reason for each one, is in [PLAN.md](PLAN.md) (in Spanish).
+The full list, with the reason for each one, is in [docs/design.md](docs/design.md).
 
 ## Build
 
@@ -182,13 +182,13 @@ cd app
 cargo build --release
 ```
 
-The program is `app/target/release/app` (`app.exe` on Windows). To prepare the downloads:
+The program is `app/target/release/bitoxide` (`bitoxide.exe` on Windows). To prepare the downloads, which end up in `dist/`:
 
 | System | Command |
 |---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File publicar.ps1` |
-| Linux | `paquetes/linux/hacer.sh` (also needs `squashfs-tools`) |
-| macOS | `paquetes/mac/hacer.sh` |
+| Windows | `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1` |
+| Linux | `packaging/linux/build.sh` (also needs `squashfs-tools`) |
+| macOS | `packaging/macos/build.sh` |
 
 ## Tests
 
@@ -197,20 +197,22 @@ cd app
 cargo test
 ```
 
-That runs the tests that need no server. The rest use local Vaultwarden servers in Linux or WSL and made-up accounts: see [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) and [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
+That runs the tests that need no server. The rest use local Vaultwarden servers in Linux or WSL and made-up accounts: see [core/tests/README.md](core/tests/README.md) and [app/tests/README.md](app/tests/README.md).
 
 ## How it is organised
 
 | Folder | Contents |
 |---|---|
-| `nucleo/` | The core: account, encrypted vault, sync, browser bridge and SSH agent. The only part that handles secrets |
+| `core/` | The core: account, encrypted vault, sync, browser bridge and SSH agent. The only part that handles secrets |
 | `app/` | The window, made with [Slint](https://slint.dev), and everything that is specific to each system |
-| `paquetes/` | How the Linux and macOS downloads are made |
-| `arte/` | Logo |
-| `docs/` | Screenshots and the website. The copy at roypara.com/bitoxide lives in the [roypara.com](https://github.com/crazyro6/roypara.com) repository |
-| `fase0/`, `fase0-ui/` | The first prototypes. They are not part of the program |
+| `packaging/` | How the downloads for each system are made |
+| `assets/` | Logo |
+| `docs/` | [How it is designed](docs/design.md): rules, decisions and what is missing |
+| `website/` | The website and the screenshots. The copy at roypara.com/bitoxide lives in the [roypara.com](https://github.com/crazyro6/roypara.com) repository |
 
-The code, its comments and the internal documents are in Spanish. Issues and pull requests are welcome in English or Spanish. Use made-up data only, and never paste a real password, key or vault export.
+## Contributing
+
+Issues and pull requests are welcome, in English or Spanish. Code, comments and commit messages are in English. Read the [security rules](docs/design.md#security-rules) first, and before opening a pull request run `cargo fmt`, `cargo clippy --all-targets` and `cargo test` in the folder you changed. Use made-up data only, and never paste a real password, key or vault export.
 
 ## Licence
 

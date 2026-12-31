@@ -1,0 +1,185 @@
+import { Theme, Texts, Icons, SiteIcons } from "theme.slint";
+import { State } from "state.slint";
+
+export component AppIcon inherits Image {
+    in property <color> color: Theme.muted;
+    width: 18px;
+    height: 18px;
+    colorize: color;
+    accessible-role: none;
+}
+
+component Clickable inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> ticked;
+    in property <bool> tickable;
+    out property <bool> hovered: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    out property <bool> has-focus: focused.has-focus;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-checkable: tickable;
+    accessible-checked: ticked;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    border-radius: 6px;
+    forward-focus: focused;
+    focused := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    @children
+    if focused.has-focus: Rectangle {
+        x: -2px; y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+        border-radius: root.border-radius + 2px;
+        border-width: 2px;
+        border-color: Theme.brand;
+    }
+}
+
+export component AppButton inherits Clickable {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> flat;
+    property <color> ink: primary ? #ffffff : danger ? Theme.danger : Theme.brand;
+    label: text;
+    min-height: 36px;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    opacity: root.enabled ? 1 : 0.5;
+    background: primary ? (root.hovered ? Theme.brand-background.darker(15%) : Theme.brand-background) : root.hovered ? Theme.hovered : transparent;
+    border-width: primary || flat ? 0px : 1px;
+    border-color: ink;
+    border-radius: 18px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            AppIcon { source: root.icon; color: root.ink; width: 16px; height: 16px; }
+        }
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-weight: 600;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+/// The icon of a site, or that of the item type while there is none.
+export component SiteIcon inherits Rectangle {
+    in property <string> site;
+    in property <string> item-type;
+    in property <length> side: 22px;
+    property <image> site-image: State.setting-icons && root.site != "" ? SiteIcons.icon(root.site, State.icons-arrived) : @image-url("");
+    width: root.side;
+    height: root.side;
+    if site-image.width > 0: Image { source: site-image; width: root.side; height: root.side; image-fit: contain; accessible-role: none; }
+    if site-image.width == 0: AppIcon { source: Icons.named(root.item-type); color: Theme.brand; width: root.side; height: root.side; }
+}
+
+export component IconButton inherits Clickable {
+    in property <image> icon;
+    in property <color> tint: Theme.muted;
+    width: 32px;
+    height: 32px;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.hovered ? Theme.hovered : transparent;
+    AppIcon { source: root.icon; color: root.hovered ? Theme.brand : root.tint; }
+    if root.hovered: Rectangle {
+        // The button's name, shown on hover.
+        y: root.height + 2px;
+        x: min(0px, root.width - self.width);
+        width: tip-text.preferred-width + 12px;
+        height: 22px;
+        background: Theme.text;
+        border-radius: 4px;
+        tip-text := Text { text: root.label; color: Theme.background; font-size: 11px; accessible-role: none; }
+    }
+}
+
+export component CardBox inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.border-line;
+    border-radius: 10px;
+}
+
+export component Title inherits Text {
+    font-size: 15px;
+    font-weight: 600;
+    color: Theme.text;
+    wrap: word-wrap;
+    accessible-role: text;
+}
+
+export component AppLabel inherits Text {
+    font-size: 12px;
+    color: Theme.muted;
+    overflow: elide;
+}
+
+/// An error message. Screen readers read it when it appears.
+export component ProblemBox inherits Rectangle {
+    in property <string> text;
+    visible: text != "";
+    height: text == "" ? 0px : row.preferred-height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    accessible-live-region: assertive;
+    row := HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/warning.svg"); color: Theme.danger; } }
+        Text { text: root.text; color: Theme.danger; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+    }
+}
+
+export component NavButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> current;
+    callback clicked;
+    height: 38px;
+    border-radius: 8px;
+    background: current ? Theme.chosen : touch.has-hover ? Theme.hovered : transparent;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-checked: current;
+    accessible-action-default => { root.clicked(); }
+    border-width: focused.has-focus ? 2px : 0px;
+    border-color: Theme.brand;
+    focused := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; AppIcon { source: root.icon; color: root.current ? Theme.brand : Theme.muted; } }
+        Text { text: root.text; color: root.current ? Theme.brand : Theme.text; font-weight: root.current ? 600 : 400; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+    }
+}

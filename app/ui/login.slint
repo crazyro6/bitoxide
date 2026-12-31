@@ -1,0 +1,260 @@
+import { LineEdit, ComboBox, CheckBox, ScrollView, Spinner } from "std-widgets.slint";
+import { Theme, Texts } from "theme.slint";
+import { AppButton, CardBox, AppLabel, ProblemBox, AppIcon } from "common.slint";
+import { State, Actions } from "state.slint";
+import { AccountMenu } from "accounts.slint";
+
+component Frame inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    background: Theme.alternate;
+    // With a small window it can scroll down.
+    scroll := ScrollView {
+        VerticalLayout {
+            width: scroll.visible-width;
+            min-height: scroll.visible-height;
+            alignment: center;
+            padding: 24px;
+            spacing: 16px;
+            HorizontalLayout { alignment: center; Image { source: @image-url("icons/logo.svg"); width: 56px; height: 56px; accessible-role: none; } }
+            Text { text: root.title; font-size: 22px; font-weight: 700; color: Theme.text; horizontal-alignment: center; wrap: word-wrap; accessible-role: text; }
+            if root.detail != "": Text { text: root.detail; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: center;
+                CardBox {
+                    width: min(440px, root.width - 48px);
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+                        @children
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Password inherits VerticalLayout {
+    in property <string> label: Texts.t("masterPass");
+    in-out property <string> text <=> field.text;
+    in property <bool> enabled: true;
+    in property <string> reveal-label: Texts.t("showPassword");
+    callback accepted;
+    spacing: 4px;
+    public function focus-field() { field.focus(); }
+    AppLabel { text: root.label; }
+    HorizontalLayout {
+        spacing: 4px;
+        field := LineEdit {
+            enabled: root.enabled;
+            input-type: view.checked ? InputType.text : InputType.password;
+            accessible-label: root.label;
+            accepted => { root.accepted(); }
+        }
+    }
+    view := CheckBox { text: root.reveal-label; }
+}
+
+export component LoginScreen inherits Frame {
+    title: Texts.t("loginTitle");
+    property <bool> official: State.server-choice < 2;
+    function submit() {
+        if (!State.busy) { Actions.log-in(user-field.text, secret.text, password.text); }
+    }
+    // What was typed does not stay on screen when it is no longer needed.
+    init => { user-field.focus(); }
+
+    AppLabel { text: Texts.t("server"); }
+    server-box := ComboBox {
+        model: ["bitwarden.com", "bitwarden.eu", Texts.t("ownServer")];
+        current-index <=> State.server-choice;
+        accessible-label: Texts.t("server");
+        selected => { State.log-in-with = State.server-choice < 2 ? 1 : 0; State.problem = ""; }
+    }
+    if !root.official: VerticalLayout {
+        spacing: 4px;
+        AppLabel { text: Texts.t("selfHostBaseUrl"); }
+        LineEdit {
+            text <=> State.address;
+            placeholder-text: "https://vault.example.com";
+            accessible-label: Texts.t("selfHostBaseUrl");
+        }
+    }
+    if root.official && State.log-in-with == 1: Text {
+        text: Texts.t("whyApiKey");
+        color: Theme.muted;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+    AppLabel { text: State.log-in-with == 1 ? "client_id" : Texts.t("emailAddress"); }
+    user-field := LineEdit {
+        text: State.log-in-with == 1 ? "" : State.email;
+        placeholder-text: State.log-in-with == 1 ? "user.xxxxxxxx-xxxx" : "";
+        accessible-label: State.log-in-with == 1 ? "client_id" : Texts.t("emailAddress");
+        accepted => { if (State.log-in-with == 1) { secret.focus(); } else { password.focus-field(); } }
+    }
+    VerticalLayout {
+        visible: State.log-in-with == 1;
+        height: State.log-in-with == 1 ? self.preferred-height : 0px;
+        spacing: 4px;
+        AppLabel { text: "client_secret"; }
+        secret := LineEdit {
+            input-type: InputType.password;
+            accessible-label: "client_secret";
+            enabled: State.log-in-with == 1;
+            accepted => { password.focus-field(); }
+        }
+    }
+    password := Password { accepted => { root.submit(); } }
+    ProblemBox { text: State.problem; }
+    AppButton {
+        text: State.busy ? Texts.t("pleaseWait") : Texts.t("logIn");
+        primary: true;
+        enabled: !State.busy;
+        clicked => { root.submit(); }
+    }
+    if State.log-in-with == 0: AppButton {
+        text: Texts.t("logInWithAnotherDevice");
+        enabled: !State.busy;
+        clicked => { Actions.request-approval(user-field.text); }
+    }
+    if State.log-in-with == 0: AppButton {
+        text: Texts.t("useSingleSignOn");
+        enabled: !State.busy;
+        clicked => { Actions.use-sso(user-field.text); }
+    }
+    AppButton {
+        text: State.log-in-with == 1 ? Texts.t("usePassword") : Texts.t("useApiKey");
+        flat: true;
+        enabled: !State.busy;
+        clicked => { State.log-in-with = State.log-in-with == 1 ? 0 : 1; State.problem = ""; user-field.text = ""; }
+    }
+    if State.log-in-with == 1 && root.official: AppButton {
+        text: Texts.t("whereApiKey");
+        flat: true;
+        icon: @image-url("icons/open.svg");
+        clicked => { Actions.open-website("#/settings/security/security-keys"); }
+    }
+    if State.accounts.length > 0: AppButton { text: Texts.t("cancel"); flat: true; enabled: !State.busy; clicked => { Actions.account-back(); } }
+}
+
+export component CodeScreen inherits Frame {
+    title: Texts.t("confirmIdentity");
+    property <bool> remember;
+    property <bool> without-code: State.method-security-key || State.method-duo;
+    function submit() {
+        if (State.busy) { return; }
+        if (State.method-duo) { Actions.use-duo(root.remember); } else if (State.method-security-key) { Actions.use-security-key(root.remember && !State.method-recovery); } else { Actions.submit-code(code.text, root.remember && !State.method-recovery); }
+    }
+    init => { code.focus(); }
+    if State.methods.length > 1: ComboBox {
+        model: State.methods;
+        current-index <=> State.method;
+        accessible-label: Texts.t("selectTwoStepLoginMethod");
+        selected => { Actions.send-email(); }
+    }
+    if State.methods.length == 1: Text { text: State.methods[0]; color: Theme.text; font-weight: 600; wrap: word-wrap; }
+    if State.method-recovery: Text { text: Texts.t("recoveryHelp"); color: Theme.text; wrap: word-wrap; accessible-role: text; }
+    if State.method-security-key: Text { text: Texts.t("securityKeyHelp"); color: Theme.text; wrap: word-wrap; accessible-role: text; }
+    if State.method-duo: Text { text: Texts.t("duoHelp"); color: Theme.text; wrap: word-wrap; accessible-role: text; }
+    VerticalLayout {
+        visible: !root.without-code;
+        height: root.without-code ? 0px : self.preferred-height;
+        spacing: 4px;
+        AppLabel { text: Texts.t("verificationCode"); }
+        code := LineEdit { enabled: !root.without-code; accessible-label: Texts.t("verificationCode"); accepted => { root.submit(); } }
+    }
+    if !State.method-recovery: CheckBox { text: Texts.t("rememberDevice"); checked <=> root.remember; }
+    ProblemBox { text: State.problem; }
+    AppButton { text: State.method-duo ? Texts.t("duoOpen") : State.method-security-key ? Texts.t("useSecurityKey") : Texts.t("continueLoggingIn"); primary: true; enabled: !State.busy; clicked => { root.submit(); } }
+    if State.method-email: AppButton { text: Texts.t("resendCode"); enabled: !State.busy; clicked => { Actions.send-email(); } }
+    AppButton { text: Texts.t("cancel"); flat: true; clicked => { Actions.go-back(); } }
+}
+
+export component ApprovalScreen inherits Frame {
+    title: Texts.t("logInRequestSent");
+    detail: Texts.t("approvalHelp");
+    AppLabel { text: Texts.t("fingerprintPhrase"); }
+    TextInput {
+        text: State.fingerprint;
+        read-only: true;
+        wrap: word-wrap;
+        font-family: Theme.mono;
+        font-size: 15px;
+        color: Theme.text;
+        accessible-role: text;
+        accessible-label: State.fingerprint;
+    }
+    HorizontalLayout { alignment: center; Spinner { indeterminate: State.problem == ""; } }
+    ProblemBox { text: State.problem; }
+    AppButton { text: Texts.t("cancelRequest"); clicked => { Actions.go-back(); } }
+}
+
+/// It carries on in the browser.
+export component BrowserScreen inherits Frame {
+    title: Texts.t("continueInBrowser");
+    detail: Texts.t("browserHelp");
+    HorizontalLayout { alignment: center; Spinner { indeterminate: State.problem == ""; } }
+    ProblemBox { text: State.problem; }
+    if State.problem == "": AppButton { text: Texts.t("openAgain"); icon: @image-url("icons/open.svg"); clicked => { Actions.open-browser(); } }
+    AppButton { text: Texts.t("cancel"); flat: true; clicked => { Actions.go-back(); } }
+}
+
+/// The user is signed in; the vault still has to be unlocked.
+export component PasswordScreen inherits Frame {
+    title: Texts.t("masterPass");
+    detail: Texts.t("passwordAfterSso");
+    function open() {
+        if (!State.busy) { Actions.open-with-password(password.text); }
+    }
+    init => { password.focus-field(); }
+    password := Password { accepted => { root.open(); } }
+    ProblemBox { text: State.problem; }
+    AppButton { text: State.busy ? Texts.t("pleaseWait") : Texts.t("unlock"); primary: true; enabled: !State.busy; clicked => { root.open(); } }
+    AppButton { text: Texts.t("cancel"); flat: true; enabled: !State.busy; clicked => { Actions.go-back(); } }
+}
+
+component UnlockByTyping inherits VerticalLayout {
+    in property <bool> pin;
+    spacing: 14px;
+    function open() {
+        if (State.busy) { return; }
+        if (root.pin) {
+            Actions.unlock-with-pin(password.text);
+            password.text = "";
+        } else {
+            Actions.unlock(password.text);
+        }
+    }
+    init => { password.focus-field(); }
+    password := Password {
+        label: root.pin ? Texts.t("pin") : Texts.t("masterPass");
+        reveal-label: root.pin ? Texts.t("showPin") : Texts.t("showPassword");
+        accepted => { root.open(); }
+    }
+    ProblemBox { text: State.problem; }
+    AppButton { text: State.busy ? Texts.t("pleaseWait") : Texts.t("unlock"); primary: true; enabled: !State.busy; clicked => { root.open(); } }
+}
+
+component UnlockWithHello inherits VerticalLayout {
+    spacing: 14px;
+    init => { button.focus(); }
+    ProblemBox { text: State.problem; }
+    button := AppButton { text: State.busy ? Texts.t("pleaseWait") : Texts.t("unlockWithWindowsHello"); primary: true; enabled: !State.busy; clicked => { Actions.unlock-with-hello(); } }
+}
+
+export component LockScreen inherits Frame {
+    title: Texts.t("vaultLocked");
+    function unlock-using(method: string) {
+        State.problem = "";
+        State.unlock-method = method;
+    }
+    AccountMenu { }
+    if State.unlock-method == "password": UnlockByTyping { }
+    if State.unlock-method == "pin": UnlockByTyping { pin: true; }
+    if State.unlock-method == "hello": UnlockWithHello { }
+    if State.hello-available && State.unlock-method != "hello": AppButton { text: Texts.t("unlockWithWindowsHello"); enabled: !State.busy; clicked => { root.unlock-using("hello"); Actions.unlock-with-hello(); } }
+    if State.pin-available && State.unlock-method != "pin": AppButton { text: Texts.t("unlockWithPin"); enabled: !State.busy; clicked => { root.unlock-using("pin"); } }
+    if State.unlock-method != "password": AppButton { text: Texts.t("unlockWithMasterPassword"); enabled: !State.busy; clicked => { root.unlock-using("password"); } }
+    AppButton { text: Texts.t("logOut"); flat: true; enabled: !State.busy; clicked => { Actions.log-out(); } }
+}

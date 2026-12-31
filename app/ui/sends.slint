@@ -1,0 +1,226 @@
+import { LineEdit, TextEdit, ComboBox, CheckBox, ListView } from "std-widgets.slint";
+import { Theme, Texts } from "theme.slint";
+import { AppButton, IconButton, CardBox, AppLabel, Title, AppIcon, ProblemBox, NavButton } from "common.slint";
+import { State, Actions, SendRow } from "state.slint";
+
+component Row inherits Rectangle {
+    in property <SendRow> send-item;
+    in property <bool> selected;
+    height: 60px;
+    background: selected ? Theme.chosen : touch.has-hover || focused.has-focus ? Theme.hovered : transparent;
+    accessible-role: list-item;
+    accessible-label: send-item.name + ", " + send-item.detail;
+    accessible-item-selectable: true;
+    accessible-item-selected: selected;
+    accessible-action-default => { Actions.send-view(root.send-item.id); }
+    focused := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { Actions.send-view(root.send-item.id); return accept; }
+            if (e.text == Key.Delete) { Actions.send-delete(root.send-item.id); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Actions.send-view(root.send-item.id); } }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; AppIcon { source: root.send-item.is-file ? @image-url("icons/attachment.svg") : @image-url("icons/note.svg"); color: Theme.brand; width: 22px; height: 22px; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.send-item.name; color: Theme.text; font-weight: 600; overflow: elide; accessible-role: none; }
+            Text { text: root.send-item.detail; color: Theme.muted; font-size: 12px; overflow: elide; accessible-role: none; }
+        }
+        VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/copy.svg"); label: Texts.t("copyLink"); clicked => { Actions.send-copy(root.send-item.id); } } }
+        VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/trash.svg"); label: Texts.t("deleteSend"); clicked => { Actions.send-delete(root.send-item.id); } } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-line; }
+}
+
+component NewSendButton inherits Rectangle {
+    AppButton { text: Texts.t("createSend"); icon: @image-url("icons/plus.svg"); primary: true; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: root.width - 220px;
+        y: root.height + 4px;
+        width: 220px;
+        CardBox {
+            VerticalLayout {
+                padding: 6px;
+                NavButton { text: Texts.t("sendTypeText"); icon: @image-url("icons/note.svg"); clicked => { menu.close(); Actions.send-new(false); } }
+                NavButton { text: Texts.t("sendTypeFile"); icon: @image-url("icons/attachment.svg"); clicked => { menu.close(); Actions.send-new(true); } }
+            }
+        }
+    }
+}
+
+export component SendList inherits VerticalLayout {
+    public function search() { search-box.focus(); search-box.select-all(); }
+    padding: 20px;
+    padding-bottom: 8px;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: "Send"; font-size: 22px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; }
+        IconButton { icon: @image-url("icons/sync.svg"); label: Texts.t("syncNow"); clicked => { Actions.sync(); } }
+        NewSendButton { }
+    }
+    search-box := LineEdit {
+        text <=> State.sends-text;
+        placeholder-text: Texts.t("searchSends");
+        accessible-label: Texts.t("searchSends");
+        edited => { Actions.filter-sends(); }
+    }
+    if State.unknown-sends > 0: Text { text: Texts.t("notUnderstood") + " " + State.unknown-sends; color: Theme.notice; wrap: word-wrap; }
+    ProblemBox { text: State.panel == "" && State.dialog == "" ? State.problem : ""; }
+    if State.sends.length == 0: VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        vertical-stretch: 1;
+        Text { text: State.sends-text != "" ? Texts.t("noItemsInList") : Texts.t("sendsTitleNoItems"); color: Theme.text; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+        if State.sends-text == "": Text { text: Texts.t("sendsBodyNoItems"); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+    }
+    if State.sends.length > 0: ListView {
+        vertical-stretch: 1;
+        for e in State.sends: Row { send-item: e; selected: e.id == State.selected; }
+    }
+    HorizontalLayout {
+        AppLabel { text: Texts.t("items") + ": " + State.sends.length; horizontal-stretch: 1; }
+        AppLabel { text: State.synced; }
+    }
+}
+
+export component SendForm inherits VerticalLayout {
+    spacing: 16px;
+    padding: 20px;
+    alignment: start;
+    property <bool> new: State.send-link == "";
+    property <bool> locked: State.send-read-only != "";
+    if root.locked: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/lock.svg"); color: Theme.notice; } }
+        Text { text: State.send-read-only; color: Theme.notice; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    if !root.new: VerticalLayout {
+        spacing: 6px;
+        Title { text: Texts.t("sendLink"); }
+        CardBox {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                TextInput {
+                    text: State.send-link;
+                    read-only: true;
+                    single-line: false;
+                    wrap: char-wrap;
+                    color: Theme.text;
+                    selection-background-color: Theme.brand-background;
+                    font-size: 12px;
+                    accessible-role: text;
+                    accessible-label: Texts.t("sendLink");
+                    accessible-value: State.send-link;
+                }
+                AppButton { text: Texts.t("copyLink"); icon: @image-url("icons/copy.svg"); clicked => { Actions.send-copy(State.selected); } }
+                Text { text: State.send-protected == 2 ? Texts.t("linkWithPassword") : State.send-protected == 1 ? Texts.t("linkWithEmail") : Texts.t("linkHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Title { text: Texts.t("sendDetails"); }
+        CardBox {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("name"); }
+                    LineEdit { text <=> State.send-name; accessible-label: Texts.t("name"); init => { if (root.new) { self.focus(); } } accepted => { Actions.send-save(); } }
+                }
+                if !State.send-is-file: VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("sendText"); }
+                    TextEdit { height: 130px; text <=> State.send-text; accessible-label: Texts.t("sendText"); }
+                    CheckBox { text: Texts.t("hideTextByDefault"); checked <=> State.send-text-hidden; }
+                }
+                if State.send-is-file: VerticalLayout {
+                    spacing: 8px;
+                    AppLabel { text: Texts.t("fileToShare"); }
+                    Text { text: State.send-file-name == "" ? Texts.t("noFileChosen") : State.send-file-name; color: Theme.text; wrap: char-wrap; accessible-role: text; }
+                    if root.new: HorizontalLayout { alignment: start; AppButton { text: Texts.t("chooseFile"); icon: @image-url("icons/attachment.svg"); clicked => { Actions.send-choose-file(); } } }
+                    if root.new: AppLabel { text: Texts.t("maxFileSize"); }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("deletionDate"); }
+                    ComboBox { model: State.send-deletion-choices; current-index <=> State.send-deletion-choice; accessible-label: Texts.t("deletionDate"); }
+                    Text { text: Texts.t("deletionDateDescV2"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Title { text: Texts.t("whoCanView"); }
+        CardBox {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                ComboBox {
+                    model: [Texts.t("noAuth"), Texts.t("specificPeople"), Texts.t("anyOneWithPassword")];
+                    current-index <=> State.send-who;
+                    // To change it, remove the current password or emails first.
+                    enabled: State.send-protected == 0;
+                    accessible-label: Texts.t("whoCanView");
+                }
+                if State.send-who == 1: VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("emails"); }
+                    LineEdit { text <=> State.send-emails; accessible-label: Texts.t("emails"); }
+                    Text { text: Texts.t("enterMultipleEmailsSeparatedByComma") + " " + Texts.t("emailVerificationDesc"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+                if State.send-who == 2 && State.send-protected != 2: VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("password"); }
+                    HorizontalLayout {
+                        spacing: 2px;
+                        LineEdit { text <=> State.send-password; input-type: view.ticked ? InputType.text : InputType.password; accessible-label: Texts.t("password"); horizontal-stretch: 1; }
+                        view := IconButton { icon: self.ticked ? @image-url("icons/hide.svg") : @image-url("icons/view.svg"); label: Texts.t("toggleVisibility"); tickable: true; clicked => { self.ticked = !self.ticked; } }
+                        IconButton { icon: @image-url("icons/generate.svg"); label: Texts.t("generatePassword"); clicked => { Actions.open-generator("password", "send.password"); } }
+                        IconButton { icon: @image-url("icons/copy.svg"); label: Texts.t("copyPassword"); enabled: State.send-password != ""; clicked => { Actions.copy-text(State.send-password); } }
+                    }
+                    Text { text: Texts.t("sendPasswordHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+                if State.send-protected != 0 && !root.locked: HorizontalLayout {
+                    alignment: start;
+                    AppButton { text: State.send-protected == 2 ? Texts.t("removePassword") : Texts.t("removeEmails"); danger: true; enabled: !State.busy; clicked => { Actions.send-open-to-everyone(); } }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Title { text: Texts.t("additionalOptions"); }
+        CardBox {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("limitSendViews"); }
+                    LineEdit { text <=> State.send-max-views; accessible-label: Texts.t("limitSendViews"); placeholder-text: Texts.t("noLimit"); }
+                    Text { text: Texts.t("limitSendViewsHint") + (root.new ? "" : " " + Texts.t("alreadySeen") + " " + State.send-views); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+                CheckBox { text: Texts.t("hideMyEmail"); enabled: !State.send-with-email; checked <=> State.send-hide-email; }
+                VerticalLayout {
+                    spacing: 4px;
+                    AppLabel { text: Texts.t("privateNote"); }
+                    TextEdit { height: 80px; text <=> State.send-note; accessible-label: Texts.t("privateNote"); }
+                    Text { text: Texts.t("privateNoteHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

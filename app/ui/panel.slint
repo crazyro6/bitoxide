@@ -1,13 +1,13 @@
 import { LineEdit, TextEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
-import { Tema, Textos } from "tema.slint";
-import { Boton, BotonIcono, Tarjeta, Etiqueta, Titulo, Icono, IconoSitio, Problema } from "comun.slint";
-import { Estado, Acciones, Dato, Campo, Adjunto } from "estado.slint";
-import { FormularioEnvio } from "envios.slint";
+import { Theme, Texts } from "theme.slint";
+import { AppButton, IconButton, CardBox, AppLabel, Title, AppIcon, SiteIcon, ProblemBox } from "common.slint";
+import { State, Actions, Detail, FormField, Attachment } from "state.slint";
+import { SendForm } from "sends.slint";
 
-component FilaDato inherits VerticalLayout {
-    in property <Dato> dato;
-    in property <bool> ultima;
-    property <bool> tapado: (dato.clase == 1) && !dato.visible;
+component DetailRow inherits VerticalLayout {
+    in property <Detail> datum;
+    in property <bool> last;
+    property <bool> masked: (datum.kind == 1) && !datum.visible;
     HorizontalLayout {
         padding: 12px;
         padding-right: 8px;
@@ -16,69 +16,69 @@ component FilaDato inherits VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
             spacing: 3px;
-            Etiqueta { text: root.dato.etiqueta; accessible-role: none; }
-            if root.dato.clase != 3: TextInput {
-                text: root.tapado ? "••••••••" : root.dato.valor;
+            AppLabel { text: root.datum.label; accessible-role: none; }
+            if root.datum.kind != 3: TextInput {
+                text: root.masked ? "••••••••" : root.datum.value;
                 read-only: true;
                 single-line: false;
                 wrap: char-wrap;
-                color: Tema.texto;
-                selection-background-color: Tema.marca-fondo;
-                font-family: root.dato.clase == 1 ? Tema.mono : "";
+                color: Theme.text;
+                selection-background-color: Theme.brand-background;
+                font-family: root.datum.kind == 1 ? Theme.mono : "";
                 accessible-role: text;
-                accessible-label: root.dato.etiqueta;
-                accessible-value: root.tapado ? "" : root.dato.valor;
+                accessible-label: root.datum.label;
+                accessible-value: root.masked ? "" : root.datum.value;
             }
-            if root.dato.clase == 3: HorizontalLayout {
+            if root.datum.kind == 3: HorizontalLayout {
                 spacing: 12px;
                 Text {
-                    text: Estado.codigo;
-                    font-family: Tema.mono;
+                    text: State.code;
+                    font-family: Theme.mono;
                     font-size: 20px;
                     font-weight: 600;
-                    color: Estado.codigo-quedan <= 7 ? Tema.peligro : Tema.texto;
+                    color: State.code-seconds-left <= 7 ? Theme.danger : Theme.text;
                     accessible-role: text;
-                    accessible-label: root.dato.etiqueta;
-                    accessible-value: Estado.codigo;
+                    accessible-label: root.datum.label;
+                    accessible-value: State.code;
                 }
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
                         width: 90px; height: 4px; border-radius: 2px;
-                        background: Tema.borde;
-                        Rectangle { x: 0px; width: parent.width * Estado.codigo-parte; height: 100%; border-radius: 2px; background: Estado.codigo-quedan <= 7 ? Tema.peligro : Tema.marca; }
+                        background: Theme.border-line;
+                        Rectangle { x: 0px; width: parent.width * State.code-fraction; height: 100%; border-radius: 2px; background: State.code-seconds-left <= 7 ? Theme.danger : Theme.brand; }
                     }
                 }
-                Text { text: Estado.codigo-quedan + " s"; color: Tema.suave; vertical-alignment: center; accessible-role: none; }
+                Text { text: State.code-seconds-left + " s"; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
                 Rectangle { }
             }
         }
-        if root.dato.clase == 1: VerticalLayout { alignment: center; BotonIcono {
-            icono: root.dato.visible ? @image-url("iconos/ocultar.svg") : @image-url("iconos/ver.svg");
-            etiqueta: Textos.t("toggleVisibility") + " " + root.dato.etiqueta;
-            clicked => { Acciones.mostrar(root.dato.clave); }
+        if root.datum.kind == 1: VerticalLayout { alignment: center; IconButton {
+            icon: root.datum.visible ? @image-url("icons/hide.svg") : @image-url("icons/view.svg");
+            label: Texts.t("toggleVisibility") + " " + root.datum.label;
+            clicked => { Actions.reveal(root.datum.key); }
         } }
-        if root.dato.clase == 4: VerticalLayout { alignment: center; BotonIcono {
-            icono: @image-url("iconos/abrir.svg");
-            etiqueta: Textos.t("launch");
-            clicked => { Acciones.abrir(root.dato.clave); }
+        if root.datum.kind == 4: VerticalLayout { alignment: center; IconButton {
+            icon: @image-url("icons/open.svg");
+            label: Texts.t("launch");
+            clicked => { Actions.open(root.datum.key); }
         } }
-        if root.dato.copiable: VerticalLayout { alignment: center; BotonIcono {
-            icono: @image-url("iconos/copiar.svg");
-            etiqueta: Textos.t("copy") + " " + root.dato.etiqueta;
-            clicked => { Acciones.copiar(root.dato.clave); }
+        if root.datum.copyable: VerticalLayout { alignment: center; IconButton {
+            icon: @image-url("icons/copy.svg");
+            label: Texts.t("copy") + " " + root.datum.label;
+            clicked => { Actions.copy(root.datum.key); }
         } }
     }
-    if !ultima: Rectangle { height: 1px; background: Tema.borde; }
+    if !last: Rectangle { height: 1px; background: Theme.border-line; }
 }
 
-component Adjuntos inherits VerticalLayout {
-    in property <bool> modificable;
+component Attachments inherits VerticalLayout {
+    in property <bool> editable;
     spacing: 6px;
-    Titulo { text: Textos.t("attachments"); }
-    Tarjeta {
+    Title { text: Texts.t("attachments"); }
+    CardBox {
         VerticalLayout {
-            for a in Estado.adjuntos: VerticalLayout {
+            for a in State.attachments: VerticalLayout {
                 HorizontalLayout {
                     padding: 10px;
                     padding-left: 14px;
@@ -87,147 +87,147 @@ component Adjuntos inherits VerticalLayout {
                         alignment: center;
                         spacing: 2px;
                         horizontal-stretch: 1;
-                        Text { text: a.nombre; color: Tema.texto; wrap: char-wrap; accessible-role: text; }
-                        Etiqueta { text: a.antiguo ? a.peso + " · " + Textos.t("fixEncryptionTooltip") : a.peso; }
+                        Text { text: a.name; color: Theme.text; wrap: char-wrap; accessible-role: text; }
+                        AppLabel { text: a.old ? a.size-text + " · " + Texts.t("fixEncryptionTooltip") : a.size-text; }
                     }
-                    if a.antiguo && root.modificable: VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/llave.svg"); tono: Tema.aviso; etiqueta: Textos.t("fixEncryption") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-renovar(a.id); } } }
-                    VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/bajar.svg"); etiqueta: Textos.t("download") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-bajar(a.id); } } }
-                    if root.modificable: VerticalLayout { alignment: center; BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("deleteAttachment") + " " + a.nombre; activo: !Estado.ocupado; clicked => { Acciones.adjunto-borrar(a.id); } } }
+                    if a.old && root.editable: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/key.svg"); tint: Theme.notice; label: Texts.t("fixEncryption") + " " + a.name; enabled: !State.busy; clicked => { Actions.attachment-renew(a.id); } } }
+                    VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/download.svg"); label: Texts.t("download") + " " + a.name; enabled: !State.busy; clicked => { Actions.attachment-download(a.id); } } }
+                    if root.editable: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("deleteAttachment") + " " + a.name; enabled: !State.busy; clicked => { Actions.attachment-delete(a.id); } } }
                 }
-                Rectangle { height: 1px; background: Tema.borde; }
+                Rectangle { height: 1px; background: Theme.border-line; }
             }
-            if root.modificable: HorizontalLayout {
+            if root.editable: HorizontalLayout {
                 padding: 8px;
                 alignment: start;
-                Boton { texto: Textos.t("addAttachment"); icono: @image-url("iconos/clip.svg"); plano: true; activo: !Estado.ocupado; clicked => { Acciones.adjunto-anadir(); } }
+                AppButton { text: Texts.t("addAttachment"); icon: @image-url("icons/attachment.svg"); flat: true; enabled: !State.busy; clicked => { Actions.attachment-add(); } }
             }
         }
     }
 }
 
-component Detalle inherits VerticalLayout {
-    property <bool> modificable: !Estado.borrada && Estado.solo-lectura == "";
+component DetailView inherits VerticalLayout {
+    property <bool> editable: !State.deleted && State.read-only == "";
     spacing: 16px;
     padding: 20px;
     alignment: start;
-    Tarjeta {
+    CardBox {
         VerticalLayout {
             padding: 14px;
             spacing: 10px;
             HorizontalLayout {
                 spacing: 12px;
-                VerticalLayout { alignment: center; IconoSitio { sitio: Estado.sitio; tipo: Estado.icono; lado: 30px; } }
-                Text { text: Estado.nombre; font-size: 18px; font-weight: 700; color: Tema.texto; wrap: char-wrap; horizontal-stretch: 1; vertical-alignment: center; accessible-role: text; }
-                if Estado.favorita: VerticalLayout { alignment: center; Icono { source: @image-url("iconos/estrella-llena.svg"); color: Tema.marca; } }
+                VerticalLayout { alignment: center; SiteIcon { site: State.site; item-type: State.icon; side: 30px; } }
+                Text { text: State.name; font-size: 18px; font-weight: 700; color: Theme.text; wrap: char-wrap; horizontal-stretch: 1; vertical-alignment: center; accessible-role: text; }
+                if State.favorite: VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/star-filled.svg"); color: Theme.brand; } }
             }
             HorizontalLayout {
                 spacing: 6px;
-                VerticalLayout { alignment: center; Icono { source: @image-url("iconos/carpeta.svg"); width: 15px; height: 15px; } }
-                Text { text: Estado.nombre-carpeta; color: Tema.suave; overflow: elide; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/folder.svg"); width: 15px; height: 15px; } }
+                Text { text: State.folder-name; color: Theme.muted; overflow: elide; horizontal-stretch: 1; }
             }
-            if Estado.de-quien != "": HorizontalLayout {
+            if State.whose != "": HorizontalLayout {
                 spacing: 6px;
-                VerticalLayout { alignment: start; Icono { source: @image-url("iconos/edificio.svg"); width: 15px; height: 15px; } }
-                Text { text: Estado.de-quien; color: Tema.suave; wrap: word-wrap; horizontal-stretch: 1; accessible-role: text; }
+                VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/building.svg"); width: 15px; height: 15px; } }
+                Text { text: State.whose; color: Theme.muted; wrap: word-wrap; horizontal-stretch: 1; accessible-role: text; }
             }
         }
     }
-    if Estado.solo-lectura != "": HorizontalLayout {
+    if State.read-only != "": HorizontalLayout {
         spacing: 8px;
-        VerticalLayout { alignment: start; Icono { source: @image-url("iconos/candado.svg"); color: Tema.aviso; } }
-        Text { text: Estado.solo-lectura; color: Tema.aviso; wrap: word-wrap; horizontal-stretch: 1; }
+        VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/lock.svg"); color: Theme.notice; } }
+        Text { text: State.read-only; color: Theme.notice; wrap: word-wrap; horizontal-stretch: 1; }
     }
-    for s[n] in Estado.secciones: VerticalLayout {
+    for s[n] in State.sections: VerticalLayout {
         spacing: 16px;
-        // La ultima es el historial, que siempre esta.
-        if n == Estado.secciones.length - 1 && (Estado.adjuntos.length > 0 || root.modificable): Adjuntos { modificable: root.modificable; }
+        // The last one is the history, which is always there.
+        if n == State.sections.length - 1 && (State.attachments.length > 0 || root.editable): Attachments { editable: root.editable; }
         VerticalLayout {
             spacing: 6px;
-            Titulo { text: s.titulo; }
-            Tarjeta {
+            Title { text: s.title; }
+            CardBox {
                 VerticalLayout {
-                    for d[i] in s.datos: FilaDato { dato: d; ultima: i == s.datos.length - 1; }
+                    for d[i] in s.data: DetailRow { datum: d; last: i == s.data.length - 1; }
                 }
             }
         }
     }
-    if Estado.cuantas-antiguas > 0: Boton {
-        texto: Textos.t("passwordHistory") + " (" + Estado.cuantas-antiguas + ")";
-        icono: @image-url("iconos/reloj.svg");
-        clicked => { Acciones.ver-antiguas(); }
+    if State.old-password-count > 0: AppButton {
+        text: Texts.t("passwordHistory") + " (" + State.old-password-count + ")";
+        icon: @image-url("icons/clock.svg");
+        clicked => { Actions.view-old(); }
     }
 }
 
-component Formulario inherits VerticalLayout {
+component ItemForm inherits VerticalLayout {
     spacing: 16px;
     padding: 20px;
     alignment: start;
-    for s[n] in Estado.formulario: VerticalLayout {
+    for s[n] in State.form: VerticalLayout {
         spacing: 6px;
-        Titulo { text: s.titulo; }
-        Tarjeta {
+        Title { text: s.title; }
+        CardBox {
             VerticalLayout {
                 padding: 14px;
                 spacing: 12px;
-                for c[i] in s.campos: VerticalLayout {
+                for c[i] in s.fields: VerticalLayout {
                     spacing: 4px;
-                    if c.clase != 4: Etiqueta { text: c.etiqueta; }
+                    if c.kind != 4: AppLabel { text: c.label; }
                     HorizontalLayout {
                         spacing: 2px;
-                        if c.clase == 0 || c.clase == 1: LineEdit {
+                        if c.kind == 0 || c.kind == 1: LineEdit {
                             horizontal-stretch: 1;
-                            text <=> c.valor;
-                            input-type: c.clase == 1 && !c.visible ? InputType.password : InputType.text;
-                            accessible-label: c.etiqueta;
-                            // Se empieza a escribir por el nombre.
-                            init => { if (c.clave == "nombre") { self.focus(); } }
-                            accepted => { Acciones.guardar(); }
+                            text <=> c.value;
+                            input-type: c.kind == 1 && !c.visible ? InputType.password : InputType.text;
+                            accessible-label: c.label;
+                            // The cursor starts in the name field.
+                            init => { if (c.key == "name") { self.focus(); } }
+                            accepted => { Actions.save(); }
                         }
-                        if c.clase == 2: TextEdit {
+                        if c.kind == 2: TextEdit {
                             horizontal-stretch: 1;
                             height: 110px;
-                            text <=> c.valor;
-                            accessible-label: c.etiqueta;
+                            text <=> c.value;
+                            accessible-label: c.label;
                         }
-                        if c.clase == 3: ComboBox {
+                        if c.kind == 3: ComboBox {
                             horizontal-stretch: 1;
-                            model: c.opciones;
-                            current-index <=> c.elegida;
-                            accessible-label: c.etiqueta;
-                            selected => { if (c.clave == "dueno") { Acciones.dueno-cambiado(); } }
+                            model: c.options;
+                            current-index <=> c.selected;
+                            accessible-label: c.label;
+                            selected => { if (c.key == "owner") { Actions.owner-changed(); } }
                         }
-                        if c.clase == 4: CheckBox { horizontal-stretch: 1; text: c.etiqueta; checked <=> c.marcado; }
-                        if c.clase == 5: Text { horizontal-stretch: 1; text: c.valor; color: Tema.texto; wrap: char-wrap; vertical-alignment: center; accessible-role: text; accessible-label: c.etiqueta; accessible-value: c.valor; }
-                        if c.clase == 1: BotonIcono {
-                            icono: c.visible ? @image-url("iconos/ocultar.svg") : @image-url("iconos/ver.svg");
-                            etiqueta: Textos.t("toggleVisibility") + " " + c.etiqueta;
+                        if c.kind == 4: CheckBox { horizontal-stretch: 1; text: c.label; checked <=> c.ticked; }
+                        if c.kind == 5: Text { horizontal-stretch: 1; text: c.value; color: Theme.text; wrap: char-wrap; vertical-alignment: center; accessible-role: text; accessible-label: c.label; accessible-value: c.value; }
+                        if c.kind == 1: IconButton {
+                            icon: c.visible ? @image-url("icons/hide.svg") : @image-url("icons/view.svg");
+                            label: Texts.t("toggleVisibility") + " " + c.label;
                             clicked => { c.visible = !c.visible; }
                         }
-                        if c.genera != "": BotonIcono {
-                            icono: @image-url("iconos/generar.svg");
-                            etiqueta: c.genera == "usuario" ? Textos.t("generateUsername") : Textos.t("generatePassword");
-                            clicked => { Acciones.generador(c.genera, c.clave); }
+                        if c.generates != "": IconButton {
+                            icon: @image-url("icons/generate.svg");
+                            label: c.generates == "user" ? Texts.t("generateUsername") : Texts.t("generatePassword");
+                            clicked => { Actions.open-generator(c.generates, c.key); }
                         }
-                        if c.quitable: BotonIcono {
-                            icono: @image-url("iconos/quitar.svg");
-                            tono: Tema.peligro;
-                            etiqueta: Textos.t("remove") + " " + c.etiqueta;
-                            clicked => { Acciones.quitar(n, i); }
+                        if c.removable: IconButton {
+                            icon: @image-url("icons/remove.svg");
+                            tint: Theme.danger;
+                            label: Texts.t("remove") + " " + c.label;
+                            clicked => { Actions.remove(n, i); }
                         }
                     }
                 }
-                if s.anadir == "web": HorizontalLayout { alignment: start; Boton { texto: Textos.t("addWebsite"); icono: @image-url("iconos/mas.svg"); plano: true; clicked => { Acciones.anadir(n, 0); } } }
-                if s.anadir == "campo": HorizontalLayout {
+                if s.add == "web": HorizontalLayout { alignment: start; AppButton { text: Texts.t("addWebsite"); icon: @image-url("icons/plus.svg"); flat: true; clicked => { Actions.add(n, 0); } } }
+                if s.add == "field": HorizontalLayout {
                     spacing: 8px;
-                    clase := ComboBox { model: Estado.tipos-campo; accessible-label: Textos.t("fieldType"); min-width: 120px; }
-                    Boton { texto: Textos.t("addField"); icono: @image-url("iconos/mas.svg"); plano: true; clicked => { Acciones.anadir(n, clase.current-index); } }
+                    kind := ComboBox { model: State.field-types; accessible-label: Texts.t("fieldType"); min-width: 120px; }
+                    AppButton { text: Texts.t("addField"); icon: @image-url("icons/plus.svg"); flat: true; clicked => { Actions.add(n, kind.current-index); } }
                     Rectangle { }
                 }
-                if s.anadir == "ssh": HorizontalLayout {
+                if s.add == "ssh": HorizontalLayout {
                     spacing: 8px;
                     alignment: start;
-                    Boton { texto: Textos.t("regenerateSshKey"); icono: @image-url("iconos/generar.svg"); clicked => { Acciones.llave-nueva(); } }
-                    Boton { texto: Textos.t("pegarLlave"); icono: @image-url("iconos/copiar.svg"); clicked => { Acciones.llave-pegada(); } }
+                    AppButton { text: Texts.t("regenerateSshKey"); icon: @image-url("icons/generate.svg"); clicked => { Actions.new-ssh-key(); } }
+                    AppButton { text: Texts.t("pasteSshKey"); icon: @image-url("icons/copy.svg"); clicked => { Actions.key-pasted(); } }
                 }
             }
         }
@@ -235,52 +235,52 @@ component Formulario inherits VerticalLayout {
 }
 
 export component Panel inherits Rectangle {
-    background: Tema.alterno;
-    Rectangle { x: 0px; width: 1px; background: Tema.borde; }
-    // Los clics no pasan a la lista.
+    background: Theme.alternate;
+    Rectangle { x: 0px; width: 1px; background: Theme.border-line; }
+    // Clicks do not go through to the list.
     TouchArea { }
     VerticalLayout {
         HorizontalLayout {
             padding: 14px;
             padding-left: 20px;
             spacing: 8px;
-            Text { text: Estado.titulo-panel; font-size: 17px; font-weight: 700; color: Tema.texto; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; accessible-role: text; }
-            BotonIcono { icono: @image-url("iconos/cerrar.svg"); etiqueta: Textos.t("close"); clicked => { Acciones.cerrar-panel(); } }
+            Text { text: State.panel-title; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; accessible-role: text; }
+            IconButton { icon: @image-url("icons/close.svg"); label: Texts.t("close"); clicked => { Actions.close-panel(); } }
         }
-        Rectangle { height: 1px; background: Tema.borde; }
+        Rectangle { height: 1px; background: Theme.border-line; }
         ScrollView {
             vertical-stretch: 1;
             content-width: self.visible-width;
             VerticalLayout {
                 width: parent.visible-width;
-                if Estado.panel == "ver": Detalle { }
-                if Estado.panel == "editar": Formulario { }
-                if Estado.panel == "envio": FormularioEnvio { }
+                if State.panel == "view": DetailView { }
+                if State.panel == "edit": ItemForm { }
+                if State.panel == "send": SendForm { }
             }
         }
-        Rectangle { height: 1px; background: Tema.borde; }
+        Rectangle { height: 1px; background: Theme.border-line; }
         VerticalLayout {
             padding: 14px;
             spacing: 10px;
-            Problema { texto: Estado.dialogo == "" ? Estado.problema : ""; }
+            ProblemBox { text: State.dialog == "" ? State.problem : ""; }
             HorizontalLayout {
                 spacing: 8px;
-                if Estado.panel == "ver" && !Estado.borrada && (Estado.solo-lectura == "" || Estado.solo-lo-propio): Boton { texto: Textos.t("edit"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.editar(); } }
-                if Estado.panel == "ver" && Estado.borrada && Estado.restaurable: Boton { texto: Textos.t("restore"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.restaurar(); } }
-                if Estado.panel == "editar": Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.guardar(); } }
-                if Estado.panel == "editar" && Estado.conflicto: Boton { texto: Textos.t("verNueva"); clicked => { Acciones.ver-nueva(); } }
-                if Estado.panel == "editar": Boton { texto: Textos.t("cancel"); clicked => { Acciones.descartar(); } }
-                if Estado.panel == "envio" && Estado.envio-solo-lectura == "": Boton { texto: Textos.t("save"); principal: true; activo: !Estado.ocupado && !Estado.conflicto; clicked => { Acciones.envio-guardar(); } }
-                if Estado.panel == "envio" && Estado.conflicto: Boton { texto: Textos.t("verNueva"); clicked => { Acciones.ver-nueva(); } }
-                if Estado.panel == "envio": Boton { texto: Textos.t("cancel"); clicked => { Acciones.cerrar-panel(); } }
+                if State.panel == "view" && !State.deleted && (State.read-only == "" || State.personal-fields-only): AppButton { text: Texts.t("edit"); primary: true; enabled: !State.busy; clicked => { Actions.edit(); } }
+                if State.panel == "view" && State.deleted && State.restorable: AppButton { text: Texts.t("restore"); primary: true; enabled: !State.busy; clicked => { Actions.restore(); } }
+                if State.panel == "edit": AppButton { text: Texts.t("save"); primary: true; enabled: !State.busy && !State.conflict; clicked => { Actions.save(); } }
+                if State.panel == "edit" && State.conflict: AppButton { text: Texts.t("viewNew"); clicked => { Actions.view-new-version(); } }
+                if State.panel == "edit": AppButton { text: Texts.t("cancel"); clicked => { Actions.discard(); } }
+                if State.panel == "send" && State.send-read-only == "": AppButton { text: Texts.t("save"); primary: true; enabled: !State.busy && !State.conflict; clicked => { Actions.send-save(); } }
+                if State.panel == "send" && State.conflict: AppButton { text: Texts.t("viewNew"); clicked => { Actions.view-new-version(); } }
+                if State.panel == "send": AppButton { text: Texts.t("cancel"); clicked => { Actions.close-panel(); } }
                 Rectangle { horizontal-stretch: 1; }
-                if Estado.panel == "envio" && Estado.envio-enlace != "": BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("deleteSend"); activo: !Estado.ocupado; clicked => { Acciones.envio-borrar(Estado.elegida); } }
-                if Estado.panel == "ver" && !Estado.borrada && Estado.clonable: BotonIcono { icono: @image-url("iconos/copiar.svg"); etiqueta: Textos.t("clone"); activo: !Estado.ocupado; clicked => { Acciones.clonar(); } }
-                if Estado.panel == "ver" && !Estado.borrada && Estado.compartible: BotonIcono { icono: @image-url("iconos/edificio.svg"); etiqueta: Estado.de-organizacion ? Textos.t("addToSharedFolder") : Textos.t("moveToOrganization"); activo: !Estado.ocupado; clicked => { Acciones.compartir-abrir(); } }
-                if Estado.panel == "ver" && !Estado.borrada && !Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/archivo.svg"); etiqueta: Textos.t("archiveVerb"); activo: !Estado.ocupado; clicked => { Acciones.archivar(); } }
-                if Estado.panel == "ver" && !Estado.borrada && Estado.archivada && Estado.solo-lectura == "": BotonIcono { icono: @image-url("iconos/restaurar.svg"); etiqueta: Textos.t("unArchive"); activo: !Estado.ocupado; clicked => { Acciones.desarchivar(); } }
-                if Estado.panel == "ver" && !Estado.borrada && Estado.borrable: BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("delete"); activo: !Estado.ocupado; clicked => { Acciones.a-la-papelera(); } }
-                if Estado.panel == "ver" && Estado.borrada && Estado.borrable: BotonIcono { icono: @image-url("iconos/papelera.svg"); tono: Tema.peligro; etiqueta: Textos.t("permanentlyDelete"); activo: !Estado.ocupado; clicked => { Acciones.borrar(); } }
+                if State.panel == "send" && State.send-link != "": IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("deleteSend"); enabled: !State.busy; clicked => { Actions.send-delete(State.selected); } }
+                if State.panel == "view" && !State.deleted && State.clonable: IconButton { icon: @image-url("icons/copy.svg"); label: Texts.t("clone"); enabled: !State.busy; clicked => { Actions.clone-item(); } }
+                if State.panel == "view" && !State.deleted && State.shareable: IconButton { icon: @image-url("icons/building.svg"); label: State.in-organization ? Texts.t("addToSharedFolder") : Texts.t("moveToOrganization"); enabled: !State.busy; clicked => { Actions.share-open(); } }
+                if State.panel == "view" && !State.deleted && !State.archived && State.read-only == "": IconButton { icon: @image-url("icons/archive.svg"); label: Texts.t("archiveVerb"); enabled: !State.busy; clicked => { Actions.archive(); } }
+                if State.panel == "view" && !State.deleted && State.archived && State.read-only == "": IconButton { icon: @image-url("icons/restore.svg"); label: Texts.t("unArchive"); enabled: !State.busy; clicked => { Actions.unarchive(); } }
+                if State.panel == "view" && !State.deleted && State.deletable: IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("delete"); enabled: !State.busy; clicked => { Actions.move-to-trash(); } }
+                if State.panel == "view" && State.deleted && State.deletable: IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("permanentlyDelete"); enabled: !State.busy; clicked => { Actions.delete(); } }
             }
         }
     }

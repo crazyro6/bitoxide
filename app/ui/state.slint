@@ -1,0 +1,390 @@
+export struct Row {
+    id: string,
+    name: string,
+    detail: string,
+    icon: string,
+    site: string,
+    folder: string,
+    favorite: bool,
+    attachments: bool,
+    organization: bool,
+    has-username: bool,
+    has-password: bool,
+}
+
+export struct FolderRowView { id: string, name: string, item-count: int, damaged: bool }
+
+/// kind: 0 text, 1 hidden, 2 long text, 3 one-time code, 4 website, 5 yes or no
+export struct Detail {
+    key: string,
+    label: string,
+    value: string,
+    kind: int,
+    visible: bool,
+    copyable: bool,
+}
+
+export struct Attachment { id: string, name: string, size-text: string, old: bool }
+
+/// Something in a list that can be ticked.
+export struct Tick { id: string, name: string, ticked: bool }
+
+export struct SendRow { id: string, name: string, detail: string, is-file: bool }
+
+export struct AccountRow { id: string, email: string, server: string, unlocked: bool, active: bool }
+
+export struct Section { title: string, data: [Detail] }
+
+/// kind: 0 text, 1 hidden, 2 long text, 3 list, 4 yes or no, 5 read only
+export struct FormField {
+    key: string,
+    label: string,
+    value: string,
+    kind: int,
+    visible: bool,
+    options: [string],
+    selected: int,
+    ticked: bool,
+    generates: string,
+    removable: bool,
+}
+
+export struct FormSection { title: string, fields: [FormField], add: string }
+
+export struct Generated { value: string, date: string }
+
+export global State {
+    // General
+    in-out property <string> screen: "loading";
+    in-out property <string> dialog;
+    in-out property <bool> busy;
+    in-out property <string> problem;
+    in-out property <string> notice;
+    in-out property <string> email;
+    in-out property <string> server;
+    in-out property <[AccountRow]> accounts;
+    in-out property <bool> room-for-more: true;
+    in-out property <bool> premium;
+
+    // Log in
+    in-out property <int> server-choice;
+    in-out property <string> address;
+    /// 0 password, 1 API key
+    in-out property <int> log-in-with: 1;
+    in-out property <[string]> methods;
+    in-out property <int> method;
+    in-out property <bool> method-email;
+    in-out property <bool> method-security-key;
+    in-out property <bool> method-recovery;
+    in-out property <bool> method-duo;
+    in-out property <bool> replacement-active;
+    in-out property <bool> replacement-undo;
+    /// The page where logging in carries on.
+    in-out property <string> browser-url;
+    in-out property <string> fingerprint;
+
+    // Vault
+    /// all, folders, archive, trash, sends
+    in-out property <string> section: "all";
+    in-out property <[Row]> rows;
+    in-out property <int> total;
+    in-out property <string> selected;
+    in-out property <string> search-text;
+    in-out property <int> item-type;
+    in-out property <[string]> item-types;
+    in-out property <int> folder;
+    in-out property <[string]> folders;
+    /// Choices for the owner filter. Empty if there are no organizations.
+    in-out property <[string]> owners;
+    in-out property <int> owner;
+    in-out property <[bool]> allowed-types;
+    in-out property <bool> favorites-only;
+    in-out property <[FolderRowView]> folder-list;
+    in-out property <string> synced;
+    in-out property <bool> offline;
+    in-out property <int> unknown-items;
+
+    // Right-hand panel: "", view, edit, send
+    in-out property <string> panel;
+    in-out property <string> panel-title;
+    in-out property <string> name;
+    in-out property <string> icon;
+    in-out property <string> site;
+    in-out property <int> icons-arrived;
+    in-out property <string> folder-name;
+    in-out property <bool> favorite;
+    in-out property <bool> deleted;
+    in-out property <bool> archived;
+    in-out property <[Attachment]> attachments;
+    in-out property <string> read-only;
+    in-out property <bool> personal-fields-only;
+    in-out property <bool> deletable: true;
+    in-out property <bool> restorable: true;
+    in-out property <bool> shareable;
+    in-out property <bool> clonable;
+    in-out property <bool> in-organization;
+    in-out property <string> whose;
+    in-out property <[Section]> sections;
+    in-out property <string> code;
+    in-out property <int> code-seconds-left;
+    in-out property <float> code-fraction;
+    in-out property <int> old-password-count;
+    in-out property <[FormSection]> form;
+    in-out property <[string]> field-types;
+    in-out property <bool> conflict;
+
+    // Sends
+    in-out property <[SendRow]> sends;
+    in-out property <string> sends-text;
+    in-out property <int> unknown-sends;
+    in-out property <bool> send-is-file;
+    in-out property <string> send-read-only;
+    /// Empty if it is new.
+    in-out property <string> send-link;
+    in-out property <string> send-name;
+    in-out property <string> send-text;
+    in-out property <bool> send-text-hidden;
+    in-out property <string> send-file-name;
+    in-out property <[string]> send-deletion-choices;
+    in-out property <int> send-deletion-choice;
+    /// 0 anyone with the link, 1 certain emails, 2 with a password
+    in-out property <int> send-who;
+    /// Protection already set on the server.
+    in-out property <int> send-protected;
+    in-out property <string> send-emails;
+    in-out property <string> send-password;
+    in-out property <string> send-max-views;
+    in-out property <int> send-views;
+    in-out property <bool> send-hide-email;
+    in-out property <string> send-note;
+    in-out property <bool> without-sends;
+    in-out property <bool> send-with-email;
+
+    // Dialogs
+    in-out property <string> question-title;
+    in-out property <string> question-text;
+    in-out property <string> question-button;
+    in-out property <bool> question-danger;
+    in-out property <string> folder-text;
+    in-out property <[Generated]> generated-list;
+
+    // Share
+    in-out property <[string]> share-organizations;
+    in-out property <int> share-organization;
+    in-out property <[Tick]> share-collections;
+    /// Those that cannot be removed.
+    in-out property <string> share-locked;
+
+    // Generator
+    /// 0 password, 1 passphrase, 2 user name
+    in-out property <int> generate-what;
+    in-out property <string> generated;
+    in-out property <string> generator-for;
+    /// An organization requires a minimum.
+    in-out property <bool> generator-policy;
+    in-out property <int> length: 14;
+    in-out property <bool> uppercase: true;
+    in-out property <bool> lowercase: true;
+    in-out property <bool> digits: true;
+    in-out property <bool> symbols;
+    in-out property <int> min-digits: 1;
+    in-out property <int> min-symbols: 1;
+    in-out property <bool> avoid-ambiguous;
+    in-out property <int> words: 6;
+    in-out property <string> separator: "-";
+    in-out property <bool> passphrase-capitalize;
+    in-out property <bool> passphrase-number;
+    /// 0 word, 1 plus-addressed email, 2 email at one's own domain, 3 alias
+    in-out property <int> username-type;
+    in-out property <int> alias-service;
+    in-out property <string> alias-key;
+    in-out property <string> alias-domain;
+    in-out property <string> alias-address;
+    in-out property <bool> username-capitalize;
+    in-out property <bool> username-number;
+    in-out property <string> username-email;
+    in-out property <string> username-domain;
+
+    // Settings
+    in-out property <[string]> languages;
+    in-out property <int> setting-language;
+    in-out property <bool> setting-icons;
+    in-out property <int> setting-theme;
+    in-out property <int> setting-lock;
+    /// Used when `setting-lock` is "custom".
+    in-out property <int> setting-minutes: 15;
+    /// 0 lock, 1 log out
+    in-out property <int> setting-on-lock;
+    in-out property <int> setting-clipboard;
+    in-out property <bool> setting-minimize;
+    in-out property <bool> setting-run-in-background;
+    in-out property <bool> setting-startup;
+    in-out property <bool> setting-screenshots;
+    in-out property <bool> setting-ssh;
+    /// What can only be done on one system.
+    in property <bool> on-windows;
+    in property <bool> on-linux;
+    in-out property <int> setting-auto-type;
+    in-out property <bool> setting-updates;
+    in-out property <bool> updatable;
+    in-out property <string> newer-version;
+    // Of the visible account
+    in-out property <bool> setting-pin;
+    in-out property <bool> setting-pin-allowed;
+    in-out property <bool> setting-hello;
+    /// Ask for the master password the first time.
+    in-out property <bool> setting-hello-on-restart: true;
+    in-out property <bool> has-hello;
+    /// What unlocks it on the lock screen: "password", "pin" or "hello". And what else can be used.
+    in-out property <string> unlock-method: "password";
+    in-out property <bool> pin-available;
+    in-out property <bool> hello-available;
+    in-out property <bool> always-on-top;
+    in-out property <string> version;
+
+    // Export and import
+    /// 0 encrypted JSON, 1 JSON, 2 CSV
+    in-out property <int> export-format;
+    /// 0 with a password, 1 only for this account
+    in-out property <int> export-type;
+    /// 0 choose a file, 1 its password, 2 review
+    in-out property <int> import-step;
+    in-out property <string> import-file;
+    in-out property <[string]> import-summary;
+    in-out property <[string]> import-skipped;
+    in-out property <[string]> import-destinations;
+    in-out property <int> import-destination;
+    in-out property <int> import-count;
+    in-out property <string> result-title;
+    in-out property <bool> result-ok;
+    in-out property <[string]> outcome;
+
+    // Another device asks to log in
+    in-out property <string> login-request-fingerprint;
+    in-out property <string> login-request-device;
+    in-out property <string> login-request-ip;
+    in-out property <string> login-request-time;
+}
+
+export global Actions {
+    // Log in
+    callback log-in(string, string, string);
+    callback request-approval(string);
+    callback go-back();
+    callback use-sso(string);
+    callback open-with-password(string);
+    callback use-security-key(bool);
+    callback use-duo(bool);
+    callback replace-official();
+    callback find-version(bool);
+    callback update();
+    callback undo-replacement();
+    callback open-browser();
+    callback submit-code(string, bool);
+    callback send-email();
+    callback unlock(string);
+    callback unlock-with-pin(string);
+    callback unlock-with-hello();
+    callback change-pin();
+    callback set-pin(string, bool);
+    callback change-hello();
+    callback log-out();
+    callback lock();
+
+    // Vault
+    callback filter-items();
+    callback go-to(string);
+    callback view(string);
+    callback close-panel();
+    callback sync();
+    callback copy(string);
+    callback copy-from(string, string);
+    callback reveal(string);
+    callback open(string);
+    callback open-website(string);
+
+    // Edit
+    callback new(int);
+    callback edit();
+    callback clone-item();
+    callback owner-changed();
+    callback save();
+    callback discard();
+    callback add(int, int);
+    callback remove(int, int);
+    callback new-ssh-key();
+    callback key-pasted();
+    callback key-with-password(string);
+    callback alias-create();
+    callback copied-by-hand();
+    callback move-to-trash();
+    callback restore();
+    callback delete();
+    callback view-new-version();
+
+    callback share-open();
+    callback share-organization-changed();
+    callback share-save();
+
+    callback archive();
+    callback unarchive();
+    callback attachment-add();
+    callback attachment-download(string);
+    callback attachment-delete(string);
+    callback attachment-renew(string);
+
+    // Sends
+    callback filter-sends();
+    callback send-new(bool);
+    callback send-view(string);
+    callback send-copy(string);
+    callback send-delete(string);
+    callback send-choose-file();
+    callback send-save();
+    callback send-open-to-everyone();
+
+    // Accounts
+    callback account-switch(string);
+    callback account-add();
+    callback account-back();
+    callback lock-all();
+
+    // Folders
+    callback folder-new();
+    callback folder-rename(string);
+    callback folder-delete(string);
+    callback folder-save(string);
+    callback folder-view(string);
+
+    // Dialogs
+    callback confirm();
+    callback cancel();
+    callback submit-password(string);
+    callback open-generator(string, string);
+    callback generate();
+    callback copy-generated();
+    callback use-generated();
+    callback view-generated();
+    callback view-old();
+    callback delete-generated();
+    callback copy-text(string);
+    callback view-settings();
+    callback save-settings();
+    callback change-startup();
+    callback view-fingerprint();
+    callback answer(bool);
+
+    // Export and import
+    callback export-open();
+    callback export-vault(string, string);
+    callback import-open();
+    callback import-choose();
+    callback import-password(string);
+    callback import();
+
+    // Window
+    callback zoom(int);
+    callback full-screen();
+    callback minimize();
+    callback close();
+}

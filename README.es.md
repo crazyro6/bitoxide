@@ -1,9 +1,9 @@
-<p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
+<p align="center"><img src="assets/bitoxide-icon.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
 <p align="center">Un programa de escritorio nativo para Windows, Linux y macOS y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
 <p align="center"><a href="https://roypara.com/bitoxide/es">Web</a> · <a href="README.md">English</a> · <b>Español</b></p>
 
-![La caja fuerte en Bitoxide, tema claro](docs/captura-claro.png)
+![La caja fuerte en Bitoxide, tema claro](website/screenshot-light.png)
 
 > [!IMPORTANT]
 > Bitoxide **no es oficial**. No lo hace, respalda ni atiende Bitwarden Inc.
@@ -71,7 +71,7 @@ Lo que cambia de un sistema a otro:
 - Impedir las capturas de pantalla, si quieres.
 - Temas claro y oscuro, 62 idiomas y compatible con lectores de pantalla.
 
-![Bitoxide, tema oscuro](docs/captura-oscuro.png)
+![Bitoxide, tema oscuro](website/screenshot-dark.png)
 
 ## Instalar
 
@@ -167,7 +167,7 @@ Tus datos están en `%LOCALAPPDATA%\Bitoxide` en Windows, `~/.local/share/Bitoxi
 - En Linux se bloquea por falta de uso en GNOME, KDE y cualquier escritorio con X11. En otros escritorios con Wayland solo cuenta el tiempo desde que tocaste su ventana.
 - Sin probar con lo de verdad: Duo, una llave de seguridad física, los servicios de alias y abrir la extensión en Edge y Firefox. Muchas funciones solo se han probado con Vaultwarden.
 
-La lista completa, con el motivo de cada ausencia, está en [PLAN.md](PLAN.md).
+La lista completa, con el motivo de cada ausencia, está en [docs/design.md](docs/design.md) (en inglés).
 
 ## Compilar
 
@@ -182,13 +182,13 @@ cd app
 cargo build --release
 ```
 
-El programa queda en `app/target/release/app` (`app.exe` en Windows). Para preparar las descargas:
+El programa queda en `app/target/release/bitoxide` (`bitoxide.exe` en Windows). Para preparar las descargas, que quedan en `dist/`:
 
 | Sistema | Orden |
 |---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File publicar.ps1` |
-| Linux | `paquetes/linux/hacer.sh` (necesita también `squashfs-tools`) |
-| macOS | `paquetes/mac/hacer.sh` |
+| Windows | `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1` |
+| Linux | `packaging/linux/build.sh` (necesita también `squashfs-tools`) |
+| macOS | `packaging/macos/build.sh` |
 
 ## Pruebas
 
@@ -197,20 +197,22 @@ cd app
 cargo test
 ```
 
-Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwarden locales en Linux o WSL y cuentas inventadas: ver [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) y [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
+Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwarden locales en Linux o WSL y cuentas inventadas: ver [core/tests/README.md](core/tests/README.md) y [app/tests/README.md](app/tests/README.md).
 
 ## Cómo está organizado
 
 | Carpeta | Qué hay |
 |---|---|
-| `nucleo/` | El núcleo: cuenta, caja cifrada, sincronización, conexión con el navegador y agente SSH. Es lo único que toca secretos |
+| `core/` | El núcleo: cuenta, caja cifrada, sincronización, conexión con el navegador y agente SSH. Es lo único que toca secretos |
 | `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de cada sistema |
-| `paquetes/` | Cómo se hacen las descargas de Linux y macOS |
-| `arte/` | Logo |
-| `docs/` | Las capturas y la web. La copia de roypara.com/bitoxide está en el repositorio [roypara.com](https://github.com/crazyro6/roypara.com) |
-| `fase0/`, `fase0-ui/` | Los primeros prototipos. No forman parte del programa |
+| `packaging/` | Cómo se hacen las descargas de cada sistema |
+| `assets/` | Logo |
+| `docs/` | [Cómo está pensado](docs/design.md): reglas, decisiones y lo que falta |
+| `website/` | La web y las capturas. La copia de roypara.com/bitoxide está en el repositorio [roypara.com](https://github.com/crazyro6/roypara.com) |
 
-El código, sus comentarios y los documentos internos están en español. Los avisos y las propuestas de cambios pueden ser en español o en inglés. Usa siempre datos inventados y no pegues nunca una contraseña, una clave o una copia de verdad.
+## Contribuir
+
+Los avisos y las propuestas de cambios pueden ser en español o en inglés. El código, los comentarios y los mensajes de commit van en inglés. Lee antes las [reglas de seguridad](docs/design.md#security-rules) y, antes de proponer un cambio, pasa `cargo fmt`, `cargo clippy --all-targets` y `cargo test` en la carpeta que hayas tocado. Usa siempre datos inventados y no pegues nunca una contraseña, una clave o una copia de verdad.
 
 ## Licencia
 

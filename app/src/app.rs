@@ -1,7 +1,7 @@
-//! Estado del programa y lo comun a todas las pantallas.
+//! Program state and what every screen shares.
 //!
-//! Todo esto vive en el hilo de la ventana. El trabajo (red, cifrado) va a los hilos del motor y
-//! vuelve aqui al terminar.
+//! All of this lives on the window thread. The work (network, encryption) goes to the runtime
+//! threads and comes back here when it finishes.
 
 use std::{
     cell::{Cell, RefCell},
@@ -13,10 +13,10 @@ use std::{
     time::Duration,
 };
 
-use nucleo::{
-    Entrada, Envio, Fallo, Nucleo, Pendiente, PorAbrir, Resultado, Servidor, Sesion, Solicitud,
-    UserId,
-    boveda::{CipherId, CipherView, FolderId},
+use bitoxide_core::{
+    CoreError, CoreResult, Engine, LoginRequest, Pending, SendItem, Server, Session, ToUnlock,
+    UserId, VaultItem,
+    vault::{CipherId, CipherView, FolderId},
 };
 #[cfg(unix)]
 use slint::winit_030::WinitWindowAccessor;
@@ -27,759 +27,759 @@ use slint::{
 use tokio::{runtime::Handle, sync::Mutex, task::AbortHandle};
 
 use crate::{
-    Acciones, Bandeja, Estado, Textos, Ventana,
-    ajustes::{Ajustes, Hueco},
-    boveda::Resumen,
-    compartir::EnvioAbierto,
-    copias::Importando,
-    cuentas::Cuenta,
-    formulario::Borrador,
-    organizaciones::Compartido,
-    sistema,
-    sistema::Portapapeles,
-    textos,
-    textos::t,
+    Actions, AppWindow, State, Texts, Tray,
+    accounts::Account,
+    form::Draft,
+    import_export::Importing,
+    organizations::Shared,
+    settings::{Settings, WindowSpot},
+    sharing::OpenSend,
+    system,
+    system::Clipboard,
+    texts,
+    texts::t,
+    vault::Summary,
 };
 
 pub struct App {
-    yo: std::rc::Weak<App>,
-    ventana: slint::Weak<Ventana>,
-    pub motor: Handle,
-    pub carpeta: PathBuf,
-    pub ajustes: RefCell<Ajustes>,
-    pub portapapeles: RefCell<Portapapeles>,
-    pub nucleo: RefCell<Option<Nucleo>>,
-    pub sesion: RefCell<Option<Arc<Sesion>>>,
-    pub pendiente: RefCell<Option<Arc<Mutex<Pendiente>>>>,
-    /// Los iconos ya pedidos. Sin imagen, si no ha llegado o no tiene.
-    pub iconos: RefCell<HashMap<String, slint::Image>>,
-    pub pocos_a_la_vez: Arc<tokio::sync::Semaphore>,
-    /// Lo que "llega" en las pruebas.
+    me: std::rc::Weak<App>,
+    window: slint::Weak<AppWindow>,
+    pub runtime: Handle,
+    pub folder: PathBuf,
+    pub settings: RefCell<Settings>,
+    pub clipboard: RefCell<Clipboard>,
+    pub engine: RefCell<Option<Engine>>,
+    pub session: RefCell<Option<Arc<Session>>>,
+    pub pending: RefCell<Option<Arc<Mutex<Pending>>>>,
+    /// The icons already requested. Without an image if it has not arrived or there is none.
+    pub icons: RefCell<HashMap<String, slint::Image>>,
+    pub icon_slots: Arc<tokio::sync::Semaphore>,
+    /// The icon that "arrives" in the tests.
     #[cfg(test)]
-    pub icono_de_prueba: RefCell<Option<Vec<u8>>>,
+    pub test_icon: RefCell<Option<Vec<u8>>>,
     #[cfg(test)]
-    pub hello_de_prueba: Arc<nucleo::HelloDePrueba>,
-    /// Tras el SSO, a falta de la contrasena maestra.
-    pub por_abrir: RefCell<Option<Arc<PorAbrir>>>,
-    /// Todas las de este equipo, tambien la que se ve.
-    pub cuentas: RefCell<Vec<Cuenta>>,
-    /// La que se veia antes de anadir otra.
-    pub anterior: Cell<Option<UserId>>,
-    /// Espera de permiso, que se cancela al cambiar de pantalla.
-    pub espera: RefCell<Option<AbortHandle>>,
-    /// Se espera la respuesta de Duo, y si despues hay que recordar este equipo.
+    pub test_hello: Arc<bitoxide_core::TestHello>,
+    /// After SSO, with only the master password missing.
+    pub to_open: RefCell<Option<Arc<ToUnlock>>>,
+    /// Every account on this device, the visible one included.
+    pub accounts: RefCell<Vec<Account>>,
+    /// The one that was visible before adding another.
+    pub previous: Cell<Option<UserId>>,
+    /// Waiting for approval; cancelled when the screen changes.
+    pub wait: RefCell<Option<AbortHandle>>,
+    /// Waiting for Duo's answer, and whether to remember this device afterwards.
     pub duo: Cell<Option<bool>>,
-    pub servidor: RefCell<Option<Servidor>>,
+    pub server: RefCell<Option<Server>>,
 
-    pub lista: RefCell<Vec<Resumen>>,
-    pub carpetas: RefCell<Vec<CarpetaVista>>,
-    pub abierta: RefCell<Option<Abierta>>,
-    pub edicion: RefCell<Option<Edicion>>,
-    pub visibles: RefCell<HashSet<String>>,
-    pub pregunta: RefCell<Option<Pregunta>>,
-    /// Lo que se hara cuando se confirme la contrasena maestra.
-    pub tras_clave: RefCell<Option<Pregunta>>,
-    /// Una clave SSH pegada a la que le falta la contrasena.
-    pub llave_por_abrir: RefCell<Option<zeroize::Zeroizing<String>>>,
-    pub carpeta_editada: Cell<Option<FolderId>>,
-    pub generador_para: RefCell<String>,
-    pub ultima_generada: RefCell<Option<slint::SharedString>>,
-    pub solicitud: RefCell<Option<Solicitud>>,
-    pub importando: RefCell<Option<Importando>>,
-    pub envios: RefCell<Vec<Envio>>,
-    pub envio_abierto: RefCell<Option<EnvioAbierto>>,
-    pub compartido: RefCell<Compartido>,
+    pub list: RefCell<Vec<Summary>>,
+    pub folders: RefCell<Vec<FolderRow>>,
+    pub open_item: RefCell<Option<OpenItem>>,
+    pub edit: RefCell<Option<Edit>>,
+    pub revealed: RefCell<HashSet<String>>,
+    pub question: RefCell<Option<Question>>,
+    /// What to do once the master password is confirmed.
+    pub after_password: RefCell<Option<Question>>,
+    /// A pasted SSH key whose password is still missing.
+    pub key_to_open: RefCell<Option<zeroize::Zeroizing<String>>>,
+    pub edited_folder: Cell<Option<FolderId>>,
+    pub generator_for: RefCell<String>,
+    pub last_generated: RefCell<Option<slint::SharedString>>,
+    pub login_request: RefCell<Option<LoginRequest>>,
+    pub importing: RefCell<Option<Importing>>,
+    pub sends: RefCell<Vec<SendItem>>,
+    pub open_send: RefCell<Option<OpenSend>>,
+    pub shared: RefCell<Shared>,
 
-    /// Cambia al bloquear o cerrar: lo que llegue de antes se tira.
-    pub epoca: Cell<u64>,
-    pub actividad: Cell<Duration>,
-    /// Para no ensenar un resultado del generador que ya se ha quedado viejo.
-    pub tanda: Cell<u32>,
-    /// En las pruebas, las paginas se apuntan aqui en vez de abrirse.
-    pub webs_abiertas: RefCell<Option<Vec<String>>>,
-    /// En las pruebas, el archivo que se elige.
-    pub archivo_de_prueba: RefCell<Option<PathBuf>>,
-    /// Escala que hemos puesto y la parte de ella que es zoom.
-    escala: Cell<f32>,
-    zoom_puesto: Cell<f32>,
-    /// El icono junto al reloj. No esta en las pruebas.
-    pub bandeja: RefCell<Option<Bandeja>>,
-    /// Lo ultimo que se le ha dicho a Windows sobre las capturas.
-    capturas: Cell<Option<bool>>,
-    /// El agente SSH, si esta puesto.
-    pub agente: RefCell<Option<AbortHandle>>,
-    /// El atajo que tiene Windows ahora, como en los ajustes.
-    pub autoescritura: Cell<i32>,
-    /// La version nueva que se ha encontrado.
-    pub novedad: RefCell<Option<nucleo::Novedad>>,
-    /// Al salir, abrir la version que se acaba de poner.
+    /// Changes on lock or log out: whatever arrives from before is dropped.
+    pub epoch: Cell<u64>,
+    pub activity: Cell<Duration>,
+    /// Avoids showing a generator result that is already out of date.
+    pub generation: Cell<u32>,
+    /// In the tests, pages are recorded here instead of being opened.
+    pub opened_websites: RefCell<Option<Vec<String>>>,
+    /// In the tests, the file that gets chosen.
+    pub test_file: RefCell<Option<PathBuf>>,
+    /// The scale we have set and how much of it is zoom.
+    scale: Cell<f32>,
+    zoom_set: Cell<f32>,
+    /// The icon in the tray. Not present in the tests.
+    pub tray: RefCell<Option<Tray>>,
+    /// The last thing the system was told about screenshots.
+    screenshots: Cell<Option<bool>>,
+    /// The SSH agent, if it is on.
+    pub agent: RefCell<Option<AbortHandle>>,
+    /// The hotkey the system has now, as in the settings.
+    pub auto_type_hotkey: Cell<i32>,
+    /// The new version that was found.
+    pub new_version: RefCell<Option<bitoxide_core::NewVersion>>,
+    /// On exit, open the version that was just installed.
     #[cfg(windows)]
-    pub volver_a_empezar: Cell<bool>,
-    reloj: Timer,
-    aviso: Timer,
-    pub vaciar: Timer,
+    pub start_over: Cell<bool>,
+    clock: Timer,
+    notice: Timer,
+    pub clipboard_timer: Timer,
 }
 
 thread_local! {
-    static ACTUAL: RefCell<std::rc::Weak<App>> = const { RefCell::new(std::rc::Weak::new()) };
+    static CURRENT: RefCell<std::rc::Weak<App>> = const { RefCell::new(std::rc::Weak::new()) };
 }
 
-pub type Pregunta = Box<dyn FnOnce(&Rc<App>)>;
+pub type Question = Box<dyn FnOnce(&Rc<App>)>;
 
 #[derive(Clone)]
-pub struct CarpetaVista {
+pub struct FolderRow {
     pub id: FolderId,
-    pub nombre: String,
-    pub danada: bool,
+    pub name: String,
+    pub damaged: bool,
 }
 
-/// La entrada que se ve a la derecha.
-pub struct Abierta {
+/// The item shown on the right.
+pub struct OpenItem {
     pub id: CipherId,
-    pub entrada: Entrada,
+    pub item: VaultItem,
 }
 
-pub struct Edicion {
-    /// `None` si es nueva.
-    pub antes: Option<CipherView>,
-    pub borrador: Borrador,
-    /// Solo se puede cambiar la carpeta y la estrella.
-    pub solo_lo_propio: bool,
-    /// Como estaba el formulario al abrirlo, para saber si hay cambios.
-    pub huella: String,
+pub struct Edit {
+    /// `None` if it is new.
+    pub before: Option<CipherView>,
+    pub draft: Draft,
+    /// Only the folder and the star can be changed.
+    pub own_only: bool,
+    /// The form as it was when opened, to tell whether there are changes.
+    pub fingerprint: String,
 }
 
 impl App {
-    pub fn nueva(ventana: &Ventana, motor: Handle, carpeta: PathBuf, en_pruebas: bool) -> Rc<Self> {
-        let ajustes = Ajustes::leer(&carpeta);
-        let app = Rc::new_cyclic(|yo| Self {
-            yo: yo.clone(),
-            ventana: ventana.as_weak(),
-            motor,
-            carpeta,
-            ajustes: RefCell::new(ajustes),
-            portapapeles: RefCell::new(Portapapeles::nuevo(en_pruebas)),
-            nucleo: RefCell::default(),
-            sesion: RefCell::default(),
-            pendiente: RefCell::default(),
-            por_abrir: RefCell::default(),
-            iconos: RefCell::default(),
-            pocos_a_la_vez: Arc::new(tokio::sync::Semaphore::new(6)),
+    pub fn new(window: &AppWindow, runtime: Handle, folder: PathBuf, in_tests: bool) -> Rc<Self> {
+        let settings = Settings::read(&folder);
+        let app = Rc::new_cyclic(|me| Self {
+            me: me.clone(),
+            window: window.as_weak(),
+            runtime,
+            folder,
+            settings: RefCell::new(settings),
+            clipboard: RefCell::new(Clipboard::new(in_tests)),
+            engine: RefCell::default(),
+            session: RefCell::default(),
+            pending: RefCell::default(),
+            to_open: RefCell::default(),
+            icons: RefCell::default(),
+            icon_slots: Arc::new(tokio::sync::Semaphore::new(6)),
             #[cfg(test)]
-            icono_de_prueba: RefCell::default(),
+            test_icon: RefCell::default(),
             #[cfg(test)]
-            hello_de_prueba: Arc::default(),
-            cuentas: RefCell::default(),
-            anterior: Cell::default(),
-            espera: RefCell::default(),
+            test_hello: Arc::default(),
+            accounts: RefCell::default(),
+            previous: Cell::default(),
+            wait: RefCell::default(),
             duo: Cell::default(),
-            servidor: RefCell::default(),
-            lista: RefCell::default(),
-            carpetas: RefCell::default(),
-            abierta: RefCell::default(),
-            edicion: RefCell::default(),
-            visibles: RefCell::default(),
-            pregunta: RefCell::default(),
-            tras_clave: RefCell::default(),
-            llave_por_abrir: RefCell::default(),
-            carpeta_editada: Cell::default(),
-            generador_para: RefCell::default(),
-            ultima_generada: RefCell::default(),
-            solicitud: RefCell::default(),
-            importando: RefCell::default(),
-            envios: RefCell::default(),
-            envio_abierto: RefCell::default(),
-            compartido: RefCell::default(),
-            epoca: Cell::new(0),
-            actividad: Cell::new(sistema::reloj()),
-            tanda: Cell::new(0),
-            webs_abiertas: RefCell::new(en_pruebas.then(Vec::new)),
-            archivo_de_prueba: RefCell::default(),
-            escala: Cell::new(0.),
-            zoom_puesto: Cell::new(1.),
-            bandeja: RefCell::default(),
-            capturas: Cell::default(),
-            agente: RefCell::default(),
-            autoescritura: Cell::default(),
-            novedad: RefCell::default(),
+            server: RefCell::default(),
+            list: RefCell::default(),
+            folders: RefCell::default(),
+            open_item: RefCell::default(),
+            edit: RefCell::default(),
+            revealed: RefCell::default(),
+            question: RefCell::default(),
+            after_password: RefCell::default(),
+            key_to_open: RefCell::default(),
+            edited_folder: Cell::default(),
+            generator_for: RefCell::default(),
+            last_generated: RefCell::default(),
+            login_request: RefCell::default(),
+            importing: RefCell::default(),
+            sends: RefCell::default(),
+            open_send: RefCell::default(),
+            shared: RefCell::default(),
+            epoch: Cell::new(0),
+            activity: Cell::new(system::clock()),
+            generation: Cell::new(0),
+            opened_websites: RefCell::new(in_tests.then(Vec::new)),
+            test_file: RefCell::default(),
+            scale: Cell::new(0.),
+            zoom_set: Cell::new(1.),
+            tray: RefCell::default(),
+            screenshots: Cell::default(),
+            agent: RefCell::default(),
+            auto_type_hotkey: Cell::default(),
+            new_version: RefCell::default(),
             #[cfg(windows)]
-            volver_a_empezar: Cell::default(),
-            reloj: Timer::default(),
-            aviso: Timer::default(),
-            vaciar: Timer::default(),
+            start_over: Cell::default(),
+            clock: Timer::default(),
+            notice: Timer::default(),
+            clipboard_timer: Timer::default(),
         });
-        app.conectar_acciones(ventana);
-        ACTUAL.with(|a| *a.borrow_mut() = Rc::downgrade(&app));
+        app.connect_actions(window);
+        CURRENT.with(|a| *a.borrow_mut() = Rc::downgrade(&app));
         app
     }
 
-    /// Para lo que llega de otros hilos, que no pueden guardar la app.
-    pub fn actual(f: impl FnOnce(&Rc<App>)) {
-        if let Some(app) = ACTUAL.with(|a| a.borrow().upgrade()) {
+    /// For what comes from other threads, which cannot hold the app.
+    pub fn current(f: impl FnOnce(&Rc<App>)) {
+        if let Some(app) = CURRENT.with(|a| a.borrow().upgrade()) {
             f(&app);
         }
     }
 
-    pub fn yo(&self) -> Rc<Self> {
-        self.yo.upgrade().expect("la app sigue viva")
+    pub fn me(&self) -> Rc<Self> {
+        self.me.upgrade().expect("the app is still alive")
     }
 
-    pub fn ventana(&self) -> Ventana {
-        self.ventana.upgrade().expect("la ventana sigue viva")
+    pub fn window(&self) -> AppWindow {
+        self.window.upgrade().expect("the window is still alive")
     }
 
-    /// Hace algo con el estado que ve la interfaz.
-    pub fn ver<R>(&self, f: impl FnOnce(Estado<'_>) -> R) -> R {
-        let v = self.ventana();
-        f(Estado::get(&v))
+    /// Does something with the state the interface sees.
+    pub fn view<R>(&self, f: impl FnOnce(State<'_>) -> R) -> R {
+        let v = self.window();
+        f(State::get(&v))
     }
 
-    pub fn sesion(&self) -> Option<Arc<Sesion>> {
-        self.sesion.borrow().clone()
+    pub fn session(&self) -> Option<Arc<Session>> {
+        self.session.borrow().clone()
     }
 
-    /// Prepara textos y ajustes, y ensena la primera pantalla.
-    pub fn empezar(&self) {
-        let v = self.ventana();
-        Textos::get(&v).on_traducir(|clave, _| t(&clave).into());
-        let yo = self.yo.clone();
-        crate::Webs::get(&v).on_icono(move |sitio, _| {
-            let app = yo.upgrade();
-            app.map_or_else(slint::Image::default, |a| a.icono_de(&sitio))
+    /// Prepares texts and settings, and shows the first screen.
+    pub fn start_with(&self) {
+        let v = self.window();
+        Texts::get(&v).on_translate(|key, _| t(&key).into());
+        let me = self.me.clone();
+        crate::SiteIcons::get(&v).on_icon(move |site, _| {
+            let app = me.upgrade();
+            app.map_or_else(slint::Image::default, |a| a.icon_of(&site))
         });
-        self.ver(|e| {
+        self.view(|e| {
             e.set_version(env!("CARGO_PKG_VERSION").into());
-            let a = self.ajustes.borrow();
-            e.set_ajuste_idioma(a.idioma);
-            e.set_ajuste_tema(a.tema);
-            e.set_ajuste_bloqueo(a.bloqueo);
-            e.set_ajuste_minutos(a.minutos as i32);
-            e.set_ajuste_al_bloquear(a.al_bloquear);
-            e.set_ajuste_iconos(a.iconos);
-            e.set_ajuste_portapapeles(a.portapapeles);
-            e.set_ajuste_minimizar(a.minimizar_al_copiar);
-            e.set_ajuste_segundo_plano(a.en_segundo_plano);
-            e.set_ajuste_capturas(a.capturas);
-            e.set_ajuste_ssh(a.ssh);
-            e.set_ajuste_autoescritura(a.autoescritura);
-            e.set_en_windows(cfg!(windows));
-            e.set_en_linux(cfg!(target_os = "linux"));
-            e.set_ajuste_actualizaciones(a.actualizaciones);
-            e.set_actualizable(crate::instalar::se_puede_actualizar());
-            e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_el_equipo());
-            e.set_encima(a.encima);
-            e.set_donde(a.donde.clamp(0, 2));
-            e.set_con_que(i32::from(a.donde < 2));
-            e.set_direccion(a.direccion.clone().into());
+            let a = self.settings.borrow();
+            e.set_setting_language(a.language);
+            e.set_setting_theme(a.theme);
+            e.set_setting_lock(a.lock_timeout);
+            e.set_setting_minutes(a.minutes as i32);
+            e.set_setting_on_lock(a.on_lock);
+            e.set_setting_icons(a.icons);
+            e.set_setting_clipboard(a.clipboard);
+            e.set_setting_minimize(a.minimize_on_copy);
+            e.set_setting_run_in_background(a.run_in_background);
+            e.set_setting_screenshots(a.screenshots);
+            e.set_setting_ssh(a.ssh);
+            e.set_setting_auto_type(a.auto_type_hotkey);
+            e.set_on_windows(cfg!(windows));
+            e.set_on_linux(cfg!(target_os = "linux"));
+            e.set_setting_updates(a.updates);
+            e.set_updatable(crate::install::can_update());
+            e.set_setting_startup(!self.in_tests() && system::starts_with_system());
+            e.set_always_on_top(a.always_on_top);
+            e.set_server_choice(a.server_choice.clamp(0, 2));
+            e.set_log_in_with(i32::from(a.server_choice < 2));
+            e.set_address(a.address.clone().into());
         });
-        self.poner_generador();
-        self.poner_idioma();
-        let yo = self.yo.clone();
-        v.window().on_close_requested(move || match yo.upgrade() {
-            Some(app) if !app.ajustes.borrow().en_segundo_plano => {
-                app.cerrar();
+        self.show_generator();
+        self.set_language();
+        let me = self.me.clone();
+        v.window().on_close_requested(move || match me.upgrade() {
+            Some(app) if !app.settings.borrow().run_in_background => {
+                app.close();
                 CloseRequestResponse::KeepWindowShown
             }
             _ => CloseRequestResponse::HideWindow,
         });
-        let yo = self.yo.clone();
-        self.reloj
+        let me = self.me.clone();
+        self.clock
             .start(TimerMode::Repeated, Duration::from_millis(500), move || {
-                if let Some(app) = yo.upgrade() {
-                    app.tic();
+                if let Some(app) = me.upgrade() {
+                    app.tick();
                 }
             });
-        self.abrir_datos();
+        self.open_data();
     }
 
-    /// Abre la ventana donde estaba, siempre entera dentro de la pantalla.
-    pub fn colocar_ventana(&self) {
-        let (antes, maximizada) = {
-            let a = self.ajustes.borrow();
-            (a.hueco, a.maximizada)
+    /// Opens the window where it was, always fully inside the screen.
+    pub fn place_window(&self) {
+        let (before, maximized) = {
+            let a = self.settings.borrow();
+            (a.window, a.maximized)
         };
-        let v = self.ventana();
-        if let Some(h) = sistema::hueco_visible(antes) {
-            let tamano = {
-                // Windows quita el alto del menu al ponerlo.
-                let alto = h.alto + sistema::alto_del_menu();
-                slint::PhysicalSize::new(h.ancho as u32, alto as u32)
+        let v = self.window();
+        if let Some(h) = system::visible_area(before) {
+            let size = {
+                // Windows subtracts the menu's height when it is added.
+                let height = h.height + system::menu_height();
+                slint::PhysicalSize::new(h.width as u32, height as u32)
             };
-            v.window().set_size(tamano);
-            let sitio = slint::PhysicalPosition::new(h.x, h.y);
-            v.window().set_position(sitio);
+            v.window().set_size(size);
+            let position = slint::PhysicalPosition::new(h.x, h.y);
+            v.window().set_position(position);
         }
-        v.window().set_maximized(maximizada);
+        v.window().set_maximized(maximized);
     }
 
-    fn recordar_ventana(&self) {
-        let v = self.ventana();
+    fn remember_window(&self) {
+        let v = self.window();
         let w = v.window();
         if !w.is_visible() || w.is_minimized() {
             return;
         }
-        let mut a = self.ajustes.borrow_mut();
-        a.maximizada = w.is_maximized();
-        if !a.maximizada {
-            let (sitio, tamano) = (w.position(), w.size());
-            a.hueco = Some(Hueco {
-                x: sitio.x,
-                y: sitio.y,
-                ancho: tamano.width as i32,
-                alto: tamano.height as i32,
+        let mut a = self.settings.borrow_mut();
+        a.maximized = w.is_maximized();
+        if !a.maximized {
+            let (position, size) = (w.position(), w.size());
+            a.window = Some(WindowSpot {
+                x: position.x,
+                y: position.y,
+                width: size.width as i32,
+                height: size.height as i32,
             });
         }
     }
 
-    pub fn en_pruebas(&self) -> bool {
-        self.webs_abiertas.borrow().is_some()
+    pub fn in_tests(&self) -> bool {
+        self.opened_websites.borrow().is_some()
     }
 
-    /// Ensena el icono junto al reloj, con sus textos, o lo quita.
-    pub fn poner_bandeja(&self) {
-        if let Some(b) = &*self.bandeja.borrow() {
-            b.set_ayuda(t("nombreApp").into());
-            b.set_mostrar(t("show").into());
-            b.set_salir(t("salir").into());
-            b.set_puesto(self.ajustes.borrow().en_segundo_plano);
+    /// Shows the tray icon with its texts, or removes it.
+    pub fn set_tray(&self) {
+        if let Some(b) = &*self.tray.borrow() {
+            b.set_tooltip_text(t("appName").into());
+            b.set_show_label(t("show").into());
+            b.set_exit_label(t("exitApp").into());
+            b.set_shown(self.settings.borrow().run_in_background);
         }
     }
 
-    pub fn estrenar_bandeja(&self, b: Bandeja) {
-        let yo = self.yo.clone();
-        b.on_abrir(move || {
-            if let Some(app) = yo.upgrade() {
-                app.traer();
+    pub fn start_tray(&self, b: Tray) {
+        let me = self.me.clone();
+        b.on_open(move || {
+            if let Some(app) = me.upgrade() {
+                app.bring();
             }
         });
-        let yo = self.yo.clone();
-        b.on_cerrar(move || {
-            if let Some(app) = yo.upgrade() {
-                app.cerrar();
+        let me = self.me.clone();
+        b.on_close(move || {
+            if let Some(app) = me.upgrade() {
+                app.close();
             }
         });
-        *self.bandeja.borrow_mut() = Some(b);
-        self.poner_bandeja();
+        *self.tray.borrow_mut() = Some(b);
+        self.set_tray();
     }
 
-    /// Pone la ventana delante, este escondida, minimizada o detras de otras.
-    pub fn traer(&self) {
-        let v = self.ventana();
+    /// Brings the window to the front, whether it is hidden, minimized or behind others.
+    pub fn bring(&self) {
+        let v = self.window();
         if let Err(e) = v.show() {
-            return eprintln!("no se puede ensenar la ventana: {e}");
+            return eprintln!("cannot show the window: {e}");
         }
         v.window().set_minimized(false);
         #[cfg(windows)]
-        if let Some(h) = self.manejador() {
-            sistema::poner_delante(h);
+        if let Some(h) = self.window_handle() {
+            system::bring_to_front(h);
         }
         #[cfg(unix)]
         v.window().with_winit_window(|w| w.focus_window());
     }
 
-    /// Como llama Windows a nuestra ventana; en los demas no hace falta. No tiene nombre hasta que arranca el bucle.
+    /// The window's HWND; not needed elsewhere. There is none until the event loop starts.
     #[cfg(any(windows, not(test)))]
-    pub fn manejador(&self) -> Option<isize> {
+    pub fn window_handle(&self) -> Option<isize> {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        let ventana = self.ventana().window().window_handle();
-        match ventana.window_handle().ok()?.as_raw() {
+        let window = self.window().window().window_handle();
+        match window.window_handle().ok()?.as_raw() {
             RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
             _ => None,
         }
     }
 
-    pub fn poner_capturas(&self) {
-        let si = self.ajustes.borrow().capturas;
-        if self.capturas.get() == Some(si) {
+    pub fn set_screenshots(&self) {
+        let yes = self.settings.borrow().screenshots;
+        if self.screenshots.get() == Some(yes) {
             return;
         }
         #[cfg(windows)]
-        let hecho = self
-            .manejador()
-            .is_some_and(|h| sistema::permitir_capturas(h, si));
-        // En Linux no hay forma de impedirlas, y la opcion no sale.
+        let done = self
+            .window_handle()
+            .is_some_and(|h| system::allow_screenshots(h, yes));
+        // Linux has no way to prevent them, so the option is not shown.
         #[cfg(unix)]
-        let hecho = self
-            .ventana()
+        let done = self
             .window()
-            .with_winit_window(|w| w.set_content_protected(!si))
+            .window()
+            .with_winit_window(|w| w.set_content_protected(!yes))
             .is_some();
-        if hecho {
-            self.capturas.set(Some(si));
+        if done {
+            self.screenshots.set(Some(yes));
         }
     }
 
-    pub fn al_salir(&self, motor: &tokio::runtime::Runtime) {
-        self.guardar_ajustes();
-        self.portapapeles.borrow_mut().vaciar();
-        self.sesion.take();
-        let abiertas: Vec<_> = self
-            .cuentas
+    pub fn on_exit(&self, runtime: &tokio::runtime::Runtime) {
+        self.save_settings();
+        self.clipboard.borrow_mut().clear();
+        self.session.take();
+        let opened: Vec<_> = self
+            .accounts
             .take()
             .iter_mut()
-            .filter_map(|c| c.sesion.take())
+            .filter_map(|c| c.session.take())
             .collect();
-        motor.block_on(async move {
-            for s in abiertas {
-                s.bloquear().await;
+        runtime.block_on(async move {
+            for s in opened {
+                s.lock().await;
             }
         });
     }
 
-    pub fn poner_idioma(&self) {
-        let idioma = self.ajustes.borrow().idioma;
-        textos::poner_idioma(idioma);
-        let v = self.ventana();
-        let textos = Textos::get(&v);
-        textos.set_idioma(textos.get_idioma() + 1);
-        let nombres = textos::idiomas().into_iter().map(SharedString::from);
-        let nombres = ModelRc::new(VecModel::from(nombres.collect::<Vec<_>>()));
-        self.ver(|e| {
-            e.set_idiomas(nombres);
-            e.set_ajuste_idioma(idioma);
+    pub fn set_language(&self) {
+        let language = self.settings.borrow().language;
+        texts::set_language(language);
+        let v = self.window();
+        let texts = Texts::get(&v);
+        texts.set_language(texts.get_language() + 1);
+        let names = texts::languages().into_iter().map(SharedString::from);
+        let names = ModelRc::new(VecModel::from(names.collect::<Vec<_>>()));
+        self.view(|e| {
+            e.set_languages(names);
+            e.set_setting_language(language);
         });
-        self.poner_opciones();
-        self.poner_bandeja();
-        v.invoke_poner_tema(self.ajustes.borrow().tema);
+        self.put_options();
+        self.set_tray();
+        v.invoke_set_theme(self.settings.borrow().theme);
     }
 
-    pub fn guardar_ajustes(&self) {
-        // Si no se ha abierto la carpeta de datos, puede ser de otra copia que esta en marcha.
-        if self.nucleo.borrow().is_none() {
+    pub fn save_settings(&self) {
+        // If the data folder was not opened, it may belong to another running copy.
+        if self.engine.borrow().is_none() {
             return;
         }
-        self.leer_generador();
-        self.ver(|e| self.ajustes.borrow_mut().encima = e.get_encima());
-        if let Err(e) = self.ajustes.borrow().guardar(&self.carpeta) {
-            self.avisar(&format!("{} {e}", t("falloAjustes")));
+        self.read_generator();
+        self.view(|e| self.settings.borrow_mut().always_on_top = e.get_always_on_top());
+        if let Err(e) = self.settings.borrow().save(&self.folder) {
+            self.notify(&format!("{} {e}", t("errorSettings")));
         }
     }
 
-    /// Hace `trabajo` en los hilos del motor y `luego` aqui. Si entre medias se bloquea o se
-    /// cierra la sesion, el resultado se tira.
-    pub fn tarea<T: Send + 'static>(
+    /// Runs `work` on the runtime threads and `after` here. If the session is locked or closed in
+    /// between, the result is dropped.
+    pub fn job<T: Send + 'static>(
         &self,
-        trabajo: impl Future<Output = T> + Send + 'static,
-        luego: impl FnOnce(&Rc<App>, T) + 'static,
+        work: impl Future<Output = T> + Send + 'static,
+        then_do: impl FnOnce(&Rc<App>, T) + 'static,
     ) -> AbortHandle {
-        let hilo = self.motor.spawn(trabajo);
-        let cancelar = hilo.abort_handle();
-        let (yo, epoca) = (self.yo.clone(), self.epoca.get());
-        let espera = async move {
-            let r = hilo.await;
-            let Some(app) = yo.upgrade().filter(|a| a.epoca.get() == epoca) else {
+        let thread = self.runtime.spawn(work);
+        let cancel = thread.abort_handle();
+        let (me, epoch) = (self.me.clone(), self.epoch.get());
+        let wait = async move {
+            let r = thread.await;
+            let Some(app) = me.upgrade().filter(|a| a.epoch.get() == epoch) else {
                 return;
             };
             match r {
-                Ok(r) => luego(&app, r),
+                Ok(r) => then_do(&app, r),
                 Err(e) if e.is_cancelled() => {}
                 Err(_) => {
-                    // Sin el texto del fallo: podria llevar datos.
-                    app.ver(|e| e.set_ocupado(false));
-                    app.problema(&Fallo::Otro(
-                        std::io::Error::other(t("falloInterno")).into(),
+                    // Without the failure's text: it could carry data.
+                    app.view(|e| e.set_busy(false));
+                    app.problem(&CoreError::Other(
+                        std::io::Error::other(t("errorInternal")).into(),
                     ));
                 }
             }
         };
-        slint::spawn_local(espera).expect("la ventana sigue abierta");
-        cancelar
+        slint::spawn_local(wait).expect("the window is still open");
+        cancel
     }
 
-    /// Como `tarea`, con la sesion abierta, el boton de espera y los errores en pantalla.
-    pub fn con_sesion<T, F>(
+    /// Like `job`, with the session open, the wait indicator and the errors on screen.
+    pub fn with_session<T, F>(
         &self,
-        trabajo: impl FnOnce(Arc<Sesion>) -> F,
-        luego: impl FnOnce(&Rc<App>, T) + 'static,
+        work: impl FnOnce(Arc<Session>) -> F,
+        then_do: impl FnOnce(&Rc<App>, T) + 'static,
     ) where
         T: Send + 'static,
-        F: Future<Output = Resultado<T>> + Send + 'static,
+        F: Future<Output = CoreResult<T>> + Send + 'static,
     {
-        let Some(s) = self.sesion() else { return };
-        self.ver(|e| {
-            e.set_ocupado(true);
-            e.set_problema("".into());
+        let Some(s) = self.session() else { return };
+        self.view(|e| {
+            e.set_busy(true);
+            e.set_problem("".into());
         });
-        self.tarea(trabajo(s), |app, r| {
-            app.ver(|e| e.set_ocupado(false));
+        self.job(work(s), |app, r| {
+            app.view(|e| e.set_busy(false));
             match r {
-                Ok(r) => luego(app, r),
-                Err(f) => app.problema(&f),
+                Ok(r) => then_do(app, r),
+                Err(f) => app.problem(&f),
             }
         });
     }
 
-    pub fn problema(&self, f: &Fallo) {
+    pub fn problem(&self, f: &CoreError) {
         match f {
-            Fallo::SesionCaducada => return self.sesion_caducada(),
-            Fallo::PinAgotado => return self.pin_agotado(),
-            Fallo::Bloqueada if self.ver(|e| e.get_pantalla()) == "boveda" => {
-                return self.bloquear();
+            CoreError::SessionExpired => return self.session_expired(),
+            CoreError::PinExhausted => return self.pin_exhausted(),
+            CoreError::Locked if self.view(|e| e.get_screen()) == "vault" => {
+                return self.lock();
             }
-            Fallo::Conflicto => self.ver(|e| e.set_conflicto(true)),
+            CoreError::Conflict => self.view(|e| e.set_conflict(true)),
             _ => {}
         }
-        self.ver(|e| e.set_problema(textos::fallo(f).into()));
+        self.view(|e| e.set_problem(texts::failure(f).into()));
     }
 
-    /// Mensaje corto que se va solo.
-    pub fn avisar(&self, texto: &str) {
-        self.ver(|e| e.set_aviso(texto.into()));
-        let yo = self.yo.clone();
-        self.aviso
+    /// A short message that goes away by itself.
+    pub fn notify(&self, text: &str) {
+        self.view(|e| e.set_notice(text.into()));
+        let me = self.me.clone();
+        self.notice
             .start(TimerMode::SingleShot, Duration::from_secs(4), move || {
-                if let Some(app) = yo.upgrade() {
-                    app.ver(|e| e.set_aviso("".into()));
+                if let Some(app) = me.upgrade() {
+                    app.view(|e| e.set_notice("".into()));
                 }
             });
     }
 
-    pub fn preguntar(
+    pub fn ask_user(
         &self,
-        titulo: &str,
-        texto: &str,
-        boton: &str,
-        peligro: bool,
-        si: impl FnOnce(&Rc<App>) + 'static,
+        title: &str,
+        text: &str,
+        button: &str,
+        danger: bool,
+        yes: impl FnOnce(&Rc<App>) + 'static,
     ) {
-        *self.pregunta.borrow_mut() = Some(Box::new(si));
-        self.ver(|e| {
-            e.set_pregunta_titulo(t(titulo).into());
-            e.set_pregunta_texto(t(texto).into());
-            e.set_pregunta_boton(t(boton).into());
-            e.set_pregunta_peligro(peligro);
-            e.set_dialogo("pregunta".into());
+        *self.question.borrow_mut() = Some(Box::new(yes));
+        self.view(|e| {
+            e.set_question_title(t(title).into());
+            e.set_question_text(t(text).into());
+            e.set_question_button(t(button).into());
+            e.set_question_danger(danger);
+            e.set_dialog("question".into());
         });
     }
 
-    /// Se ha pulsado Ctrl+C sobre un texto a la vista. Lo copia Slint, que no sabe vaciarlo despues.
-    pub fn copiado_a_mano(&self) {
-        let antes = self.portapapeles.borrow_mut().leer();
-        let yo = self.yo.clone();
+    /// Ctrl+C was pressed on visible text. Slint copies it, and cannot clear it later.
+    pub fn copied_by_hand(&self) {
+        let before = self.clipboard.borrow_mut().read();
+        let me = self.me.clone();
         Timer::single_shot(Duration::from_millis(100), move || {
-            let Some(app) = yo.upgrade() else { return };
-            let ahora = app.portapapeles.borrow_mut().leer();
-            if let Some(texto) = ahora.filter(|a| Some(a) != antes.as_ref()) {
-                app.al_portapapeles(&texto);
+            let Some(app) = me.upgrade() else { return };
+            let now = app.clipboard.borrow_mut().read();
+            if let Some(text) = now.filter(|a| Some(a) != before.as_ref()) {
+                app.to_clipboard(&text);
             }
         });
     }
 
-    /// Lo copia y deja puesto cuando se vacia. Devuelve si ha podido.
-    fn al_portapapeles(&self, texto: &str) -> bool {
-        let r = self.portapapeles.borrow_mut().copiar(texto);
+    /// Copies it and schedules when it is cleared. Returns whether it could.
+    fn to_clipboard(&self, text: &str) -> bool {
+        let r = self.clipboard.borrow_mut().copy(text);
         if let Err(e) = r {
-            self.avisar(&format!("{} {e}", t("falloPortapapeles")));
+            self.notify(&format!("{} {e}", t("errorClipboard")));
             return false;
         }
-        let segundos = self.ajustes.borrow().segundos();
-        match segundos {
-            Some(s) => self.vaciar_en(Duration::from_secs(s)),
-            None => self.vaciar.stop(),
+        let seconds = self.settings.borrow().seconds();
+        match seconds {
+            Some(s) => self.clear_after(Duration::from_secs(s)),
+            None => self.clipboard_timer.stop(),
         }
         true
     }
 
-    pub fn copiar(&self, texto: &str) {
-        if !self.al_portapapeles(texto) {
+    pub fn copy(&self, text: &str) {
+        if !self.to_clipboard(text) {
             return;
         }
-        self.avisar(&t("copiado"));
-        if self.ajustes.borrow().minimizar_al_copiar {
-            self.ventana().window().set_minimized(true);
+        self.notify(&t("copied"));
+        if self.settings.borrow().minimize_on_copy {
+            self.window().window().set_minimized(true);
         }
     }
 
-    fn vaciar_en(&self, plazo: Duration) {
-        let yo = self.yo.clone();
-        self.vaciar.start(TimerMode::SingleShot, plazo, move || {
-            let Some(app) = yo.upgrade() else { return };
-            app.portapapeles.borrow_mut().vaciar();
-            if app.portapapeles.borrow().pendiente() {
-                app.vaciar_en(Duration::from_secs(1));
-            }
-        });
+    fn clear_after(&self, deadline: Duration) {
+        let me = self.me.clone();
+        self.clipboard_timer
+            .start(TimerMode::SingleShot, deadline, move || {
+                let Some(app) = me.upgrade() else { return };
+                app.clipboard.borrow_mut().clear();
+                if app.clipboard.borrow().pending() {
+                    app.clear_after(Duration::from_secs(1));
+                }
+            });
     }
 
-    /// Dos veces por segundo.
-    fn tic(&self) {
-        self.poner_codigo();
-        if self.ventana().window().scale_factor() != self.escala.get() {
-            self.aplicar_zoom();
+    /// Twice a second.
+    fn tick(&self) {
+        self.set_code();
+        if self.window().window().scale_factor() != self.scale.get() {
+            self.apply_zoom();
         }
-        self.poner_capturas();
-        self.vigilar_inactividad(sistema::reloj(), sistema::sin_tocar());
-        if sistema::equipo_quieto() >= Duration::from_secs(5 * 60) {
-            self.con_windows(sistema::Momento::Inactivo);
+        self.set_screenshots();
+        self.watch_idle(system::clock(), system::untouched());
+        if system::system_idle() >= Duration::from_secs(5 * 60) {
+            self.on_system_event(system::SystemEvent::Idle);
         }
-        self.recordar_ventana();
+        self.remember_window();
     }
 
-    /// `sin_tocar` es `None` si nuestra ventana no esta delante: eso no cuenta como actividad.
-    pub fn vigilar_inactividad(&self, ahora: Duration, sin_tocar: Option<Duration>) {
-        if let Some(quieto) = sin_tocar {
-            let ultima = ahora.saturating_sub(quieto);
-            self.actividad.set(self.actividad.get().max(ultima));
+    /// `untouched` is `None` if our window is not in front: that does not count as activity.
+    pub fn watch_idle(&self, now: Duration, untouched: Option<Duration>) {
+        if let Some(idle) = untouched {
+            let last = now.saturating_sub(idle);
+            self.activity.set(self.activity.get().max(last));
         }
-        self.caducar(ahora.saturating_sub(self.actividad.get()));
+        self.expire(now.saturating_sub(self.activity.get()));
     }
 
-    pub fn cambiar_zoom(&self, paso: i32) {
-        const PASOS: [u32; 9] = [70, 80, 90, 100, 110, 125, 150, 175, 200];
-        let mut a = self.ajustes.borrow_mut();
-        a.zoom = match paso {
+    pub fn change_zoom(&self, step: i32) {
+        const STEPS: [u32; 9] = [70, 80, 90, 100, 110, 125, 150, 175, 200];
+        let mut a = self.settings.borrow_mut();
+        a.zoom = match step {
             0 => 100,
-            1 => *PASOS.iter().find(|p| **p > a.zoom).unwrap_or(&200),
-            _ => *PASOS.iter().rev().find(|p| **p < a.zoom).unwrap_or(&70),
+            1 => *STEPS.iter().find(|p| **p > a.zoom).unwrap_or(&200),
+            _ => *STEPS.iter().rev().find(|p| **p < a.zoom).unwrap_or(&70),
         };
         let zoom = a.zoom;
         drop(a);
-        self.aplicar_zoom();
-        self.avisar(&format!("{} {zoom} %", t("zoom")));
-        self.guardar_ajustes();
+        self.apply_zoom();
+        self.notify(&format!("{} {zoom} %", t("zoom")));
+        self.save_settings();
     }
 
-    /// El zoom es una escala sobre la de Windows. Si esta cambia (otro monitor), se repite.
-    fn aplicar_zoom(&self) {
-        let v = self.ventana();
+    /// The zoom is a scale on top of the system's. If that changes (another monitor), it is applied
+    /// again.
+    fn apply_zoom(&self) {
+        let v = self.window();
         let w = v.window();
-        let (ahora, puesta) = (w.scale_factor(), self.escala.get());
-        let anterior = if (ahora - puesta).abs() < 0.001 {
-            self.zoom_puesto.get()
+        let (now, set_scale) = (w.scale_factor(), self.scale.get());
+        let previous = if (now - set_scale).abs() < 0.001 {
+            self.zoom_set.get()
         } else {
             1.
         };
-        let zoom = self.ajustes.borrow().zoom.clamp(70, 200) as f32 / 100.;
-        let nueva = ahora / anterior * zoom;
-        if (nueva - ahora).abs() > 0.001 {
-            let fisico = w.size();
-            w.dispatch_event(WindowEvent::ScaleFactorChanged {
-                scale_factor: nueva,
-            });
+        let zoom = self.settings.borrow().zoom.clamp(70, 200) as f32 / 100.;
+        let new = now / previous * zoom;
+        if (new - now).abs() > 0.001 {
+            let physical = w.size();
+            w.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: new });
             w.dispatch_event(WindowEvent::Resized {
-                size: fisico.to_logical(nueva),
+                size: physical.to_logical(new),
             });
             w.request_redraw();
         }
-        self.escala.set(nueva);
-        self.zoom_puesto.set(zoom);
+        self.scale.set(new);
+        self.zoom_set.set(zoom);
     }
 
-    fn conectar_acciones(self: &Rc<Self>, ventana: &Ventana) {
-        let a = Acciones::get(ventana);
-        // Cada accion de la interfaz llama a un metodo con el mismo nombre.
-        macro_rules! conectar {
-            ($($en:ident => $metodo:ident($($p:ident),*)),* $(,)?) => {$(
-                let yo = Rc::downgrade(self);
+    fn connect_actions(self: &Rc<Self>, window: &AppWindow) {
+        let a = Actions::get(window);
+        // Every interface action calls a method with the same name.
+        macro_rules! connect {
+            ($($en:ident => $method:ident($($p:ident),*)),* $(,)?) => {$(
+                let me = Rc::downgrade(self);
                 a.$en(move |$($p),*| {
-                    if let Some(app) = yo.upgrade() {
-                        app.$metodo($($p),*);
+                    if let Some(app) = me.upgrade() {
+                        app.$method($($p),*);
                     }
                 });
             )*};
         }
-        conectar! {
-            on_entrar => entrar(quien, secreto, clave),
-            on_pedir_permiso => pedir_permiso(correo),
-            on_volver => volver(),
-            on_abrir_navegador => abrir_navegador(),
-            on_usar_sso => usar_sso(correo),
-            on_abrir_con_clave => abrir_con_clave(clave),
-            on_usar_llave => usar_llave(recordar),
-            on_usar_duo => usar_duo(recordar),
-            on_reemplazar => reemplazar(),
-            on_deshacer_reemplazo => deshacer_reemplazo(),
-            on_responder => responder(codigo, recordar),
-            on_enviar_correo => cambiar_metodo(),
-            on_desbloquear => desbloquear(clave),
-            on_desbloquear_con_pin => desbloquear_con_pin(pin),
-            on_desbloquear_con_hello => desbloquear_con_hello(),
-            on_cambiar_pin => cambiar_pin(),
-            on_poner_pin => poner_pin(pin, al_abrir),
-            on_cambiar_hello => cambiar_hello(),
-            on_cerrar_sesion => pedir_cerrar_sesion(),
-            on_bloquear => bloquear(),
-            on_filtrar => filtrar(),
-            on_ir_a => ir_a(seccion),
-            on_ver => ver_entrada(id),
-            on_cerrar_panel => cerrar_panel(),
-            on_sincronizar => sincronizar_a_mano(),
-            on_copiar => copiar_dato(clave),
-            on_copiar_de => copiar_de(id, que),
-            on_mostrar => mostrar(clave),
-            on_abrir => abrir(clave),
-            on_abrir_web => abrir_web(parte),
-            on_nueva => nueva_entrada(tipo),
-            on_editar => editar(),
-            on_guardar => guardar(),
-            on_descartar => cerrar_panel(),
-            on_anadir => anadir(seccion, clase),
-            on_quitar => quitar(seccion, puesto),
-            on_llave_nueva => llave_nueva(),
-            on_llave_pegada => llave_pegada(),
-            on_llave_con_clave => llave_con_clave(clave),
-            on_alias_crear => alias_crear(),
-            on_copiado_a_mano => copiado_a_mano(),
-            on_a_la_papelera => a_la_papelera(),
-            on_restaurar => restaurar(),
-            on_borrar => borrar(),
-            on_ver_nueva => ver_nueva(),
-            on_carpeta_nueva => carpeta_nueva(),
-            on_carpeta_renombrar => carpeta_renombrar(id),
-            on_carpeta_borrar => carpeta_borrar(id),
-            on_carpeta_guardar => carpeta_guardar(nombre),
-            on_carpeta_ver => carpeta_ver(id),
-            on_confirmar => confirmar(),
-            on_cancelar => cancelar(),
-            on_dar_clave => dar_clave(clave),
-            on_generador => abrir_generador(para, clave),
-            on_generar => generar(),
-            on_copiar_generado => copiar_generado(),
-            on_usar_generado => usar_generado(),
-            on_ver_generadas => ver_generadas(),
-            on_ver_antiguas => ver_antiguas(),
-            on_borrar_generadas => borrar_generadas(),
-            on_copiar_texto => copiar_texto(texto),
-            on_ver_ajustes => ver_ajustes(),
-            on_buscar_version => buscar_version(a_mano),
-            on_actualizar => actualizar(),
-            on_guardar_ajustes => cambiar_ajustes(),
-            on_cambiar_inicio => cambiar_inicio(),
-            on_ver_huella => ver_huella(),
-            on_contestar => contestar(si),
-            on_exportar_abrir => exportar_abrir(),
-            on_exportar => exportar(clave, repetida),
-            on_importar_abrir => importar_abrir(),
-            on_importar_elegir => importar_elegir(),
-            on_importar_clave => importar_clave(clave),
-            on_importar => importar(),
-            on_clonar => clonar(),
-            on_dueno_cambiado => dueno_cambiado(),
-            on_compartir_abrir => compartir_abrir(),
-            on_compartir_organizacion => compartir_organizacion(),
-            on_compartir_guardar => compartir_guardar(),
-            on_archivar => archivar(),
-            on_desarchivar => desarchivar(),
-            on_adjunto_anadir => adjunto_anadir(),
-            on_adjunto_bajar => adjunto_bajar(id),
-            on_adjunto_borrar => adjunto_borrar(id),
-            on_adjunto_renovar => adjunto_renovar(id),
-            on_filtrar_envios => poner_envios(),
-            on_envio_nuevo => envio_nuevo(de_archivo),
-            on_envio_ver => envio_ver(id),
-            on_envio_copiar => envio_copiar(id),
-            on_envio_borrar => envio_borrar(id),
-            on_envio_elegir => envio_elegir(),
-            on_envio_guardar => envio_guardar(),
-            on_envio_abrir_a_todos => envio_abrir_a_todos(),
-            on_cuenta_cambiar => cuenta_cambiar(id),
-            on_cuenta_anadir => cuenta_anadir(),
-            on_cuenta_volver => cuenta_volver(),
-            on_bloquear_todas => bloquear_todas(),
-            on_zoom => cambiar_zoom(paso),
-            on_pantalla_completa => pantalla_completa(),
-            on_minimizar => minimizar(),
-            on_cerrar => cerrar(),
+        connect! {
+            on_log_in => log_in(who, secret, password),
+            on_request_approval => ask_permission(email),
+            on_go_back => go_back(),
+            on_open_browser => open_browser(),
+            on_use_sso => use_sso(email),
+            on_open_with_password => open_with_password(password),
+            on_use_security_key => use_security_key(remember),
+            on_use_duo => use_duo(remember),
+            on_replace_official => replace_official(),
+            on_undo_replacement => undo_replacement(),
+            on_submit_code => reply_to(code, remember),
+            on_send_email => change_method(),
+            on_unlock => unlock(password),
+            on_unlock_with_pin => unlock_with_pin(pin),
+            on_unlock_with_hello => unlock_with_hello(),
+            on_change_pin => change_pin(),
+            on_set_pin => set_pin(pin, at_start),
+            on_change_hello => change_hello(),
+            on_log_out => ask_log_out(),
+            on_lock => lock(),
+            on_filter_items => filter_items(),
+            on_go_to => go_to(section),
+            on_view => view_item(id),
+            on_close_panel => close_panel(),
+            on_sync => sync_by_hand(),
+            on_copy => copy_value(key),
+            on_copy_from => copy_from(id, what),
+            on_reveal => reveal(key),
+            on_open => open(key),
+            on_open_website => open_website(part),
+            on_new => new_item(item_type),
+            on_edit => edit(),
+            on_save => save(),
+            on_discard => close_panel(),
+            on_add => add(section, kind),
+            on_remove => remove(section, position),
+            on_new_ssh_key => key_new(),
+            on_key_pasted => key_pasted(),
+            on_key_with_password => key_with_password(password),
+            on_alias_create => alias_create(),
+            on_copied_by_hand => copied_by_hand(),
+            on_move_to_trash => move_to_trash(),
+            on_restore => restore(),
+            on_delete => delete(),
+            on_view_new_version => view_new(),
+            on_folder_new => folder_new(),
+            on_folder_rename => folder_rename(id),
+            on_folder_delete => folder_delete(id),
+            on_folder_save => folder_save(name),
+            on_folder_view => folder_view(id),
+            on_confirm => confirm(),
+            on_cancel => cancel(),
+            on_submit_password => give_password(password),
+            on_open_generator => open_generator(purpose, key),
+            on_generate => generate(),
+            on_copy_generated => copy_generated(),
+            on_use_generated => use_generated(),
+            on_view_generated => view_generated(),
+            on_view_old => view_old(),
+            on_delete_generated => delete_generated(),
+            on_copy_text => copy_text(text),
+            on_view_settings => view_settings(),
+            on_find_version => find_version(by_hand),
+            on_update => update(),
+            on_save_settings => change_settings(),
+            on_change_startup => change_startup(),
+            on_view_fingerprint => view_fingerprint(),
+            on_answer => reply_with(yes),
+            on_export_open => export_open(),
+            on_export_vault => export_vault(password, repeated),
+            on_import_open => import_open(),
+            on_import_choose => import_choose(),
+            on_import_password => import_password(password),
+            on_import => import(),
+            on_clone_item => clone_item(),
+            on_owner_changed => owner_changed(),
+            on_share_open => share_open(),
+            on_share_organization_changed => share_organization(),
+            on_share_save => share_save(),
+            on_archive => archive(),
+            on_unarchive => unarchive(),
+            on_attachment_add => attachment_add(),
+            on_attachment_download => attachment_download(id),
+            on_attachment_delete => attachment_delete(id),
+            on_attachment_renew => attachment_renew(id),
+            on_filter_sends => show_sends(),
+            on_send_new => send_new(is_file),
+            on_send_view => send_view(id),
+            on_send_copy => send_copy(id),
+            on_send_delete => send_delete(id),
+            on_send_choose_file => send_select(),
+            on_send_save => send_save(),
+            on_send_open_to_everyone => send_open_to_everyone(),
+            on_account_switch => account_switch(id),
+            on_account_add => account_add(),
+            on_account_back => account_back(),
+            on_lock_all => lock_all(),
+            on_zoom => change_zoom(step),
+            on_full_screen => full_screen(),
+            on_minimize => minimize(),
+            on_close => close(),
         }
     }
 }

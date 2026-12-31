@@ -277,40 +277,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
-name = "app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arboard",
- "async-trait",
- "block2 0.6.2",
- "chrono",
- "ctap-hid-fido2",
- "futures-util",
- "i-slint-backend-testing",
- "image",
- "libc",
- "nucleo",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "rfd",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "tokio",
- "uuid",
- "windows",
- "windows-sys 0.61.2",
- "winresource",
- "x11rb",
- "zbus",
- "zeroize",
-]
-
-[[package]]
 name = "arboard"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -716,6 +682,98 @@ name = "bitflags"
 version = "2.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b5a669bcc736fea33ebf6dd91582933f8a3a409fec6b08e0a36d401736a86a6"
+
+[[package]]
+name = "bitoxide"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arboard",
+ "async-trait",
+ "bitoxide-core",
+ "block2 0.6.2",
+ "chrono",
+ "ctap-hid-fido2",
+ "futures-util",
+ "i-slint-backend-testing",
+ "image",
+ "libc",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "rfd",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "tokio",
+ "uuid",
+ "windows",
+ "windows-sys 0.61.2",
+ "winresource",
+ "x11rb",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "bitoxide-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64 0.22.1",
+ "bitwarden-api-api",
+ "bitwarden-api-base",
+ "bitwarden-collections",
+ "bitwarden-core",
+ "bitwarden-crypto",
+ "bitwarden-crypto-sync-handler",
+ "bitwarden-encoding",
+ "bitwarden-generators",
+ "bitwarden-importers",
+ "bitwarden-ipc",
+ "bitwarden-organizations",
+ "bitwarden-pm",
+ "bitwarden-policies",
+ "bitwarden-send",
+ "bitwarden-ssh",
+ "bitwarden-state",
+ "bitwarden-threading",
+ "bitwarden-vault",
+ "block2 0.6.2",
+ "chrono",
+ "futures-util",
+ "http",
+ "libc",
+ "memsec",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "objc2-local-authentication",
+ "oo7",
+ "reqwest",
+ "reqwest-middleware",
+ "rmpv",
+ "rustls",
+ "rustls-platform-verifier",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "signature",
+ "ssh-key",
+ "thiserror 2.0.27",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
+ "windows",
+ "windows-future",
+ "windows-sys 0.61.2",
+ "zbus",
+ "zeroize",
+ "zip",
+]
 
 [[package]]
 name = "bitwarden-api-api"
@@ -5219,64 +5277,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "nucleo"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "bitwarden-api-api",
- "bitwarden-api-base",
- "bitwarden-collections",
- "bitwarden-core",
- "bitwarden-crypto",
- "bitwarden-crypto-sync-handler",
- "bitwarden-encoding",
- "bitwarden-generators",
- "bitwarden-importers",
- "bitwarden-ipc",
- "bitwarden-organizations",
- "bitwarden-pm",
- "bitwarden-policies",
- "bitwarden-send",
- "bitwarden-ssh",
- "bitwarden-state",
- "bitwarden-threading",
- "bitwarden-vault",
- "block2 0.6.2",
- "chrono",
- "futures-util",
- "http",
- "libc",
- "memsec",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "objc2-local-authentication",
- "oo7",
- "reqwest",
- "reqwest-middleware",
- "rmpv",
- "rustls",
- "rustls-platform-verifier",
- "security-framework",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "signature",
- "ssh-key",
- "thiserror 2.0.27",
- "tokio",
- "tokio-tungstenite",
- "uuid",
- "windows",
- "windows-future",
- "windows-sys 0.61.2",
- "zbus",
- "zeroize",
- "zip",
 ]
 
 [[package]]

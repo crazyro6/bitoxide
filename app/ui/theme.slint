@@ -1,0 +1,48 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // Judged by the colour the widgets actually draw: with "same as system", `color-scheme` does
+    // not say whether it is dark.
+    out property <bool> dark: Palette.foreground == #ffffff;
+    out property <color> background: dark ? #1c1229 : #ffffff;
+    out property <color> sidebar: dark ? #150d20 : #faf6f3;
+    out property <color> card: dark ? #2b1e3d : #ffffff;
+    out property <color> alternate: dark ? #241833 : #fbf8f6;
+    out property <color> border-line: dark ? #4a3a5e : #e3d9d6;
+    out property <color> text: dark ? #faf6f3 : #1f1430;
+    out property <color> muted: dark ? #c6b9d2 : #5e5069;
+    out property <color> brand: dark ? #ff8a57 : #c2410c;
+    out property <color> brand-background: #c2410c;
+    out property <color> chosen: dark ? #46293f : #ffe8dc;
+    out property <color> hovered: dark ? #ffffff14 : #1f14300d;
+    out property <color> danger: dark ? #ff6467 : #a3001b;
+    out property <color> notice: dark ? #ffbf00 : #8e4000;
+    out property <string> mono: "Consolas";
+}
+
+/// Every text comes from here. `language` changes so that they are requested again.
+export global Texts {
+    in property <int> language;
+    pure callback translate(string, int) -> string;
+    public pure function t(key: string) -> string { translate(key, language) }
+}
+
+/// The site icons. The number changes when one arrives.
+export global SiteIcons {
+    pure callback icon(string, int) -> image;
+}
+
+export global Icons {
+    pure public function named(n: string) -> image {
+        n == "key" ? @image-url("icons/key.svg") :
+        n == "card" ? @image-url("icons/card.svg") :
+        n == "identity" ? @image-url("icons/person.svg") :
+        n == "note" ? @image-url("icons/note.svg") :
+        n == "console" ? @image-url("icons/terminal.svg") :
+        n == "bank" ? @image-url("icons/bank.svg") :
+        n == "license" ? @image-url("icons/driving-licence.svg") :
+        n == "passport" ? @image-url("icons/passport.svg") :
+        n == "folder" ? @image-url("icons/folder.svg") :
+        @image-url("icons/vault.svg")
+    }
+}

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Bitoxide
+GenericName=Password manager
+GenericName[es]=Gestor de contraseñas
+Comment=Unofficial desktop client for Bitwarden and compatible servers
+Comment[es]=Cliente de escritorio no oficial para Bitwarden y servidores compatibles
+Exec=bitoxide
+Icon=io.github.crazyro6.bitoxide
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;vault;
+Keywords[es]=contraseña;caja fuerte;
+StartupWMClass=io.github.crazyro6.bitoxide

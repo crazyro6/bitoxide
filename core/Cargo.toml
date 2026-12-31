@@ -1,0 +1,140 @@
+[package]
+name = "bitoxide-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Bitoxide's core: account, encrypted vault and notifications, without an interface."
+
+[features]
+# Creates made-up accounts on the test server.
+tests = []
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+http = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "multipart"] }
+reqwest-middleware = "0.5"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-platform-verifier = "0.7"
+rmpv = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+signature = "3"
+# The same one the SDK uses: here it only signs.
+ssh-key = { version = "0.7", default-features = false, features = ["ed25519", "p256", "p384", "p521", "rsa", "std"] }
+thiserror = "2"
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "8", default-features = false }
+zeroize = { version = "1", features = ["serde"] }
+
+# Official SDK, pinned to an exact version. `bitwarden-license` is never turned on.
+bitwarden-api-api = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-api-base = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-collections = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-core = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["internal"] }
+bitwarden-crypto = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-crypto-sync-handler = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-encoding = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-generators = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-importers = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+# The encryption of the conversation with the extension is only exposed by `test-support`.
+bitwarden-ipc = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["test-support"] }
+bitwarden-organizations = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-pm = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-policies = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-send = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-ssh = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-state = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-threading = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-vault = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+
+[[example]]
+name = "made_up_account"
+required-features = ["tests"]
+
+[[example]]
+name = "for_the_extension"
+required-features = ["tests"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Pipes", "Win32_System_Threading"] }
+# Windows Hello is not in `windows-sys`. The same version Slint already brings.
+windows = { version = "0.62", features = [
+    "Security_Credentials_UI",
+    "Security_Cryptography",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_System_WinRT",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-future = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+memsec = { version = "0.7", features = ["alloc_ext"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The desktop's keyring. The one that uses the same `zbus` Slint already brings.
+oo7 = "0.6"
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSError", "NSString"] }
+objc2-local-authentication = "0.3"
+security-framework = "3"
+
+[dev-dependencies]
+rpassword = "7"
+keepass = { version = "0.17", features = ["save_kdbx4"] }
+p256 = "0.14"
+bitwarden-auth = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+
+# Unoptimised, the encryption takes minutes in the tests.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.cbc]
+opt-level = 3
+[profile.dev.package.aes-gcm]
+opt-level = 3
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+[profile.dev.package.ml-dsa]
+opt-level = 3
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.keccak]
+opt-level = 3
+[profile.dev.package.sha3]
+opt-level = 3
+[profile.dev.package.curve25519-dalek]
+opt-level = 3
+[profile.dev.package.ed25519-dalek]
+opt-level = 3
+[profile.dev.package.ghash]
+opt-level = 3
+[profile.dev.package.polyval]
+opt-level = 3

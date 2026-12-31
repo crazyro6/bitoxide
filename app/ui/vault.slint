@@ -1,0 +1,259 @@
+import { LineEdit, ComboBox, ListView, ScrollView } from "std-widgets.slint";
+import { Theme, Texts } from "theme.slint";
+import { AppButton, IconButton, CardBox, AppLabel, Title, AppIcon, SiteIcon, ProblemBox, NavButton } from "common.slint";
+import { SendList } from "sends.slint";
+import { AccountMenu } from "accounts.slint";
+import { State, Actions, Row } from "state.slint";
+import { Panel } from "panel.slint";
+
+component Sidebar inherits Rectangle {
+    width: 220px;
+    background: Theme.sidebar;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 10px;
+            padding: 6px;
+            padding-bottom: 14px;
+            Image { source: @image-url("icons/logo.svg"); width: 28px; height: 28px; accessible-role: none; }
+            Text { text: Texts.t("appName"); font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
+        }
+        NavButton { text: Texts.t("myVault"); icon: @image-url("icons/vault.svg"); current: State.section == "all"; clicked => { Actions.go-to("all"); } }
+        Rectangle { height: 8px; }
+        AppLabel { text: Texts.t("tools"); }
+        NavButton { text: Texts.t("generator"); icon: @image-url("icons/generate.svg"); clicked => { Actions.open-generator("", ""); } }
+        NavButton { text: "Send"; icon: @image-url("icons/send.svg"); current: State.section == "sends"; clicked => { Actions.go-to("sends"); } }
+        Rectangle { height: 8px; }
+        AppLabel { text: Texts.t("manage"); }
+        NavButton { text: Texts.t("myFolders"); icon: @image-url("icons/folder.svg"); current: State.section == "folders"; clicked => { Actions.go-to("folders"); } }
+        NavButton { text: Texts.t("archiveNoun"); icon: @image-url("icons/archive.svg"); current: State.section == "archive"; clicked => { Actions.go-to("archive"); } }
+        NavButton { text: Texts.t("trash"); icon: @image-url("icons/trash.svg"); current: State.section == "trash"; clicked => { Actions.go-to("trash"); } }
+        Rectangle { vertical-stretch: 1; }
+        if State.offline: HorizontalLayout {
+            spacing: 6px;
+            padding: 6px;
+            AppIcon { source: @image-url("icons/warning.svg"); color: Theme.notice; }
+            Text { text: Texts.t("workingOffline"); color: Theme.notice; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        NavButton { text: Texts.t("settings"); icon: @image-url("icons/settings.svg"); clicked => { Actions.view-settings(); } }
+        NavButton { text: Texts.t("lockVault"); icon: @image-url("icons/lock.svg"); clicked => { Actions.lock(); } }
+        AccountMenu { upwards: true; }
+    }
+}
+
+component ItemRow inherits Rectangle {
+    in property <Row> entry;
+    in property <int> position;
+    in property <bool> selected;
+    in property <bool> wide-window;
+    callback clicked;
+    height: 56px;
+    background: selected ? Theme.chosen : touch.has-hover ? Theme.hovered : transparent;
+    accessible-role: list-item;
+    accessible-label: entry.detail == "" ? entry.name : entry.name + ", " + entry.detail;
+    accessible-item-selectable: true;
+    accessible-item-selected: selected;
+    accessible-item-index: position;
+    accessible-item-count: State.total;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; SiteIcon { site: root.entry.site; item-type: root.entry.icon; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 3;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text { text: root.entry.name; color: Theme.text; font-weight: 600; overflow: elide; accessible-role: none; }
+                if root.entry.organization: AppIcon { source: @image-url("icons/building.svg"); width: 14px; height: 14px; }
+                if root.entry.attachments: AppIcon { source: @image-url("icons/attachment.svg"); width: 14px; height: 14px; }
+                if root.entry.favorite: AppIcon { source: @image-url("icons/star-filled.svg"); color: Theme.brand; width: 14px; height: 14px; }
+            }
+            if root.entry.detail != "": Text { text: root.entry.detail; color: Theme.muted; font-size: 12px; overflow: elide; accessible-role: none; }
+        }
+        if root.wide-window: Text { text: root.entry.folder == "" ? "—" : root.entry.folder; width: 160px; color: Theme.muted; vertical-alignment: center; overflow: elide; accessible-role: none; }
+        HorizontalLayout {
+            width: 68px;
+            spacing: 4px;
+            alignment: end;
+            if root.entry.has-username: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/person.svg"); label: Texts.t("copyUsername"); clicked => { Actions.copy-from(root.entry.id, "user"); } } }
+            if root.entry.has-password: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/key.svg"); label: Texts.t("copyPassword"); clicked => { Actions.copy-from(root.entry.id, "password"); } } }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-line; }
+}
+
+component NewItemButton inherits Rectangle {
+    button := AppButton { text: Texts.t("newItem"); icon: @image-url("icons/plus.svg"); primary: true; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: root.width - 220px;
+        y: root.height + 4px;
+        width: 220px;
+        CardBox {
+            VerticalLayout {
+                padding: 6px;
+                for t[i] in State.item-types: Rectangle {
+                    // The first is "All".
+                    property <bool> fits: i > 0 && State.allowed-types[i];
+                    height: self.fits ? 34px : 0px;
+                    visible: self.fits;
+                    NavButton { width: 100%; height: 100%; text: t; icon: @image-url("icons/plus.svg"); clicked => { menu.close(); Actions.new(i); } }
+                }
+                Rectangle { height: 1px; background: Theme.border-line; }
+                NavButton { height: 34px; text: Texts.t("folder"); icon: @image-url("icons/folder.svg"); clicked => { menu.close(); Actions.folder-new(); } }
+            }
+        }
+    }
+}
+
+component ItemList inherits VerticalLayout {
+    in property <bool> wide-window;
+    public function search() { search-box.focus(); search-box.select-all(); }
+    padding: 20px;
+    padding-bottom: 0px;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: State.section == "trash" ? Texts.t("trash") : State.section == "archive" ? Texts.t("archiveNoun") : Texts.t("myVault");
+            font-size: 22px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; overflow: elide;
+        }
+        IconButton { icon: @image-url("icons/sync.svg"); label: Texts.t("syncNow"); clicked => { Actions.sync(); } }
+        if State.section == "all": NewItemButton { }
+    }
+    search-box := LineEdit {
+        text <=> State.search-text;
+        placeholder-text: Texts.t("searchVault");
+        accessible-label: Texts.t("searchVault");
+        edited => { Actions.filter-items(); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        ComboBox { model: State.item-types; current-index <=> State.item-type; accessible-label: Texts.t("type"); min-width: 110px; selected => { Actions.filter-items(); } }
+        ComboBox { model: State.folders; current-index <=> State.folder; accessible-label: Texts.t("folder"); min-width: 110px; horizontal-stretch: 1; selected => { Actions.filter-items(); } }
+        IconButton {
+            icon: State.favorites-only ? @image-url("icons/star-filled.svg") : @image-url("icons/star.svg");
+            tint: State.favorites-only ? Theme.brand : Theme.muted;
+            label: Texts.t("favorites");
+            tickable: true;
+            ticked: State.favorites-only;
+            clicked => { State.favorites-only = !State.favorites-only; Actions.filter-items(); }
+        }
+    }
+    if State.owners.length > 0: ComboBox { model: State.owners; current-index <=> State.owner; accessible-label: Texts.t("vaults"); selected => { Actions.filter-items(); } }
+    if State.unknown-items > 0: Text { text: Texts.t("notUnderstood") + " " + State.unknown-items; color: Theme.notice; wrap: word-wrap; }
+    if State.section == "trash" && State.total > 0: Text { text: Texts.t("trashHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    ProblemBox { text: State.panel == "" && State.dialog == "" ? State.problem : ""; }
+    if State.total == 0: VerticalLayout {
+        alignment: center;
+        vertical-stretch: 1;
+        Text { text: State.search-text != "" || State.item-type > 0 || State.folder > 0 || State.owner > 0 || State.favorites-only ? Texts.t("noMatchingItems") : Texts.t("vaultEmpty"); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+    }
+    key-presses := FocusScope {
+        property <int> position: -1;
+        visible: State.total > 0;
+        vertical-stretch: State.total > 0 ? 1 : 0;
+        min-height: State.total > 0 ? 60px : 0px;
+        max-height: State.total > 0 ? 100000px : 0px;
+        function go(n: int) {
+            if (n >= 0 && n < State.total) {
+                self.position = n;
+                Actions.view(State.rows[n].id);
+                // It must be fully visible.
+                if (n * 56px + list.content-y < 0px) { list.content-y = -n * 56px; }
+                if ((n + 1) * 56px + list.content-y > list.visible-height) { list.content-y = list.visible-height - (n + 1) * 56px; }
+            }
+        }
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { self.go(self.position + 1); return accept; }
+            if (e.text == Key.UpArrow) { self.go(self.position - 1); return accept; }
+            if (e.text == Key.Home) { self.go(0); return accept; }
+            if (e.text == Key.End) { self.go(State.total - 1); return accept; }
+            if (e.text == Key.Return && self.position >= 0) { Actions.edit(); return accept; }
+            if (e.text == Key.Delete && self.position >= 0) { Actions.move-to-trash(); return accept; }
+            reject
+        }
+        list := ListView {
+            for f[i] in State.rows: ItemRow {
+                entry: f;
+                position: i;
+                wide-window: root.wide-window;
+                selected: f.id == State.selected;
+                clicked => { key-presses.position = i; key-presses.focus(); Actions.view(f.id); }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-bottom: 8px;
+        AppLabel { text: Texts.t("items") + ": " + State.total; horizontal-stretch: 1; accessible-role: text; accessible-label: self.text; }
+        AppLabel { text: State.synced; }
+    }
+}
+
+component Folders inherits VerticalLayout {
+    padding: 20px;
+    spacing: 12px;
+    HorizontalLayout {
+        Text { text: Texts.t("myFolders"); font-size: 22px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; }
+        AppButton { text: Texts.t("newFolder"); icon: @image-url("icons/plus.svg"); primary: true; clicked => { Actions.folder-new(); } }
+    }
+    ProblemBox { text: State.dialog == "" ? State.problem : ""; }
+    if State.folder-list.length == 0: Text { text: Texts.t("noFolders"); color: Theme.muted; horizontal-alignment: center; vertical-alignment: center; vertical-stretch: 1; }
+    ListView {
+        for c in State.folder-list: Rectangle {
+            height: 48px;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-line; }
+            HorizontalLayout {
+                spacing: 8px;
+                padding-right: 8px;
+                NavButton {
+                    height: 44px;
+                    horizontal-stretch: 1;
+                    text: c.name + "  (" + c.item-count + ")";
+                    icon: @image-url("icons/folder.svg");
+                    clicked => { Actions.folder-view(c.id); }
+                }
+                VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/edit.svg"); label: Texts.t("editFolder") + " " + c.name; enabled: !c.damaged; clicked => { Actions.folder-rename(c.id); } } }
+                VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/trash.svg"); label: Texts.t("deleteFolder") + " " + c.name; clicked => { Actions.folder-delete(c.id); } } }
+            }
+        }
+    }
+}
+
+export component VaultScreen inherits Rectangle {
+    property <bool> with-panel: State.panel != "" && State.section != "folders";
+    property <bool> narrow: self.width < 940px;
+    background: Theme.background;
+    public function search() {
+        if (State.section == "folders") { Actions.go-to("all"); }
+        if (State.section == "sends") { sends.search(); } else { list.search(); }
+    }
+    HorizontalLayout {
+        Sidebar { }
+        Rectangle {
+            horizontal-stretch: 1;
+            list := ItemList {
+                width: parent.width;
+                height: parent.height;
+                visible: State.section != "folders" && State.section != "sends";
+                wide-window: self.width > 620px;
+            }
+            // The list stays below, and can receive neither clicks nor keys.
+            sends := SendList {
+                width: parent.width;
+                height: parent.height;
+                visible: State.section == "sends";
+            }
+            if State.section == "folders": Rectangle { background: Theme.background; Folders { } }
+        }
+        if root.with-panel && !root.narrow: Panel { width: max(380px, min(520px, root.width * 0.42)); }
+    }
+    // If both do not fit, the detail view covers the list.
+    if root.with-panel && root.narrow: Panel { x: 220px; width: root.width - 220px; height: 100%; }
+}

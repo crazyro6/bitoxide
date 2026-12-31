@@ -1,0 +1,36 @@
+name: Packages
+# For Linux and macOS. The Windows ones come from packaging/windows/build.ps1, which also signs them.
+# It publishes nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    # The oldest one there is: the program does not open on a Linux older than this.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libudev-dev libxkbcommon-dev squashfs-tools zstd
+      - run: packaging/linux/build.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      RUST_MIN_STACK: 16777216
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd core && cargo test --locked
+      - run: cd app && cargo test --locked
+      - run: packaging/macos/build.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist

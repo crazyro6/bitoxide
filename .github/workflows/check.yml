@@ -1,0 +1,43 @@
+name: Check
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "assets/**", "docs/**", "website/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS goes with the packages: its minutes count ten times more.
+        os: [windows-latest, ubuntu-24.04]
+        crate: [core, app]
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate }}
+    env:
+      RUST_MIN_STACK: 16777216
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ matrix.crate }}/target
+          key: ${{ matrix.os }}-${{ matrix.crate }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.crate)) }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libudev-dev libxkbcommon-dev gnome-keyring dbus-x11
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # Only the tests that need no server.
+      - if: runner.os == 'Windows'
+        run: cargo test --locked
+      # With a keyring of its own, like the one on any desktop.
+      - if: runner.os == 'Linux'
+        run: dbus-run-session -- bash -c 'echo -n x | gnome-keyring-daemon --unlock --components=secrets >/dev/null && cargo test --locked'

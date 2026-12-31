@@ -1,0 +1,442 @@
+import { LineEdit, ComboBox, CheckBox, SpinBox, ScrollView, ListView, Slider } from "std-widgets.slint";
+import { Theme, Texts } from "theme.slint";
+import { AppButton, IconButton, CardBox, AppLabel, Title, AppIcon, ProblemBox } from "common.slint";
+import { State, Actions } from "state.slint";
+
+component Card inherits Rectangle {
+    in property <string> title;
+    in property <length> card-width: 460px;
+    background: #02061899;
+    accessible-role: groupbox;
+    accessible-label: title;
+    /// If there is nothing to write in, the keyboard stays in the dialog itself.
+    in property <bool> has-input;
+    // What is below receives no clicks.
+    TouchArea { }
+    init => { if (!root.has-input) { focused.focus(); } }
+    // The Tab key goes around inside the dialog, without reaching what is behind.
+    before := FocusScope { width: 0px; height: 0px; changed has-focus => { if (self.has-focus) { last-one.focus(); } } }
+    focused := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { Actions.cancel(); return accept; }
+            reject
+        }
+        CardBox {
+            width: min(root.card-width, root.width - 32px);
+            height: min(body.preferred-height, root.height - 32px);
+            background: Theme.background;
+            body := VerticalLayout {
+                HorizontalLayout {
+                    padding: 16px;
+                    padding-left: 20px;
+                    Text { text: root.title; font-size: 18px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap; accessible-role: text; }
+                    VerticalLayout { alignment: start; IconButton { icon: @image-url("icons/close.svg"); label: Texts.t("close"); clicked => { Actions.cancel(); } } }
+                }
+                VerticalLayout {
+                    padding: 20px;
+                    padding-top: 0px;
+                    spacing: 14px;
+                    @children
+                }
+            }
+        }
+        last-one := FocusScope { width: 0px; height: 0px; }
+    }
+    after := FocusScope { width: 0px; height: 0px; changed has-focus => { if (self.has-focus) { focused.focus(); } } }
+}
+
+export component QuestionDialog inherits Card {
+    title: State.question-title;
+    Text { text: State.question-text; color: Theme.text; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: State.question-button; danger: State.question-danger; primary: !State.question-danger; clicked => { Actions.confirm(); } }
+    }
+}
+
+export component PasswordDialog inherits Card {
+    has-input: true;
+    title: Texts.t("passwordConfirmation");
+    Text { text: Texts.t("passwordConfirmationDesc"); color: Theme.text; wrap: word-wrap; }
+    password := LineEdit { input-type: InputType.password; accessible-label: Texts.t("masterPass"); placeholder-text: Texts.t("masterPass"); accepted => { Actions.submit-password(self.text); } }
+    init => { password.focus(); }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("ok"); primary: true; enabled: !State.busy; clicked => { Actions.submit-password(password.text); } }
+    }
+}
+
+export component FolderDialog inherits Card {
+    has-input: true;
+    title: Texts.t("folder");
+    AppLabel { text: Texts.t("name"); }
+    name := LineEdit { text: State.folder-text; accessible-label: Texts.t("name"); accepted => { Actions.folder-save(self.text); } }
+    init => { name.focus(); }
+    Text { text: Texts.t("folderNesting"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("save"); primary: true; enabled: !State.busy; clicked => { Actions.folder-save(name.text); } }
+    }
+}
+
+export component ShareDialog inherits Card {
+    title: State.in-organization ? Texts.t("addToSharedFolder") : Texts.t("moveToOrganization");
+    card-width: 500px;
+    if !State.in-organization: Text { text: Texts.t("shareHelp"); color: Theme.text; wrap: word-wrap; }
+    if State.share-organizations.length > 0: AppLabel { text: Texts.t("organization"); }
+    if State.share-organizations.length > 0: ComboBox { model: State.share-organizations; current-index <=> State.share-organization; accessible-label: Texts.t("organization"); selected => { Actions.share-organization-changed(); } }
+    AppLabel { text: Texts.t("sharedFolders"); }
+    ListView {
+        height: min(240px, max(1, State.share-collections.length) * 34px);
+        for c in State.share-collections: Rectangle {
+            height: 34px;
+            CheckBox { x: 0px; width: parent.width; text: c.name; checked <=> c.ticked; }
+        }
+    }
+    if State.share-locked != "": Text { text: Texts.t("shareLocked") + " " + State.share-locked; color: Theme.muted; wrap: word-wrap; accessible-role: text; }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: State.in-organization ? Texts.t("save") : Texts.t("moveButton"); primary: true; enabled: !State.busy && !State.conflict; clicked => { Actions.share-save(); } }
+    }
+}
+
+component Choice inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 12px;
+    Text { text: root.text; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    @children
+}
+
+export component GeneratorDialog inherits Card {
+    title: Texts.t("generator");
+    card-width: 540px;
+    function regenerate() { Actions.generate(); }
+    if State.generator-for == "": HorizontalLayout {
+        spacing: 8px;
+        for t[i] in [Texts.t("password"), Texts.t("passphrase"), Texts.t("username")]: AppButton {
+            horizontal-stretch: 1;
+            text: t;
+            primary: State.generate-what == i;
+            clicked => { State.generate-what = i; root.regenerate(); }
+        }
+    }
+    if State.generator-for != "" && State.generate-what != 2: HorizontalLayout {
+        spacing: 8px;
+        for t[i] in [Texts.t("password"), Texts.t("passphrase")]: AppButton {
+            horizontal-stretch: 1;
+            text: t;
+            primary: State.generate-what == i;
+            clicked => { State.generate-what = i; root.regenerate(); }
+        }
+    }
+    CardBox {
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 4px;
+            TextInput {
+                text: State.generated;
+                read-only: true;
+                single-line: false;
+                wrap: char-wrap;
+                font-family: Theme.mono;
+                font-size: 16px;
+                color: Theme.text;
+                selection-background-color: Theme.brand-background;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                accessible-role: text;
+                accessible-label: Texts.t("generatedText");
+                accessible-value: State.generated;
+            }
+            VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/generate.svg"); label: Texts.t("regeneratePassword"); clicked => { root.regenerate(); } } }
+            VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/copy.svg"); label: Texts.t("copy"); clicked => { Actions.copy-generated(); } } }
+        }
+    }
+    if State.generator-policy && State.generate-what != 2: Text { text: Texts.t("generatorPolicyInEffect"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    ProblemBox { text: State.problem; }
+    if State.generate-what == 0: CardBox { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        Choice { text: Texts.t("length"); SpinBox { minimum: 5; maximum: 128; value <=> State.length; accessible-label: Texts.t("length"); edited => { root.regenerate(); } } }
+        HorizontalLayout {
+            spacing: 14px;
+            CheckBox { text: "A-Z"; accessible-label: Texts.t("uppercaseDescription"); checked <=> State.uppercase; toggled => { root.regenerate(); } }
+            CheckBox { text: "a-z"; accessible-label: Texts.t("lowercaseDescription"); checked <=> State.lowercase; toggled => { root.regenerate(); } }
+            CheckBox { text: "0-9"; accessible-label: Texts.t("numbersDescription"); checked <=> State.digits; toggled => { root.regenerate(); } }
+            CheckBox { text: "!@#$%^&*"; accessible-label: Texts.t("specialCharactersDescription"); checked <=> State.symbols; toggled => { root.regenerate(); } }
+        }
+        Choice { text: Texts.t("minNumbers"); SpinBox { minimum: 0; maximum: 9; value <=> State.min-digits; enabled: State.digits; accessible-label: Texts.t("minNumbers"); edited => { root.regenerate(); } } }
+        Choice { text: Texts.t("minSpecial"); SpinBox { minimum: 0; maximum: 9; value <=> State.min-symbols; enabled: State.symbols; accessible-label: Texts.t("minSpecial"); edited => { root.regenerate(); } } }
+        CheckBox { text: Texts.t("avoidAmbiguous"); checked <=> State.avoid-ambiguous; toggled => { root.regenerate(); } }
+    } }
+    if State.generate-what == 1: CardBox { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        Choice { text: Texts.t("numWords"); SpinBox { minimum: 3; maximum: 20; value <=> State.words; accessible-label: Texts.t("numWords"); edited => { root.regenerate(); } } }
+        Choice { text: Texts.t("wordSeparator"); LineEdit { width: 90px; text <=> State.separator; accessible-label: Texts.t("wordSeparator"); edited => { root.regenerate(); } } }
+        CheckBox { text: Texts.t("capitalize"); checked <=> State.passphrase-capitalize; toggled => { root.regenerate(); } }
+        CheckBox { text: Texts.t("includeNumber"); checked <=> State.passphrase-number; toggled => { root.regenerate(); } }
+    } }
+    if State.generate-what == 2: CardBox { VerticalLayout {
+        padding: 14px; spacing: 10px;
+        ComboBox { model: [Texts.t("randomWord"), Texts.t("plusAddressedEmail"), Texts.t("catchallEmail"), Texts.t("forwardedEmail")]; current-index <=> State.username-type; accessible-label: Texts.t("usernameType"); selected => { root.regenerate(); } }
+        if State.username-type == 0: CheckBox { text: Texts.t("capitalize"); checked <=> State.username-capitalize; toggled => { root.regenerate(); } }
+        if State.username-type == 0: CheckBox { text: Texts.t("includeNumber"); checked <=> State.username-number; toggled => { root.regenerate(); } }
+        if State.username-type == 1: LineEdit { text <=> State.username-email; accessible-label: Texts.t("emailAddress"); placeholder-text: Texts.t("emailAddress"); edited => { root.regenerate(); } }
+        if State.username-type == 2: LineEdit { text <=> State.username-domain; accessible-label: Texts.t("domainName"); placeholder-text: "example.com"; edited => { root.regenerate(); } }
+        if State.username-type == 3: VerticalLayout {
+            spacing: 10px;
+            Text { text: Texts.t("aliasHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            ComboBox { model: ["Addy.io", "DuckDuckGo", "Fastmail", "Firefox Relay", "Forward Email", "SimpleLogin"]; current-index <=> State.alias-service; accessible-label: Texts.t("aliasService"); }
+            LineEdit { input-type: InputType.password; text <=> State.alias-key; accessible-label: Texts.t("apiKey"); placeholder-text: Texts.t("apiKey"); }
+            if State.alias-service == 0 || State.alias-service == 4: LineEdit { text <=> State.alias-domain; accessible-label: Texts.t("domainName"); placeholder-text: Texts.t("domainName"); }
+            if State.alias-service == 0 || State.alias-service == 5: LineEdit { text <=> State.alias-address; accessible-label: Texts.t("selfHostBaseUrl"); placeholder-text: State.alias-service == 0 ? "https://app.addy.io" : "https://app.simplelogin.io"; }
+            AppButton { text: Texts.t("aliasCreate"); enabled: !State.busy; clicked => { Actions.alias-create(); } }
+        }
+    } }
+    HorizontalLayout {
+        spacing: 8px;
+        AppButton { text: Texts.t("generatorHistory"); icon: @image-url("icons/clock.svg"); flat: true; clicked => { Actions.view-generated(); } }
+        Rectangle { horizontal-stretch: 1; }
+        if State.generator-for != "": AppButton { text: Texts.t("useThisOne"); primary: true; enabled: State.generated != ""; clicked => { Actions.use-generated(); } }
+    }
+}
+
+export component ListDialog inherits Card {
+    in property <bool> password-history;
+    title: password-history ? Texts.t("passwordHistory") : Texts.t("generatorHistory");
+    if State.generated-list.length == 0: Text { text: Texts.t("noPasswordsInList"); color: Theme.muted; }
+    if State.generated-list.length > 0: ListView {
+        height: min(360px, State.generated-list.length * 60px);
+        for g in State.generated-list: Rectangle {
+            height: 60px;
+            HorizontalLayout {
+                padding: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: g.value; font-family: Theme.mono; color: Theme.text; overflow: elide; accessible-role: text; }
+                    Text { text: g.date; color: Theme.muted; font-size: 11px; }
+                }
+                VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/copy.svg"); label: Texts.t("copyPassword"); clicked => { Actions.copy-text(g.value); } } }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-line; }
+        }
+    }
+    if !password-history && State.generated-list.length > 0: HorizontalLayout { alignment: end; AppButton { text: Texts.t("clearHistory"); danger: true; clicked => { Actions.delete-generated(); } } }
+}
+
+export component SettingsDialog inherits Card {
+    title: Texts.t("settings");
+    card-width: 520px;
+    // They do not all fit on a short screen.
+    ScrollView {
+        height: min(list.preferred-height, root.height - 120px);
+        list := VerticalLayout {
+            padding-right: 14px;
+            spacing: 14px;
+            Choice { text: Texts.t("language"); ComboBox { width: 200px; model: State.languages; current-index <=> State.setting-language; accessible-label: Texts.t("language"); selected => { Actions.save-settings(); } } }
+            Choice { text: Texts.t("theme"); ComboBox { width: 200px; model: [Texts.t("sameAsSystem"), Texts.t("light"), Texts.t("dark")]; current-index <=> State.setting-theme; accessible-label: Texts.t("theme"); selected => { Actions.save-settings(); } } }
+            Choice { text: Texts.t("lockAfter"); ComboBox { width: 200px; model: [Texts.t("oneMinute"), Texts.t("fiveMinutes"), Texts.t("fifteenMinutes"), Texts.t("thirtyMinutes"), Texts.t("oneHour"), Texts.t("fourHours"), Texts.t("onRestart"), Texts.t("custom"), Texts.t("onIdle"), Texts.t("onSleep"), Texts.t("onLocked")]; current-index <=> State.setting-lock; accessible-label: Texts.t("lockAfter"); selected => { Actions.save-settings(); } } }
+            if State.setting-lock == 7: Choice { text: Texts.t("minutes"); SpinBox { width: 200px; minimum: 1; maximum: 10080; value <=> State.setting-minutes; accessible-label: Texts.t("minutes"); edited => { Actions.save-settings(); } } }
+            Choice { text: Texts.t("whenTimeIsUp"); ComboBox { width: 200px; model: [Texts.t("lock"), Texts.t("logOut")]; current-index <=> State.setting-on-lock; accessible-label: Texts.t("whenTimeIsUp"); selected => { Actions.save-settings(); } } }
+            Choice { text: Texts.t("clearClipboard"); ComboBox { width: 200px; model: [Texts.t("never"), Texts.t("tenSeconds"), Texts.t("twentySeconds"), Texts.t("thirtySeconds"), Texts.t("oneMinute"), Texts.t("twoMinutes"), Texts.t("fiveMinutes")]; current-index <=> State.setting-clipboard; accessible-label: Texts.t("clearClipboard"); selected => { Actions.save-settings(); } } }
+            CheckBox { text: Texts.t("showIcons"); checked <=> State.setting-icons; toggled => { Actions.save-settings(); } }
+            Text { text: Texts.t("showIconsHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Texts.t("minimizeOnCopyToClipboard"); checked <=> State.setting-minimize; toggled => { Actions.save-settings(); } }
+            Text { text: Texts.t("clipboardHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Texts.t("runInBackground"); checked <=> State.setting-run-in-background; toggled => { Actions.save-settings(); } }
+            CheckBox { text: Texts.t("openAtLogin"); checked <=> State.setting-startup; toggled => { Actions.change-startup(); } }
+            if !State.on-linux: CheckBox { text: Texts.t("allowScreenshots"); checked <=> State.setting-screenshots; toggled => { Actions.save-settings(); } }
+            if State.updatable: CheckBox { text: Texts.t("updateSetting"); checked <=> State.setting-updates; toggled => { Actions.save-settings(); } }
+            Rectangle { height: 1px; background: Theme.border-line; }
+            if State.on-windows: Choice { text: Texts.t("autoType"); ComboBox { width: 200px; model: [Texts.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> State.setting-auto-type; accessible-label: Texts.t("autoType"); selected => { Actions.save-settings(); } } }
+            if State.on-windows: Text { text: Texts.t("autoTypeHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Texts.t("sshSetting"); checked <=> State.setting-ssh; toggled => { Actions.save-settings(); } }
+            Text { text: Texts.t("sshHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            Rectangle { height: 1px; background: Theme.border-line; }
+            Text { text: State.replacement-active ? Texts.t("replacementActive") : Texts.t("replacementHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                if !State.replacement-active: AppButton { text: Texts.t("replaceOfficial"); clicked => { Actions.replace-official(); } }
+                if State.replacement-undo: AppButton { text: Texts.t("replacementUndo"); clicked => { Actions.undo-replacement(); } }
+            }
+            if State.screen == "vault": VerticalLayout {
+                spacing: 14px;
+                Rectangle { height: 1px; background: Theme.border-line; }
+                Text { text: State.username-email; color: Theme.text; font-weight: 600; overflow: elide; accessible-role: text; }
+                ProblemBox { text: State.problem; }
+                if State.setting-pin-allowed: CheckBox { text: Texts.t("unlockWithPin"); enabled: !State.busy; checked <=> State.setting-pin; toggled => { Actions.change-pin(); } }
+                if State.has-hello: CheckBox { text: Texts.t("unlockWithWindowsHello"); enabled: !State.busy; checked <=> State.setting-hello; toggled => { Actions.change-hello(); } }
+                if State.has-hello && State.setting-hello: CheckBox { text: Texts.t("passwordOnOpen"); enabled: !State.busy; checked <=> State.setting-hello-on-restart; toggled => { Actions.change-hello(); } }
+                if State.on-linux && State.has-hello && State.setting-hello: Text { text: Texts.t("helloKeyring"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+export component PinDialog inherits Card {
+    has-input: true;
+    title: Texts.t("unlockWithPin");
+    function submit() { if (!State.busy) { Actions.set-pin(pin.text, !ask-password.checked); } }
+    Text { text: Texts.t("pinHelp"); color: Theme.text; wrap: word-wrap; }
+    pin := LineEdit { input-type: InputType.password; accessible-label: Texts.t("pin"); placeholder-text: Texts.t("pin"); accepted => { root.submit(); } }
+    init => { pin.focus(); }
+    ask-password := CheckBox { text: Texts.t("passwordOnOpen"); checked: true; }
+    Text { text: Texts.t("passwordOnOpenHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("ok"); primary: true; enabled: !State.busy; clicked => { root.submit(); } }
+    }
+}
+
+export component KeyPasswordDialog inherits Card {
+    has-input: true;
+    title: Texts.t("typeSshKey");
+    Text { text: Texts.t("enterSshKeyPasswordDesc"); color: Theme.text; wrap: word-wrap; }
+    password := LineEdit { input-type: InputType.password; accessible-label: Texts.t("enterSshKeyPassword"); placeholder-text: Texts.t("enterSshKeyPassword"); accepted => { Actions.key-with-password(self.text); } }
+    init => { password.focus(); }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("ok"); primary: true; clicked => { Actions.key-with-password(password.text); } }
+    }
+}
+
+export component FingerprintDialog inherits Card {
+    title: Texts.t("fingerprintPhrase");
+    TextInput { text: State.fingerprint; read-only: true; single-line: false; wrap: word-wrap; font-family: Theme.mono; font-size: 15px; color: Theme.text; accessible-role: text; accessible-label: State.fingerprint; }
+    Text { text: Texts.t("fingerprintHelp"); color: Theme.muted; wrap: word-wrap; }
+}
+
+export component LoginRequestDialog inherits Card {
+    title: Texts.t("accountAccessRequested");
+    Text { text: Texts.t("loginRequestHelp"); color: Theme.text; wrap: word-wrap; }
+    TextInput { text: State.login-request-fingerprint; read-only: true; single-line: false; wrap: word-wrap; font-family: Theme.mono; font-size: 15px; color: Theme.text; accessible-role: text; accessible-label: State.login-request-fingerprint; }
+    Text { text: Texts.t("deviceType") + ": " + State.login-request-device; color: Theme.muted; wrap: word-wrap; }
+    Text { text: "IP: " + State.login-request-ip; color: Theme.muted; }
+    Text { text: Texts.t("time") + ": " + State.login-request-time; color: Theme.muted; }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("denyAccess"); danger: true; enabled: !State.busy; clicked => { Actions.answer(false); } }
+        AppButton { text: Texts.t("confirmAccess"); primary: true; enabled: !State.busy; clicked => { Actions.answer(true); } }
+    }
+}
+
+export component AboutDialog inherits Card {
+    title: Texts.t("appName");
+    Text { text: Texts.t("version") + " " + State.version; color: Theme.text; }
+    Text { text: Texts.t("aboutText"); color: Theme.muted; wrap: word-wrap; }
+    if State.newer-version != "": Text { text: State.newer-version; color: Theme.text; font-weight: 600; accessible-role: text; }
+    ProblemBox { text: State.problem; }
+    if State.updatable: HorizontalLayout {
+        alignment: end;
+        if State.newer-version == "": AppButton { text: Texts.t("updateCheck"); clicked => { Actions.find-version(true); } }
+        if State.newer-version != "": AppButton { text: Texts.t("updateInstall"); primary: true; enabled: !State.busy; clicked => { Actions.update(); } }
+    }
+}
+
+export component ExportDialog inherits Card {
+    title: Texts.t("exportTitle");
+    card-width: 520px;
+    property <bool> with-password: State.export-format == 0 && State.export-type == 0;
+    function submit() { Actions.export-vault(with-password ? password.text : "", with-password ? confirm-field.text : ""); }
+    AppLabel { text: Texts.t("fileFormat"); }
+    ComboBox { model: [Texts.t("formatEncrypted"), Texts.t("formatJson"), Texts.t("formatCsv"), Texts.t("formatZip")]; current-index <=> State.export-format; accessible-label: Texts.t("fileFormat"); selected => { State.problem = ""; } }
+    if State.export-format == 0: AppLabel { text: Texts.t("exportTypeHeading"); }
+    if State.export-format == 0: ComboBox { model: [Texts.t("passwordProtected"), Texts.t("thisAccountOnly")]; current-index <=> State.export-type; accessible-label: Texts.t("exportTypeHeading"); selected => { State.problem = ""; } }
+    Text { text: State.export-format == 1 ? Texts.t("exportJson") : State.export-format == 2 ? Texts.t("exportCsv") : State.export-format == 3 ? Texts.t("exportZip") : State.export-type == 0 ? Texts.t("exportWithPassword") : Texts.t("exportAccountRestricted"); color: State.export-format == 0 ? Theme.muted : Theme.danger; wrap: word-wrap; accessible-role: text; }
+    VerticalLayout {
+        visible: root.with-password;
+        height: root.with-password ? self.preferred-height : 0px;
+        spacing: 6px;
+        AppLabel { text: Texts.t("filePassword"); }
+        password := LineEdit { input-type: InputType.password; enabled: root.with-password; accessible-label: Texts.t("filePassword"); accepted => { confirm-field.focus(); } }
+        AppLabel { text: Texts.t("confirmFilePassword"); }
+        confirm-field := LineEdit { input-type: InputType.password; enabled: root.with-password; accessible-label: Texts.t("confirmFilePassword"); accepted => { root.submit(); } }
+    }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("exportNoun"); primary: true; clicked => { root.submit(); } }
+    }
+}
+
+component Lines inherits VerticalLayout {
+    in property <[string]> lines;
+    spacing: 6px;
+    for l in lines: Text { text: l; color: Theme.text; wrap: word-wrap; accessible-role: text; }
+}
+
+component FilePassword inherits VerticalLayout {
+    spacing: 14px;
+    Text { text: Texts.t("importAsksPassword"); color: Theme.text; wrap: word-wrap; }
+    password := LineEdit { input-type: InputType.password; accessible-label: Texts.t("filePassword"); placeholder-text: Texts.t("filePassword"); accepted => { Actions.import-password(self.text); } }
+    init => { password.focus(); }
+    ProblemBox { text: State.problem; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("continue"); primary: true; enabled: !State.busy; clicked => { Actions.import-password(password.text); } }
+    }
+}
+
+export component ImportDialog inherits Card {
+    title: Texts.t("importData");
+    card-width: 540px;
+    if State.import-file != "": Text { text: State.import-file; color: Theme.text; font-weight: 600; overflow: elide; accessible-role: text; }
+    if State.import-step == 0: Text { text: Texts.t("importHelp"); color: Theme.text; wrap: word-wrap; }
+    if State.import-step == 0: Text { text: Texts.t("importAs"); color: Theme.muted; wrap: word-wrap; }
+    if State.import-step == 2: Lines { lines: State.import-summary; }
+    if State.import-step == 2 && State.import-skipped.length > 0: Text { text: Texts.t("importPartialErrorDescription"); color: Theme.danger; wrap: word-wrap; accessible-role: text; }
+    if State.import-step == 2 && State.import-skipped.length > 0: ListView {
+        height: min(150px, State.import-skipped.length * 26px);
+        for l in State.import-skipped: Rectangle { height: 26px; Text { x: 0px; width: parent.width; text: l; color: Theme.text; overflow: elide; accessible-role: text; } }
+    }
+    if State.import-step == 2 && State.import-count > 0: AppLabel { text: Texts.t("importDestination"); }
+    if State.import-step == 2 && State.import-count > 0: ComboBox { model: State.import-destinations; current-index <=> State.import-destination; accessible-label: Texts.t("importDestination"); }
+    if State.import-step == 2 && State.import-count > 0: Text { text: Texts.t("importRepeated"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+    if State.import-step == 1: FilePassword { }
+    if State.import-step != 1: ProblemBox { text: State.problem; }
+    if State.import-step != 1: HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        if State.import-step == 0: AppButton { text: Texts.t("chooseFileSentenceCase"); primary: true; enabled: !State.busy; clicked => { Actions.import-choose(); } }
+        if State.import-step == 2: AppButton { text: Texts.t("importNoun"); primary: true; enabled: !State.busy && State.import-count > 0; clicked => { Actions.import(); } }
+    }
+}
+
+export component WorkingDialog inherits Card {
+    title: State.result-title;
+    Text { text: Texts.t("pleaseWait"); color: Theme.text; accessible-role: text; accessible-live-region: polite; }
+}
+
+export component ResultDialog inherits Card {
+    title: State.result-title;
+    card-width: 540px;
+    if State.result-ok: Lines { lines: State.outcome; }
+    if !State.result-ok: Lines { lines: State.outcome; }
+    HorizontalLayout { alignment: end; AppButton { text: Texts.t("ok"); primary: true; clicked => { Actions.cancel(); } } }
+}

@@ -1,29 +1,29 @@
 [package]
-name = "app"
+name = "bitoxide"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
-description = "Bitoxide: gestor de contrasenas para cuentas de Bitwarden. No oficial."
+description = "Bitoxide: password manager for Bitwarden accounts. Unofficial."
 
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"
 arboard = { version = "3", default-features = false }
+bitoxide-core = { path = "../core" }
 chrono = { version = "0.4", features = ["serde"] }
 image = { version = "0.25", default-features = false, features = ["ico", "jpeg", "png"] }
-nucleo = { path = "../nucleo" }
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Sin Skia (C++) ni Qt: el motor de dibujo es Rust.
+# Without Skia (C++) or Qt: the renderer is Rust.
 slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06", "system-tray"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 uuid = "1"
 zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
-# Para el acceso directo del menu Inicio. La misma version que ya trae Slint.
+# For the Start menu shortcut. The same version Slint already brings.
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -43,18 +43,18 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [target.'cfg(unix)'.dependencies]
-# Las llaves de seguridad por USB. En Windows las lleva el sistema.
+# Security keys over USB. On Windows the system handles them.
 ctap-hid-fido2 = "3.5"
 libc = "0.2"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
-# La ventana de verdad: cuando se toca, ponerla delante y que no salga en las capturas.
+# The real window: when it is touched, bringing it to the front and keeping it out of screenshots.
 slint = { version = "1.19.1", default-features = false, features = ["unstable-winit-030"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 x11rb = { version = "0.13", features = ["screensaver"] }
-# La misma version que ya trae Slint.
+# The same version Slint already brings.
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -65,19 +65,19 @@ objc2-foundation = { version = "0.3", features = ["objc2-core-services"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
-# El icono y la version dentro del .exe.
+# The icon and the version inside the .exe.
 winresource = "0.1"
 
 [dev-dependencies]
+bitoxide-core = { path = "../core", features = ["tests"] }
 i-slint-backend-testing = "=1.19.1"
-nucleo = { path = "../nucleo", features = ["pruebas"] }
 
 [profile.release]
 strip = true
 lto = "fat"
 codegen-units = 1
 
-# Sin optimizar, el cifrado tarda minutos en las pruebas.
+# Unoptimised, the encryption takes minutes in the tests.
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]

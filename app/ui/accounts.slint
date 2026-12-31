@@ -1,0 +1,91 @@
+import { Theme, Texts } from "theme.slint";
+import { CardBox, AppLabel, AppIcon, NavButton, AppButton } from "common.slint";
+import { State, Actions, AccountRow } from "state.slint";
+
+component AccountEntry inherits Rectangle {
+    in property <AccountRow> account;
+    callback clicked;
+    property <string> status: account.active ? Texts.t("currentAccount") : account.unlocked ? Texts.t("unlocked") : Texts.t("locked");
+    height: 52px;
+    border-radius: 8px;
+    background: account.active ? Theme.chosen : touch.has-hover || focused.has-focus ? Theme.hovered : transparent;
+    accessible-role: button;
+    accessible-label: account.email + ", " + account.server + ", " + status;
+    accessible-action-default => { root.clicked(); }
+    focused := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/person.svg"); color: root.account.active ? Theme.brand : Theme.muted; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.account.email; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; accessible-role: none; }
+            AppLabel { text: root.account.server + " · " + root.status; accessible-role: none; }
+        }
+        if !root.account.unlocked && !root.account.active: VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/lock.svg"); width: 15px; height: 15px; } }
+    }
+}
+
+/// The visible account. Clicking it shows the others.
+export component AccountMenu inherits Rectangle {
+    /// Where the list appears: above in the sidebar, below on the unlock screen.
+    in property <bool> upwards;
+    property <length> list-height: 24px + State.accounts.length * 52px + (State.room-for-more ? 38px : 44px) + (State.accounts.length > 1 ? 38px : 0px);
+    height: 50px;
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.hovered : transparent;
+    border-width: focused.has-focus ? 2px : 0px;
+    border-color: Theme.brand;
+    accessible-role: button;
+    accessible-label: Texts.t("switchAccount");
+    accessible-value: State.email;
+    accessible-action-default => { menu.show(); }
+    focused := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { menu.show(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/person.svg"); } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: State.email; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; accessible-role: none; }
+            Text { text: State.server; color: Theme.muted; font-size: 11px; overflow: elide; accessible-role: none; }
+        }
+    }
+    menu := PopupWindow {
+        x: 0px;
+        y: root.upwards ? -root.list-height - 4px : root.height + 4px;
+        width: 320px;
+        height: root.list-height;
+        CardBox {
+            background: Theme.background;
+            VerticalLayout {
+                padding: 8px;
+                for c in State.accounts: AccountEntry { account: c; clicked => { menu.close(); Actions.account-switch(c.id); } }
+                Rectangle { height: 8px; Rectangle { height: 1px; background: Theme.border-line; } }
+                if State.room-for-more: NavButton { text: Texts.t("addAccount"); icon: @image-url("icons/plus.svg"); clicked => { menu.close(); Actions.account-add(); } }
+                if !State.room-for-more: Text { height: 44px; text: Texts.t("accountSwitcherLimitReached"); color: Theme.muted; font-size: 12px; wrap: word-wrap; vertical-alignment: center; }
+                if State.accounts.length > 1: NavButton { text: Texts.t("lockAllVaults"); icon: @image-url("icons/lock.svg"); clicked => { menu.close(); Actions.lock-all(); } }
+            }
+        }
+    }
+}
