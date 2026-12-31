@@ -1,0 +1,180 @@
+<p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
+<h1 align="center">Bitoxide</h1>
+<p align="center">Un programa de escritorio nativo para Windows y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
+<p align="center"><a href="README.md">English</a> · <b>Español</b></p>
+
+![La caja fuerte en Bitoxide, tema claro](arte/captura-claro.png)
+
+> [!IMPORTANT]
+> Bitoxide **no es oficial**. No lo hace, respalda ni atiende Bitwarden Inc.
+>
+> Es una versión temprana y **nadie externo ha revisado todavía su seguridad**. Hasta entonces, no dependas solo de él para entrar en tu caja fuerte: ten a mano la app oficial o la web, y una copia cifrada.
+
+## Qué es
+
+Bitoxide lee y escribe tu caja fuerte de Bitwarden desde una ventana nativa y pequeña. Funciona con bitwarden.com, bitwarden.eu y servidores propios, también [Vaultwarden](https://github.com/dani-garcia/vaultwarden), y todo el cifrado de la caja lo hace el [SDK de código abierto](https://github.com/bitwarden/sdk-internal) de Bitwarden. La meta es servir de reemplazo de la app oficial de escritorio en Windows: misma cuenta, mismos menús y atajos, y la extensión oficial del navegador conectada a él.
+
+| | Bitoxide 0.1.0 | App oficial de escritorio |
+|---|---|---|
+| Espacio en disco | unos 50 MB, un solo `.exe` | 659 MB |
+| Tiempo en abrir | de 0,14 a 0,56 s | de 1,3 a 2,6 s |
+
+Medido en un solo PC con Windows 11, con la versión 2026.5.0 de la app oficial para el arranque. Cada una se midió de una manera, así que es orientativo.
+
+## Sistemas
+
+| Sistema | Estado |
+|---|---|
+| Windows 11 de 64 bits | Funciona |
+| Windows 10 de 64 bits | Debería funcionar, sin probar |
+| Linux | Todavía no |
+| macOS | Todavía no |
+
+La app oficial de escritorio también está en Linux y macOS. Bitoxide, por ahora, no: el núcleo de la caja fuerte se puede llevar a otros sistemas, pero la conexión con el navegador, el agente SSH, el desbloqueo del sistema, la autoescritura, el icono junto al reloj y el instalador están hechos para Windows y hay que hacerlos de nuevo en cada uno.
+
+## Funciones
+
+**Caja fuerte**
+- Entradas, tarjetas, identidades, notas seguras, claves SSH, cuentas bancarias, carnets de conducir y pasaportes: crear, editar, clonar, archivar, borrar y restaurar.
+- Carpetas, favoritos, campos personalizados, historial de contraseñas y códigos TOTP.
+- Adjuntos, de hasta 500 MB cada uno.
+- Organizaciones y carpetas compartidas, con sus permisos y normas.
+- Sincronización al momento. Si algo ha cambiado en otro equipo mientras lo editabas, Bitoxide avisa y no lo pisa.
+- Sin conexión se puede leer.
+- Hasta cinco cuentas.
+
+**Send:** textos y archivos, con caducidad, contraseña y límite de visualizaciones.
+
+**Generador:** contraseñas, frases, nombres de usuario y alias de correo de seis servicios.
+
+**Entrar**
+- Con contraseña maestra, clave API personal, permiso desde otro equipo o inicio de sesión único (SSO).
+- Segundo paso con app de códigos, correo, llave de seguridad, Duo o código de recuperación.
+- Desbloqueo con la contraseña maestra, un PIN o Windows Hello.
+
+**Importar y exportar**
+- Importa de Bitwarden, Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane y Proton Pass (CSV).
+- Exporta a JSON, CSV, JSON cifrado o ZIP con adjuntos.
+
+**Windows**
+- Desbloquea la extensión oficial del navegador con Windows Hello, en Chrome, Edge y Firefox.
+- Agente SSH que pregunta en cada uso.
+- Autoescritura en otros programas con un atajo.
+- Icono junto al reloj, inicio con Windows y bloqueo al bloquear o suspender Windows.
+- Impedir las capturas de pantalla, si quieres.
+- Temas claro y oscuro, 62 idiomas y compatible con lectores de pantalla.
+
+![Bitoxide, tema oscuro](arte/captura-oscuro.png)
+
+## Instalar
+
+Hay dos descargas en la página de versiones:
+
+- **`bitoxide-setup.exe`** lo instala solo para tu usuario, sin permisos de administrador. Se quita desde *Configuración > Aplicaciones* de Windows.
+- **`bitoxide-portable.zip`** funciona desde cualquier carpeta. Lo guarda todo en la carpeta `data`, junto al programa.
+
+El programa no está firmado con un certificado de pago, así que Windows SmartScreen puede avisar la primera vez. Compara el archivo con el SHA-256 publicado con la versión:
+
+```powershell
+Get-FileHash .\bitoxide-setup.exe
+```
+
+Si aún no hay ninguna versión publicada, puedes [compilarlo tú](#compilar).
+
+## La primera vez en bitwarden.com
+
+Hoy bitwarden.com no acepta el correo y la contraseña desde Bitoxide, porque no reconoce el programa. La primera vez usa tu **clave API personal**:
+
+1. Abre la [web de Bitwarden](https://vault.bitwarden.com) y ve a *Ajustes > Seguridad > Claves > Ver clave API*.
+2. En Bitoxide elige *Entrar con la clave API* y escribe el `client_id`, el `client_secret` y tu contraseña maestra.
+
+Solo se hace una vez por equipo. Los servidores propios aceptan correo y contraseña directamente. Tienen que usar `https`.
+
+## Usarlo en lugar de la app oficial
+
+Nada cambia en tu equipo hasta que lo pides. En *Ajustes* está el botón **Usar en lugar de Bitwarden**: la extensión del navegador y los enlaces `bitwarden://` pasan a llegar a Bitoxide. Guarda lo que había antes, y otro botón lo deja como estaba.
+
+Para desbloquear la extensión, activa antes Windows Hello para esa cuenta en Bitoxide.
+
+## Atajos
+
+| Teclas | Qué hacen |
+|---|---|
+| `Ctrl+N` | Entrada nueva |
+| `Ctrl+Mayús+L` / `C` / `I` / `S` / `K` | Entrada, tarjeta, identidad, nota o clave SSH nueva |
+| `Ctrl+F` | Buscar |
+| `Ctrl+U` / `Ctrl+P` / `Ctrl+T` | Copiar usuario, contraseña o código TOTP |
+| `Ctrl+G` | Generador |
+| `Ctrl+L` | Bloquear |
+| `Ctrl+,` | Ajustes |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom |
+| `Ctrl+Mayús+T` | Siempre por encima |
+| `F11` | Pantalla completa |
+
+## Seguridad
+
+- **Nada de criptografía propia.** El cifrado pasa por el SDK de Bitwarden, fijado a una versión exacta.
+- **Lo que no entiende, no lo toca.** Una entrada con datos desconocidos o dañados queda en solo lectura.
+- **En el disco** la caja fuerte sigue cifrada, y además los archivos van protegidos con tu usuario de Windows (DPAPI). Al cerrar sesión se borran.
+- **Portapapeles:** lo copiado se borra al minuto, salvo que lo cambies, y no entra en el historial de Windows. La excepción es `Ctrl+C` sobre un texto a la vista, que puede llegar a ese historial un instante.
+- **Sin telemetría.** Se conecta al servidor de tu cuenta, a su servicio de iconos si los tienes puestos, y a un servicio de alias solo cuando lo usas.
+- **Se identifica como lo que es** ante el servidor, sin hacerse pasar por la app oficial.
+- **Las actualizaciones** solo se aceptan si son más nuevas y van firmadas con la clave del proyecto. Sin esa clave están apagadas.
+
+Para avisar de un fallo de seguridad, mira [SECURITY.md](SECURITY.md).
+
+Tus datos están en `%LOCALAPPDATA%\Bitoxide`, o en `data` en la versión portátil.
+
+## Lo que falta
+
+- No abre cuentas de empresa sin contraseña maestra (dispositivos de confianza o Key Connector).
+- No se puede entrar con una llave de acceso. Tampoco sirve de proveedor de llaves de acceso de Windows, que exige un certificado de pago.
+- No importa el `.1pux` de 1Password, NordPass ni los programas menos comunes. Las copias ZIP de Bitwarden se exportan, pero no se importan.
+- Faltan el árabe, el persa y el hebreo, porque la ventana aún no se puede colocar de derecha a izquierda.
+- Cerca de un tercio de los textos solo está en español e inglés. En los demás idiomas salen en inglés.
+- Sin probar con lo de verdad: Duo, una llave de seguridad física, los servicios de alias y abrir la extensión en Edge y Firefox. Muchas funciones solo se han probado con Vaultwarden.
+
+La lista completa, con el motivo de cada ausencia, está en [PLAN.md](PLAN.md).
+
+## Compilar
+
+Hace falta Windows, [Rust](https://rustup.rs) y la opción *Desarrollo para el escritorio con C++* de Visual Studio Build Tools. La versión correcta de Rust se elige sola.
+
+```powershell
+cd app
+cargo build --release
+```
+
+El programa queda en `app\target\release\app.exe`. Para preparar el instalador, el ZIP portátil y el archivo de versión:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File publicar.ps1
+```
+
+## Pruebas
+
+```powershell
+cd app
+cargo test
+```
+
+Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwarden locales en WSL y cuentas inventadas: ver [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) y [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
+
+## Cómo está organizado
+
+| Carpeta | Qué hay |
+|---|---|
+| `nucleo/` | El núcleo: cuenta, caja cifrada, sincronización, conexión con el navegador y agente SSH. Es lo único que toca secretos |
+| `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de Windows |
+| `arte/` | Logo y capturas |
+| `fase0/`, `fase0-ui/` | Los primeros prototipos. No forman parte del programa |
+
+El código, sus comentarios y los documentos internos están en español. Los avisos y las propuestas de cambios pueden ser en español o en inglés. Usa siempre datos inventados y no pegues nunca una contraseña, una clave o una copia de verdad.
+
+## Licencia
+
+Bitoxide es software libre con licencia [GNU GPL v3.0](LICENSE).
+
+Incluye el SDK de Bitwarden y traducciones de [bitwarden/clients](https://github.com/bitwarden/clients), ambos con GPL v3.0, y otras bibliotecas que están en [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). No usa código con la Bitwarden License.
+
+Bitwarden es una marca de Bitwarden Inc. Rust es una marca de la Rust Foundation. Bitoxide no está afiliado a ninguna de las dos.

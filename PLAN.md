@@ -1,8 +1,8 @@
 # Plan: reemplazo de Bitwarden Desktop en Rust
 
 Fecha: 30-12-2026. Referencia: Bitwarden Desktop 2026.12.0 y `sdk-internal` de ese mismo día.
-Nombre del proyecto: por decidir. No puede usar el nombre ni el logo de Bitwarden como propios.
-Repositorio: https://github.com/crazyro6/rustwarden.git (nombre provisional). Mensajes de commit en inglés. Nada de secretos ni datos personales en los commits, porque más adelante será público.
+Nombre del proyecto: **Bitoxide**. No puede usar el nombre ni el logo de Bitwarden como propios.
+Repositorio: https://github.com/crazyro6/rustwarden.git (se le cambiará el nombre). Mensajes de commit en inglés. Nada de secretos ni datos personales en los commits, porque más adelante será público.
 
 ## 1. Objetivo
 
@@ -312,6 +312,8 @@ Distinto de la oficial: Windows Hello no se pide solo al bloquear, hay que pulsa
 - **Portátil:** el programa con una carpeta `datos` al lado. Lo guardado va cifrado con tu usuario de Windows: en otro equipo hay que volver a entrar.
 - **Actualizaciones firmadas:** solo acepta una versión más nueva, firmada con nuestra clave y que llegue entera. **Apagadas hasta que exista la clave de firma**, que tienes que crear tú.
 - `publicar.ps1` prepara los archivos de una versión. No sube nada.
+- **Nombre, icono y colores de Bitoxide** en la ventana, el instalador y el propio `.exe`. Los datos guardados con el nombre anterior se mueven solos la primera vez.
+- **Repositorio:** README en inglés y español, licencia, licencias de terceros (`licencias.py` las rehace), cómo avisar de fallos de seguridad y comprobación automática en GitHub.
 - **Comprobado con el programa final** en carpetas temporales: instalar, abrir, no quitarse mientras está abierto, desinstalar sin dejar restos y la versión portátil. Ocupa 49,5 MB.
 
 #### No hecho, y por qué
@@ -358,5 +360,4 @@ Son metas, no resultados. Se ajustarán con las medidas de la fase 0.
 
 **Antes de publicar:**
 
-- El nombre.
 - Si quieres pagar un certificado para firmar la app.

@@ -1,0 +1,27 @@
+name: Problem / Problema
+description: Something does not work / Algo no funciona
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste passwords, API keys, vault exports or files from your data folder.** For security problems, use *Security > Report a vulnerability*.
+        **Nunca pegues contraseñas, claves API, copias de la caja fuerte ni archivos de tu carpeta de datos.**
+  - type: input
+    id: version
+    attributes:
+      label: Bitoxide and Windows versions / Versiones de Bitoxide y de Windows
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server / Servidor
+      options: [bitwarden.com, bitwarden.eu, Vaultwarden, Bitwarden self-hosted, Other / Otro]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and how to repeat it / Qué ha pasado y cómo repetirlo
+    validations:
+      required: true
