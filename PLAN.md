@@ -312,6 +312,7 @@ Distinto de la oficial: Windows Hello no se pide solo al bloquear, hay que pulsa
 - **Portátil:** el programa con una carpeta `datos` al lado. Lo guardado va cifrado con tu usuario de Windows: en otro equipo hay que volver a entrar.
 - **Actualizaciones firmadas:** solo acepta una versión más nueva, firmada con nuestra clave y que llegue entera. **Apagadas hasta que exista la clave de firma**, que tienes que crear tú.
 - `publicar.ps1` prepara los archivos de una versión. No sube nada.
+- **Comprobado con el programa final** en carpetas temporales: instalar, abrir, no quitarse mientras está abierto, desinstalar sin dejar restos y la versión portátil. Ocupa 49,5 MB.
 
 #### No hecho, y por qué
 
