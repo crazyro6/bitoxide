@@ -1,7 +1,7 @@
 <p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
 <p align="center">A native desktop client for Bitwarden accounts on Windows, Linux and macOS, written in Rust.<br>No Electron, no web view, one file.</p>
-<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
+<p align="center"><a href="https://roypara.com/bitoxide/">Website</a> · <b>English</b> · <a href="README.es.md">Español</a></p>
 
 ![The vault in Bitoxide, light theme](docs/captura-claro.png)
 
@@ -207,7 +207,7 @@ That runs the tests that need no server. The rest use local Vaultwarden servers 
 | `app/` | The window, made with [Slint](https://slint.dev), and everything that is specific to each system |
 | `paquetes/` | How the Linux and macOS downloads are made |
 | `arte/` | Logo |
-| `docs/` | Website, ready for GitHub Pages, and screenshots |
+| `docs/` | Screenshots and the website. The copy at roypara.com/bitoxide lives in the [roypara.com](https://github.com/crazyro6/roypara.com) repository |
 | `fase0/`, `fase0-ui/` | The first prototypes. They are not part of the program |
 
 The code, its comments and the internal documents are in Spanish. Issues and pull requests are welcome in English or Spanish. Use made-up data only, and never paste a real password, key or vault export.

@@ -1,7 +1,7 @@
 <p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
 <p align="center">Un programa de escritorio nativo para Windows, Linux y macOS y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
-<p align="center"><a href="README.md">English</a> · <b>Español</b></p>
+<p align="center"><a href="https://roypara.com/bitoxide/es">Web</a> · <a href="README.md">English</a> · <b>Español</b></p>
 
 ![La caja fuerte en Bitoxide, tema claro](docs/captura-claro.png)
 
@@ -207,7 +207,7 @@ Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwar
 | `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de cada sistema |
 | `paquetes/` | Cómo se hacen las descargas de Linux y macOS |
 | `arte/` | Logo |
-| `docs/` | La web, lista para GitHub Pages, y las capturas |
+| `docs/` | Las capturas y la web. La copia de roypara.com/bitoxide está en el repositorio [roypara.com](https://github.com/crazyro6/roypara.com) |
 | `fase0/`, `fase0-ui/` | Los primeros prototipos. No forman parte del programa |
 
 El código, sus comentarios y los documentos internos están en español. Los avisos y las propuestas de cambios pueden ser en español o en inglés. Usa siempre datos inventados y no pegues nunca una contraseña, una clave o una copia de verdad.
