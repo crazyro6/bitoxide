@@ -284,7 +284,7 @@ impl App {
     }
 
     pub fn llave_pegada(&self) {
-        let Some(texto) = self.portapapeles.borrow().leer() else {
+        let Some(texto) = self.portapapeles.borrow_mut().leer() else {
             return self.ver(|e| e.set_problema(t("llaveMal").into()));
         };
         let Some(_) = self.sesion() else { return };

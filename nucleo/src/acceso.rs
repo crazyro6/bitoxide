@@ -305,7 +305,7 @@ impl Interior {
         let mut datos = vec![
             ("scope", texto("api offline_access")),
             ("client_id", texto(CLIENTE)),
-            ("deviceType", texto(TIPO_DISPOSITIVO)),
+            ("deviceType", texto(TIPO_DISPOSITIVO.1)),
             ("deviceIdentifier", texto(&self.dispositivo)),
             ("deviceName", texto(NOMBRE)),
             ("username", texto(&correo)),

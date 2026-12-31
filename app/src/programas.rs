@@ -3,15 +3,16 @@
 
 use std::{sync::Arc, time::Duration};
 
-use nucleo::{
-    AgenteSsh, GuardaSsh, PeticionSsh, Sesion,
-    boveda::{CipherRepromptType, CipherView},
-};
+#[cfg(any(windows, test))]
+use nucleo::boveda::{CipherRepromptType, CipherView};
+use nucleo::{AgenteSsh, GuardaSsh, PeticionSsh, Sesion};
+#[cfg(any(windows, test))]
 use zeroize::Zeroizing;
 
 use crate::{app::App, navegador::en_la_app, sistema, textos::t};
 
 /// Como la app oficial, para quien tenga ya entradas con ella.
+#[cfg(any(windows, test))]
 const DE_VENTANA: &str = "apptitle://";
 /// La letra que va con Ctrl y Alt. La primera es la de la app oficial.
 const LETRAS: [u8; 4] = *b"BPUY";
@@ -75,7 +76,7 @@ impl App {
         let canal = if self.en_pruebas() {
             format!("{}-ssh", nucleo::nombre_de_canal(&self.carpeta))
         } else {
-            nucleo::CANAL_SSH.to_owned()
+            nucleo::canal_ssh()
         };
         let dentro = self.motor.enter();
         let r = AgenteSsh::abrir(&canal);
@@ -115,6 +116,7 @@ impl App {
     }
 
     /// Se ha pulsado el atajo con esa ventana delante.
+    #[cfg(windows)]
     pub fn autoescribir(&self, ventana: isize, titulo: String) {
         let Some(s) = self.sesion() else {
             return self.traer();
@@ -141,6 +143,7 @@ impl App {
 }
 
 /// Lo que se escribe si la entrada es de una ventana con ese titulo.
+#[cfg(any(windows, test))]
 fn para_la_ventana(v: &CipherView, titulo: &str) -> Option<Zeroizing<String>> {
     // Las que piden la contrasena maestra para verse no se escriben sin pedirla.
     if v.deleted_date.is_some() || v.reprompt != CipherRepromptType::None {

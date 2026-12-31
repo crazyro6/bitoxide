@@ -6,7 +6,8 @@ import json, pathlib, subprocess
 
 meta = json.loads(subprocess.run(
     ["cargo", "metadata", "--manifest-path", "app/Cargo.toml", "--format-version", "1", "--locked",
-     "--filter-platform", "x86_64-pc-windows-msvc"],
+     "--filter-platform", "x86_64-pc-windows-msvc", "--filter-platform", "x86_64-unknown-linux-gnu",
+     "--filter-platform", "aarch64-apple-darwin"],
     check=True, capture_output=True).stdout)
 paquetes = {p["id"]: p for p in meta["packages"]}
 nodos = {n["id"]: n for n in meta["resolve"]["nodes"]}

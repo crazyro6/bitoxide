@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "मास्टर पासवर्ड से अनलॉक करें",
 "unlockWithPin": "PIN से अनलॉक करें",
 "unlockWithWindowsHello": "Windows Hello से अनलॉक करें",
+"unlockWithWindowsHelloEnLinux": "सिस्टम प्रमाणीकरण से अनलॉक करें",
+"unlockWithWindowsHelloEnMac": "Touch ID से अनलॉक करें",
 "unlocked": "अनलॉक किया गया",
 "unsavedChangesTitle": "सहेजे नहीं गए परिवर्तन",
 "uppercaseDescription": "अपरकेस वर्ण शामिल करें",

@@ -10,7 +10,7 @@ use crate::{app::App, textos::t};
 impl App {
     #[cfg(not(test))]
     fn hello(&self) -> Arc<dyn Hello> {
-        Arc::new(nucleo::HelloDeWindows(self.manejador().unwrap_or(0)))
+        Arc::new(nucleo::HelloDelEquipo(self.manejador().unwrap_or(0)))
     }
 
     #[cfg(test)]

@@ -340,6 +340,8 @@
 "unlockWithMasterPassword": "ปลดล็อกด้วยรหัสผ่านหลัก",
 "unlockWithPin": "ปลดล็อกด้วย PIN",
 "unlockWithWindowsHello": "ปลดล็อก ด้วย Windows Hello",
+"unlockWithWindowsHelloEnLinux": "ปลดล็อกด้วยการยืนยันตัวตนของระบบ",
+"unlockWithWindowsHelloEnMac": "ปลดล็อกด้วย Touch ID",
 "unlocked": "ปลดล็อกแล้ว",
 "unsavedChangesTitle": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึก",
 "uppercaseDescription": "รวมตัวพิมพ์ใหญ่",

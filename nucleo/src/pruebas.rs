@@ -1985,7 +1985,6 @@ mod compartir;
 mod organizaciones;
 
 /// La extension del navegador, contra una cuenta de verdad del servidor local.
-#[cfg(windows)]
 #[test]
 #[ignore = "necesita el servidor local"]
 fn la_extension_pide_la_llave() {
@@ -2006,11 +2005,19 @@ fn la_extension_pide_la_llave() {
     });
 }
 
-/// Con los programas de verdad que trae Windows, y otro nombre de canal para no tocar el suyo.
-#[cfg(windows)]
+/// Los programas de OpenSSH que trae el sistema.
+fn openssh(programa: &str) -> String {
+    if cfg!(windows) {
+        format!(r"C:\Windows\System32\OpenSSH\{programa}.exe")
+    } else {
+        format!("/usr/bin/{programa}")
+    }
+}
+
+/// Con los programas de verdad, y otro nombre de canal para no tocar el del sistema.
 #[test]
 #[ignore = "necesita el servidor local"]
-fn ssh_de_windows_usa_nuestras_claves() {
+fn ssh_de_verdad_usa_nuestras_claves() {
     use std::sync::Mutex;
 
     struct Guarda {
@@ -2032,10 +2039,9 @@ fn ssh_de_windows_usa_nuestras_claves() {
     en_motor(async {
         let (d, c) = (Datos::nueva(), registrar(true).await);
         let s = Arc::new(entrar(&d.abrir(), &local(), &c).await);
-        let ssh = |programa: &str| format!(r"C:\Windows\System32\OpenSSH\{programa}.exe");
         let ruta = |n: &str| d.0.join(n).to_string_lossy().into_owned();
         // Una RSA hecha por OpenSSH y otra nuestra.
-        let hecha = std::process::Command::new(ssh("ssh-keygen"))
+        let hecha = std::process::Command::new(openssh("ssh-keygen"))
             .args([
                 "-q",
                 "-t",
@@ -2073,7 +2079,7 @@ fn ssh_de_windows_usa_nuestras_claves() {
         assert!(AgenteSsh::abrir(&canal).is_err());
         let atendiendo = tokio::spawn(agente.atender(guarda.clone()));
         let pasar = async |programa: &str, datos: &[&str]| {
-            let mut o = std::process::Command::new(ssh(programa));
+            let mut o = std::process::Command::new(openssh(programa));
             o.args(datos).env("SSH_AUTH_SOCK", &canal);
             let r = tokio::task::spawn_blocking(move || o.output().unwrap())
                 .await
@@ -2114,13 +2120,14 @@ fn ssh_de_windows_usa_nuestras_claves() {
             let datos = [
                 "-Y", "verify", "-f", &quienes, "-I", "yo", "-n", para, "-s", &firma,
             ];
-            let mut o = std::process::Command::new(ssh("ssh-keygen"));
+            let mut o = std::process::Command::new(openssh("ssh-keygen"));
             o.args(datos)
                 .stdin(std::fs::File::open(ruta("texto")).unwrap());
             let r = o.output().unwrap();
             assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
             let p = guarda.pedidas.lock().unwrap()[i].clone();
-            assert_eq!(p.programa.as_deref(), Some("ssh-keygen.exe"));
+            let programa = p.programa.unwrap();
+            assert!(programa.starts_with("ssh-keygen"), "{programa}");
             assert_eq!(p.de_git, para == "git");
         }
 
@@ -2305,7 +2312,7 @@ fn cada_servicio_de_alias_y_la_clave_ssh_con_contrasena() {
     let d = Datos::nueva();
     std::fs::create_dir_all(&d.0).unwrap();
     let ruta = d.0.join("clave").to_string_lossy().into_owned();
-    let mut o = std::process::Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+    let mut o = std::process::Command::new(openssh("ssh-keygen"));
     o.args(["-q", "-t", "ed25519", "-N", "abre", "-f", &ruta]);
     assert!(o.status().unwrap().success());
     let texto = std::fs::read_to_string(&ruta).unwrap();

@@ -72,10 +72,20 @@ fn puesto_de(nombre: &str) -> usize {
     }
 }
 
+/// Lo que lleva detras la clave de un texto que cambia en este sistema.
+const AQUI: &str = if cfg!(windows) {
+    "EnWindows"
+} else if cfg!(target_os = "macos") {
+    "EnMac"
+} else {
+    "EnLinux"
+};
+
 /// El texto en el idioma elegido. Una clave que no existe se devuelve tal cual.
 pub fn t(clave: &str) -> String {
     let elegido = *ELEGIDO.read().expect("nadie falla con el idioma");
-    let texto = elegido.get(clave).or_else(|| EN.get(clave));
+    let buscar = |c: &str| elegido.get(c).or_else(|| EN.get(c));
+    let texto = buscar(&format!("{clave}{AQUI}")).or_else(|| buscar(clave));
     texto.map_or_else(|| clave.to_owned(), |t| (*t).to_owned())
 }
 
@@ -198,6 +208,8 @@ mod pruebas {
         for v in ES.values().chain(EN.values()) {
             // Estos los rellenan `copias.rs` y este archivo.
             let v = v.replace("$N$", "").replace("$FILENAME$", "");
+            // Este es para la terminal.
+            let v = v.replace("$HOME", "");
             assert!(!v.contains('$'), "queda un hueco sin rellenar: {v}");
         }
     }

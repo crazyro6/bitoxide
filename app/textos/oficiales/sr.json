@@ -344,6 +344,8 @@
 "unlockWithMasterPassword": "Откључај са главном лозинком",
 "unlockWithPin": "Откључај са ПИН",
 "unlockWithWindowsHello": "Откључај са Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Откључати системском аутентификацијом",
+"unlockWithWindowsHelloEnMac": "Откључај са Touch ID",
 "unlocked": "Откључано",
 "unsavedChangesTitle": "Несачуване промене",
 "uppercaseDescription": "Укључити велика слова",

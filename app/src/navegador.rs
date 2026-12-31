@@ -43,7 +43,7 @@ impl Escritorio for Puente {
         #[cfg(test)]
         return self.hello.clone();
         #[cfg(not(test))]
-        Arc::new(nucleo::HelloDeWindows(crate::sistema::ventana_activa()))
+        Arc::new(nucleo::HelloDelEquipo(crate::sistema::ventana_activa()))
     }
 
     fn texto(&self) -> String {
@@ -51,7 +51,15 @@ impl Escritorio for Puente {
     }
 
     fn enlace(&self, enlace: String) {
-        let _ = slint::invoke_from_event_loop(move || App::actual(|app| app.llega_enlace(&enlace)));
+        let _ = slint::invoke_from_event_loop(move || {
+            App::actual(|app| {
+                #[cfg(unix)]
+                if enlace == crate::sistema::ENSENAR {
+                    return app.traer();
+                }
+                app.llega_enlace(&enlace);
+            });
+        });
     }
 }
 

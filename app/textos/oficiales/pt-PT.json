@@ -350,6 +350,8 @@
 "unlockWithMasterPassword": "Desbloquear com a palavra-passe mestra",
 "unlockWithPin": "Desbloquear com PIN",
 "unlockWithWindowsHello": "Desbloquear com o Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Desbloqueio com autenticação do sistema",
+"unlockWithWindowsHelloEnMac": "Desbloquear com Touch ID",
 "unlocked": "Desbloqueado",
 "unsavedChangesTitle": "Alterações por guardar",
 "uppercaseDescription": "Incluir caracteres em maiúsculas",

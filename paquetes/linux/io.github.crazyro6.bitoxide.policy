@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>Bitoxide</vendor>
+  <icon_name>io.github.crazyro6.bitoxide</icon_name>
+  <action id="io.github.crazyro6.bitoxide.unlock">
+    <description>Unlock the Bitoxide vault</description>
+    <description xml:lang="es">Abrir la caja fuerte de Bitoxide</description>
+    <message>Authenticate to unlock your Bitoxide vault</message>
+    <message xml:lang="es">Confirma que eres tú para abrir tu caja fuerte de Bitoxide</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

@@ -345,6 +345,8 @@
 "unlockWithMasterPassword": "マスターパスワードでロック解除",
 "unlockWithPin": "PIN でロック解除",
 "unlockWithWindowsHello": "Windows Hello でロック解除",
+"unlockWithWindowsHelloEnLinux": "システム認証でロック解除",
+"unlockWithWindowsHelloEnMac": "Touch ID でロック解除",
 "unlocked": "ロック解除済み",
 "unsavedChangesTitle": "変更が保存されていません",
 "uppercaseDescription": "大文字を含める",

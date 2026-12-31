@@ -332,6 +332,8 @@
 "unlockWithMasterPassword": "Deblochează cu parola principală",
 "unlockWithPin": "Deblocare cu codul PIN",
 "unlockWithWindowsHello": "Deblocare cu Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Deblochează cu autentificarea sistemului",
+"unlockWithWindowsHelloEnMac": "Deblocare cu Touch ID",
 "unlocked": "Deblocat",
 "unsavedChangesTitle": "Modificări nesalvate",
 "uppercaseDescription": "Include caractere majuscule",

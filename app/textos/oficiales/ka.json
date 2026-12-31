@@ -342,6 +342,8 @@
 "unlockWithMasterPassword": "მთავარი პაროლით განბლოკვა",
 "unlockWithPin": "PIN-ით განბლოკვა",
 "unlockWithWindowsHello": "Windows Hello-ით განბლოკვა",
+"unlockWithWindowsHelloEnLinux": "სისტემის ავტორიზაციით განბლოკვა",
+"unlockWithWindowsHelloEnMac": "Touch ID-ით განბლოკვა",
 "unlocked": "განბლოკილი",
 "unsavedChangesTitle": "შეუნახავი ცვლილებები",
 "uppercaseDescription": "დიდი ასოების ჩართვა",

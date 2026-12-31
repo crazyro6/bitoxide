@@ -346,6 +346,8 @@
 "unlockWithMasterPassword": "Feloldás mesterjelszóval",
 "unlockWithPin": "Felnyitás pinkóddal",
 "unlockWithWindowsHello": "Feloldás Windows Hello segítségével",
+"unlockWithWindowsHelloEnLinux": "Feloldás rendszer hitelesítéssel",
+"unlockWithWindowsHelloEnMac": "Feloldás Touch ID segítségével",
 "unlocked": "Feloldva",
 "unsavedChangesTitle": "Mentetlen változtatások",
 "uppercaseDescription": "Nagybetűs karakterek bevonása",

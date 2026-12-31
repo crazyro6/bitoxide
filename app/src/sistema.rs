@@ -1,12 +1,13 @@
-//! Lo que se le pide a Windows: portapapeles, inactividad, idioma y abrir el navegador.
+//! Lo que se le pide al sistema: portapapeles, inactividad, idioma y abrir el navegador.
 
+#[cfg(not(target_os = "macos"))]
 use std::time::Duration;
 
 use zeroize::Zeroizing;
 
 use crate::ajustes::Hueco;
 
-/// Lo que le pasa a Windows y puede bloquear las cuentas.
+/// Lo que le pasa al equipo y puede bloquear las cuentas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Momento {
     /// Cinco minutos sin que nadie toque el equipo, como en la app oficial.
@@ -20,11 +21,37 @@ fn ancho(texto: &str) -> Vec<u16> {
     texto.encode_utf16().chain([0]).collect()
 }
 
+#[cfg(target_os = "linux")]
+mod en_linux;
+#[cfg(target_os = "macos")]
+mod en_mac;
+#[cfg(unix)]
+mod en_unix;
+#[cfg(target_os = "linux")]
+pub use en_linux::*;
+#[cfg(target_os = "macos")]
+pub use en_mac::*;
+#[cfg(unix)]
+pub use en_unix::*;
+
+/// Lo hace el hilo de la interfaz. Se espera un poco, para que de tiempo antes de suspenderse.
+#[cfg(not(target_os = "macos"))]
+fn en_la_app(f: impl FnOnce(&std::rc::Rc<crate::app::App>) + Send + 'static) {
+    let (hecho, espera) = std::sync::mpsc::channel::<()>();
+    let encargo = move || {
+        crate::app::App::actual(f);
+        drop(hecho);
+    };
+    if slint::invoke_from_event_loop(encargo).is_ok() {
+        let _ = espera.recv_timeout(Duration::from_secs(1));
+    }
+}
+
 /// Una ventana que no se ve, en su propio hilo: Windows le cuenta cuando se suspende o se bloquea, y
 /// otra copia del programa le pide que ensene la nuestra.
 #[cfg(windows)]
 mod vigia {
-    use std::{path::Path, ptr::null, rc::Rc, sync::mpsc, time::Duration};
+    use std::{path::Path, ptr::null};
 
     use windows_sys::Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
@@ -35,8 +62,7 @@ mod vigia {
         UI::WindowsAndMessaging::*,
     };
 
-    use super::{Momento, ancho};
-    use crate::app::App;
+    use super::{Momento, ancho, en_la_app};
 
     const CLASE: &str = "bitoxide-vigia";
     const ENSENAR: u32 = WM_APP + 1;
@@ -47,7 +73,7 @@ mod vigia {
         ancho(&carpeta.to_string_lossy())
     }
 
-    pub fn vigilar_windows(carpeta: &Path) {
+    pub fn vigilar_el_equipo(carpeta: &Path) {
         let titulo = titulo(carpeta);
         std::thread::spawn(move || {
             let clase = ancho(CLASE);
@@ -114,18 +140,6 @@ mod vigia {
             }
             // SAFETY: son los datos que ha dado Windows, sin tocar.
             _ => unsafe { DefWindowProcW(v, que, w, l) },
-        }
-    }
-
-    /// Lo hace el hilo de la interfaz. Se espera un poco, para que de tiempo antes de suspenderse.
-    fn en_la_app(f: impl FnOnce(&Rc<App>) + Send + 'static) {
-        let (hecho, espera) = mpsc::channel::<()>();
-        let encargo = move || {
-            App::actual(f);
-            drop(hecho);
-        };
-        if slint::invoke_from_event_loop(encargo).is_ok() {
-            let _ = espera.recv_timeout(Duration::from_secs(1));
         }
     }
 
@@ -278,14 +292,6 @@ mod atajo {
 #[cfg(windows)]
 pub use atajo::{escribir_en, poner_atajo};
 
-#[cfg(not(windows))]
-pub fn poner_atajo(letra: Option<u8>) -> bool {
-    letra.is_none()
-}
-
-#[cfg(not(windows))]
-pub fn escribir_en(_: isize, _: &str) {}
-
 /// Un mensaje de Windows, para cuando no hay ventana nuestra.
 #[cfg(windows)]
 pub fn decir(titulo: &str, texto: &str) {
@@ -331,32 +337,18 @@ pub fn preguntar_encima(titulo: &str, texto: &str) -> bool {
             ) == IDYES
         }
     }
-    #[cfg(all(not(windows), not(test)))]
-    {
-        let _ = (titulo, texto);
-        false
-    }
+    #[cfg(all(unix, not(test)))]
+    preguntar_en_una_ventana(titulo, texto)
 }
 
 #[cfg(windows)]
-pub use vigia::{despertar_a_la_otra, esta_abierta, vigilar_windows};
-
-#[cfg(not(windows))]
-pub fn vigilar_windows(_: &std::path::Path) {}
-
-#[cfg(not(windows))]
-pub fn despertar_a_la_otra(_: &std::path::Path) -> bool {
-    false
-}
+pub use vigia::{despertar_a_la_otra, esta_abierta, vigilar_el_equipo};
 
 #[cfg(windows)]
 pub fn poner_delante(ventana: isize) {
     // SAFETY: si la ventana ya no existe, Windows no hace nada.
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(ventana as _) };
 }
-
-#[cfg(not(windows))]
-pub fn poner_delante(_: isize) {}
 
 /// Devuelve si Windows ha hecho caso.
 #[cfg(windows)]
@@ -367,11 +359,6 @@ pub fn permitir_capturas(ventana: isize, si: bool) -> bool {
     let que = if si { WDA_NONE } else { WDA_EXCLUDEFROMCAPTURE };
     // SAFETY: si la ventana ya no existe, Windows no hace nada.
     unsafe { SetWindowDisplayAffinity(ventana as _, que) != 0 }
-}
-
-#[cfg(not(windows))]
-pub fn permitir_capturas(_: isize, _: bool) -> bool {
-    true
 }
 
 /// Lo que se anade al programa cuando lo abre Windows al iniciar sesion.
@@ -522,11 +509,11 @@ mod inicio {
     }
 
     /// Si apunta a otro sitio, porque el programa se ha movido, cuenta como que no.
-    pub fn empieza_con_windows() -> bool {
+    pub fn empieza_con_el_equipo() -> bool {
         orden().is_ok_and(|o| registro::leer(DONDE, NOMBRE).is_ok_and(|hay| hay == Some(o)))
     }
 
-    pub fn empezar_con_windows(si: bool) -> std::io::Result<()> {
+    pub fn empezar_con_el_equipo(si: bool) -> std::io::Result<()> {
         if si {
             registro::escribir(DONDE, NOMBRE, &orden()?)
         } else {
@@ -536,21 +523,13 @@ mod inicio {
 }
 
 #[cfg(windows)]
-pub use inicio::{empezar_con_windows, empieza_con_windows};
-
-#[cfg(not(windows))]
-pub fn empieza_con_windows() -> bool {
-    false
-}
-
-#[cfg(not(windows))]
-pub fn empezar_con_windows(_: bool) -> std::io::Result<()> {
-    Err(std::io::ErrorKind::Unsupported.into())
-}
+pub use inicio::{empezar_con_el_equipo, empieza_con_el_equipo};
 
 /// Portapapeles que recuerda lo ultimo que ha puesto, para poder vaciarlo.
 pub struct Portapapeles {
     puesto: Option<Zeroizing<String>>,
+    /// Se deja abierto: en Linux, lo copiado se pierde al cerrarlo.
+    abierto: Option<arboard::Clipboard>,
     /// En las pruebas no se toca el portapapeles de verdad.
     falso: Option<String>,
 }
@@ -559,8 +538,18 @@ impl Portapapeles {
     pub fn nuevo(falso: bool) -> Self {
         Self {
             puesto: None,
+            abierto: None,
             falso: falso.then(String::new),
         }
+    }
+
+    fn abrir(&mut self) -> Result<&mut arboard::Clipboard, arboard::Error> {
+        if self.abierto.is_none() {
+            self.abierto = Some(arboard::Clipboard::new()?);
+        }
+        self.abierto
+            .as_mut()
+            .ok_or(arboard::Error::ContentNotAvailable)
     }
 
     /// Copia sin que Windows lo guarde en su historial (Win+V), lo mande a otros equipos ni lo
@@ -569,8 +558,7 @@ impl Portapapeles {
         if let Some(f) = &mut self.falso {
             *f = texto.to_owned();
         } else {
-            let mut p = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-            let orden = p.set();
+            let orden = self.abrir().map_err(|e| e.to_string())?.set();
             #[cfg(windows)]
             let orden = {
                 use arboard::SetExtWindows;
@@ -579,17 +567,22 @@ impl Portapapeles {
                     .exclude_from_history()
                     .exclude_from_monitoring()
             };
+            // En estos se les pide, y lo cumplen los programas que guardan un historial.
+            #[cfg(target_os = "linux")]
+            let orden = arboard::SetExtLinux::exclude_from_history(orden);
+            #[cfg(target_os = "macos")]
+            let orden = arboard::SetExtApple::exclude_from_history(orden);
             orden.text(texto).map_err(|e| e.to_string())?;
         }
         self.puesto = Some(Zeroizing::new(texto.to_owned()));
         Ok(())
     }
 
-    pub fn leer(&self) -> Option<Zeroizing<String>> {
+    pub fn leer(&mut self) -> Option<Zeroizing<String>> {
         if let Some(f) = &self.falso {
             return Some(Zeroizing::new(f.clone()));
         }
-        let texto = arboard::Clipboard::new().ok()?.get_text().ok()?;
+        let texto = self.abrir().ok()?.get_text().ok()?;
         Some(Zeroizing::new(texto))
     }
 
@@ -603,7 +596,7 @@ impl Portapapeles {
         }
         if let Some(f) = &mut self.falso {
             f.clear();
-        } else if let Err(e) = arboard::Clipboard::new().and_then(|mut p| p.clear()) {
+        } else if let Err(e) = self.abrir().and_then(|p| p.clear()) {
             // Otro programa lo tiene ocupado: se vuelve a intentar.
             eprintln!("no se puede vaciar el portapapeles: {e}");
             self.puesto = Some(nuestro);
@@ -683,11 +676,6 @@ pub fn ventana_activa() -> isize {
     (unsafe { GetActiveWindow() }) as isize
 }
 
-#[cfg(not(windows))]
-pub fn ventana_activa() -> isize {
-    0
-}
-
 /// Espera a que se elija un archivo. Mientras tanto `ventana` no admite clics.
 #[cfg(windows)]
 pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf> {
@@ -743,11 +731,6 @@ pub fn elegir_archivo(ventana: isize, que: &Elegir) -> Option<std::path::PathBuf
     }
     let largo = ruta.iter().position(|l| *l == 0)?;
     Some(std::ffi::OsString::from_wide(&ruta[..largo]).into())
-}
-
-#[cfg(not(windows))]
-pub fn elegir_archivo(_: isize, _: &Elegir) -> Option<std::path::PathBuf> {
-    None
 }
 
 /// Pide a Windows que firme con una llave de seguridad, y espera a que la persona la toque. `None`
@@ -822,11 +805,6 @@ pub fn firmar_con_llave(ventana: isize, p: &nucleo::PeticionLlave) -> Option<nuc
     }
 }
 
-#[cfg(not(windows))]
-pub fn firmar_con_llave(_: isize, _: &nucleo::PeticionLlave) -> Option<nucleo::FirmaLlave> {
-    None
-}
-
 /// Tiempo desde la ultima tecla o movimiento de raton, si nuestra ventana esta delante.
 #[cfg(windows)]
 pub fn sin_tocar() -> Option<Duration> {
@@ -836,12 +814,12 @@ pub fn sin_tocar() -> Option<Duration> {
     let mut proceso = 0;
     // SAFETY: el puntero es a una variable que vive durante la llamada.
     unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut proceso) };
-    (proceso == std::process::id()).then(windows_quieto)
+    (proceso == std::process::id()).then(equipo_quieto)
 }
 
 /// Tiempo desde la ultima tecla o movimiento de raton, en cualquier programa.
 #[cfg(windows)]
-pub fn windows_quieto() -> Duration {
+pub fn equipo_quieto() -> Duration {
     use windows_sys::Win32::{
         System::SystemInformation::GetTickCount,
         UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
@@ -858,16 +836,6 @@ pub fn windows_quieto() -> Duration {
         GetTickCount()
     };
     Duration::from_millis(ahora.wrapping_sub(dato.dwTime).into())
-}
-
-#[cfg(not(windows))]
-pub fn windows_quieto() -> Duration {
-    Duration::ZERO
-}
-
-#[cfg(not(windows))]
-pub fn sin_tocar() -> Option<Duration> {
-    Some(Duration::ZERO)
 }
 
 /// Donde abrir la ventana para que se vea entera: donde estaba, o en el centro.
@@ -923,16 +891,6 @@ pub fn alto_del_menu() -> i32 {
     unsafe { HiDpi::GetSystemMetricsForDpi(SM_CYMENU, HiDpi::GetDpiForSystem()) }
 }
 
-#[cfg(not(windows))]
-pub fn alto_del_menu() -> i32 {
-    0
-}
-
-#[cfg(not(windows))]
-pub fn hueco_visible(antes: Option<Hueco>) -> Option<Hueco> {
-    antes
-}
-
 /// Milisegundos desde que se encendio el equipo. Cuenta tambien el tiempo suspendido.
 #[cfg(windows)]
 pub fn reloj() -> Duration {
@@ -940,13 +898,6 @@ pub fn reloj() -> Duration {
     Duration::from_millis(unsafe {
         windows_sys::Win32::System::SystemInformation::GetTickCount64()
     })
-}
-
-#[cfg(not(windows))]
-pub fn reloj() -> Duration {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
 }
 
 /// El idioma de Windows, como `es-ES`.
@@ -961,12 +912,6 @@ pub fn idioma() -> String {
     };
     let n = usize::try_from(n).unwrap_or(0).saturating_sub(1);
     String::from_utf16_lossy(&nombre[..n])
-}
-
-#[cfg(not(windows))]
-pub fn idioma() -> String {
-    let l = std::env::var("LANG").unwrap_or_default();
-    l.split('.').next().unwrap_or_default().replace('_', "-")
 }
 
 /// Abre una pagina en el navegador. `web` ya ha pasado por `direccion_web`.
@@ -985,11 +930,6 @@ pub fn abrir_web(web: &str) {
             windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
         );
     }
-}
-
-#[cfg(not(windows))]
-pub fn abrir_web(web: &str) {
-    let _ = std::process::Command::new("xdg-open").arg(web).spawn();
 }
 
 /// La biblioteca de las llaves esta y responde. Sin sitio, dice que no antes de ensenar nada.

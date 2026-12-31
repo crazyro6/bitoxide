@@ -1,6 +1,6 @@
 <p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
-<p align="center">A native Windows desktop client for Bitwarden accounts, written in Rust.<br>No Electron, no web view, one file.</p>
+<p align="center">A native desktop client for Bitwarden accounts on Windows, Linux and macOS, written in Rust.<br>No Electron, no web view, one file.</p>
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 ![The vault in Bitoxide, light theme](arte/captura-claro.png)
@@ -12,7 +12,7 @@
 
 ## What it is
 
-Bitoxide reads and writes your Bitwarden vault from a small native window. It talks to bitwarden.com, bitwarden.eu and self-hosted servers, including [Vaultwarden](https://github.com/dani-garcia/vaultwarden), and all the vault encryption is done by Bitwarden's own [open source SDK](https://github.com/bitwarden/sdk-internal). The goal is to work as a replacement for the official desktop app on Windows: same account, same menus and shortcuts, and the official browser extension connected to it.
+Bitoxide reads and writes your Bitwarden vault from a small native window. It talks to bitwarden.com, bitwarden.eu and self-hosted servers, including [Vaultwarden](https://github.com/dani-garcia/vaultwarden), and all the vault encryption is done by Bitwarden's own [open source SDK](https://github.com/bitwarden/sdk-internal). The goal is to work as a replacement for the official desktop app: same account, same menus and shortcuts, and the official browser extension connected to it.
 
 | | Bitoxide 0.1.0 | Official desktop app |
 |---|---|---|
@@ -27,10 +27,17 @@ Measured on one Windows 11 PC, with version 2026.5.0 of the official app for the
 |---|---|
 | Windows 11, 64-bit | Supported |
 | Windows 10, 64-bit | Should work, not tested |
-| Linux | Not available yet |
-| macOS | Not available yet |
+| Linux, 64-bit Intel or AMD | Supported from glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Tested on Ubuntu and Debian with X11; Wayland not tested |
+| macOS 11 or later | Experimental: the code is written, but it has never been run on a Mac |
 
-The official desktop app also runs on Linux and macOS. Bitoxide does not, for now: the vault core is portable, but the browser bridge, SSH agent, system unlock, autotype, tray behaviour and installer are written for Windows and need their own version on each system.
+What changes from one system to another:
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Unlock with the system | Windows Hello | Your system password or fingerprint (polkit) | Touch ID or your password |
+| Autotype into other programs | Yes | No, and neither does the official app | No, and neither does the official app |
+| Block screenshots | Yes | Not possible | Yes |
+| Install updates from the app | Yes | Opens the download page | Opens the download page |
 
 ## Features
 
@@ -50,17 +57,17 @@ The official desktop app also runs on Linux and macOS. Bitoxide does not, for no
 **Signing in**
 - Master password, personal API key, approval from another device, or single sign-on.
 - Two-step login with an authenticator app, email, security key, Duo or a recovery code.
-- Unlock with the master password, a PIN or Windows Hello.
+- Unlock with the master password, a PIN or your system (Windows Hello, Touch ID or polkit).
 
 **Import and export**
 - Import from Bitwarden, Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane and Proton Pass (CSV).
 - Export as JSON, CSV, encrypted JSON, or a ZIP with attachments.
 
-**Windows**
-- Unlocks the official browser extension with Windows Hello, for Chrome, Edge and Firefox.
+**On your computer**
+- Unlocks the official browser extension with your system, for Chrome, Edge, Firefox, Brave and other browsers.
 - SSH agent that asks before every use.
-- Autotype into other programs with a shortcut.
-- Tray icon, start with Windows, and lock when Windows locks or sleeps.
+- Autotype into other programs with a shortcut (Windows).
+- Tray icon, start with your session, and lock when the computer locks or sleeps.
 - Optional screen capture blocking.
 - Light and dark themes, 62 languages and screen reader support.
 
@@ -68,7 +75,7 @@ The official desktop app also runs on Linux and macOS. Bitoxide does not, for no
 
 ## Install
 
-There are two downloads on the releases page:
+**Windows**
 
 - **`bitoxide-setup.exe`** installs it for your user only, without administrator rights. Remove it from *Settings > Apps* in Windows.
 - **`bitoxide-portable.zip`** runs from any folder. It keeps everything in the `data` folder next to the program.
@@ -78,6 +85,17 @@ The program is not signed with a paid certificate, so Windows SmartScreen may sh
 ```powershell
 Get-FileHash .\bitoxide-setup.exe
 ```
+
+**Linux**
+
+- **`bitoxide_0.1.0_amd64.deb`** for Debian, Ubuntu, Mint and similar: `sudo apt install ./bitoxide_0.1.0_amd64.deb`.
+- **`bitoxide-x86_64.AppImage`** for the rest: allow it to run (`chmod +x`) and open it. To keep your data next to it, create a folder called `data` beside the file.
+
+It needs a keyring, which GNOME, KDE and most desktops already have. On GNOME the tray icon only shows with the *AppIndicator* extension; without it, opening Bitoxide again brings its window back.
+
+**macOS**
+
+- **`bitoxide-macos.zip`** works on Apple and Intel chips. Unzip it and move Bitoxide to *Applications*. It is not signed by an Apple developer account, so the first time macOS blocks it: open *System Settings > Privacy & Security* and choose *Open Anyway*. After an update, macOS may ask again for permission to use its keychain entry.
 
 If there is no release yet, you can [build it yourself](#build).
 
@@ -94,9 +112,21 @@ You only do this once per computer. Self-hosted servers accept email and passwor
 
 Nothing on your system changes until you ask for it. In *Settings* there is a button called **Use instead of Bitwarden**: the browser extension and the `bitwarden://` links then go to Bitoxide. It saves what was there before, and another button puts it back.
 
-To unlock the browser extension, turn on Windows Hello for that account in Bitoxide first.
+To unlock the browser extension, turn on the system unlock (Windows Hello, Touch ID or polkit) for that account in Bitoxide first.
+
+On Linux, browsers installed as Flatpak cannot reach Bitoxide.
+
+### SSH agent on Linux and macOS
+
+Turn it on in *Settings* and add this line to your shell settings (`~/.bashrc`, `~/.zshrc`):
+
+```sh
+export SSH_AUTH_SOCK=$HOME/.bitoxide-ssh-agent.sock
+```
 
 ## Shortcuts
+
+On a Mac, use `Cmd` instead of `Ctrl`.
 
 | Keys | Action |
 |---|---|
@@ -115,15 +145,16 @@ To unlock the browser extension, turn on Windows Hello for that account in Bitox
 
 - **No home-made cryptography.** Encryption goes through Bitwarden's SDK, pinned to an exact version.
 - **What it does not understand, it does not touch.** An item with unknown or damaged data becomes read-only.
-- **On disk** the vault stays encrypted, and the local files are also protected with your Windows user (DPAPI). Signing out deletes them.
-- **Clipboard:** copied secrets are cleared after one minute by default and stay out of the Windows clipboard history. The exception is `Ctrl+C` on visible text, which may reach that history for an instant.
+- **On disk** the vault stays encrypted, and the local files are also locked with a key that only your user has: DPAPI on Windows, the keyring on Linux and macOS. Signing out deletes them.
+- **On Linux, programs you run yourself can read the keyring.** That is why the system unlock asks for your master password when the app starts, unless you turn that off.
+- **Clipboard:** copied secrets are cleared after one minute by default and stay out of the clipboard history, if your history program respects that mark. The exception is `Ctrl+C` on visible text, which may reach the history for an instant.
 - **No telemetry.** It connects to your account's server, to that server's icon service if website icons are on, and to an alias service only when you use it.
 - **It identifies itself honestly** to the server and does not pretend to be the official app.
 - **Updates** are only accepted if they are newer and signed with the project's key. They are switched off in builds without that key.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-Your data is in `%LOCALAPPDATA%\Bitoxide`, or in `data` for the portable version.
+Your data is in `%LOCALAPPDATA%\Bitoxide` on Windows, `~/.local/share/Bitoxide` on Linux and `~/Library/Application Support/Bitoxide` on macOS, or in `data` for the portable version.
 
 ## Known limits
 
@@ -132,24 +163,32 @@ Your data is in `%LOCALAPPDATA%\Bitoxide`, or in `data` for the portable version
 - 1Password `.1pux`, NordPass and the less common importers are missing. Bitwarden ZIP backups can be exported but not imported.
 - Arabic, Persian and Hebrew are missing, because the window cannot be laid out right to left yet.
 - About a third of the texts are only in English and Spanish. Other languages show those in English.
+- On Linux and macOS, security keys work without their PIN. Keys that only support the old U2F standard do not work there.
+- On Linux, Bitoxide locks after a period without use on GNOME, KDE and any X11 desktop. On other Wayland desktops it only counts the time since you last touched its window.
 - Not tried yet against the real thing: Duo, a physical security key, the alias services, and unlocking the extension in Edge and Firefox. Many features have only been tested against Vaultwarden.
 
 The full list, with the reason for each one, is in [PLAN.md](PLAN.md) (in Spanish).
 
 ## Build
 
-You need Windows, [Rust](https://rustup.rs) and the *Desktop development with C++* workload of the Visual Studio Build Tools. The right Rust version is picked up by itself.
+You need [Rust](https://rustup.rs), which picks up the right version by itself, and:
 
-```powershell
+- **Windows:** the *Desktop development with C++* workload of the Visual Studio Build Tools.
+- **Linux:** `sudo apt install build-essential libfontconfig1-dev libudev-dev libxkbcommon-dev`, or the same in your distribution.
+- **macOS:** `xcode-select --install`.
+
+```sh
 cd app
 cargo build --release
 ```
 
-The program is `app\target\release\app.exe`. To prepare the installer, the portable ZIP and the version file:
+The program is `app/target/release/app` (`app.exe` on Windows). To prepare the downloads:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File publicar.ps1
-```
+| System | Command |
+|---|---|
+| Windows | `powershell -ExecutionPolicy Bypass -File publicar.ps1` |
+| Linux | `paquetes/linux/hacer.sh` (also needs `squashfs-tools`) |
+| macOS | `paquetes/mac/hacer.sh` |
 
 ## Tests
 
@@ -158,14 +197,15 @@ cd app
 cargo test
 ```
 
-That runs the tests that need no server. The rest use local Vaultwarden servers in WSL and made-up accounts: see [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) and [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
+That runs the tests that need no server. The rest use local Vaultwarden servers in Linux or WSL and made-up accounts: see [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) and [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
 
 ## How it is organised
 
 | Folder | Contents |
 |---|---|
 | `nucleo/` | The core: account, encrypted vault, sync, browser bridge and SSH agent. The only part that handles secrets |
-| `app/` | The window, made with [Slint](https://slint.dev), and everything that is specific to Windows |
+| `app/` | The window, made with [Slint](https://slint.dev), and everything that is specific to each system |
+| `paquetes/` | How the Linux and macOS downloads are made |
 | `arte/` | Logo and screenshots |
 | `fase0/`, `fase0-ui/` | The first prototypes. They are not part of the program |
 

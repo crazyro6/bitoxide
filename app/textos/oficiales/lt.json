@@ -342,6 +342,8 @@
 "unlockWithMasterPassword": "Atrakinti naudojant pagrindinį slaptažodį",
 "unlockWithPin": "Atrakinti PIN kodu",
 "unlockWithWindowsHello": "Atrakinti naudojant Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Atrakinti naudojant sistemos autentifikaciją",
+"unlockWithWindowsHelloEnMac": "Atrakinti naudojant Touch ID",
 "unlocked": "Atrakinta",
 "unsavedChangesTitle": "Neišsaugoti pakeitimai",
 "uppercaseDescription": "Įtraukti didžiąsias raides",

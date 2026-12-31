@@ -36,16 +36,29 @@ fn main() -> anyhow::Result<()> {
     // Asi lo arrancan los navegadores: con quien llama o, Firefox, con el archivo que le dimos.
     let mut del_navegador = false;
     let mut enlace = None;
-    let mut tras_otra = false;
-    let mut quitar = false;
+    #[cfg(windows)]
+    let (mut tras_otra, mut quitar) = (false, false);
+    #[cfg(all(target_os = "linux", not(test)))]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == sistema::ELEGIR)
+    {
+        return Ok(sistema::elegir_aparte(std::env::args_os().skip(2))?);
+    }
+    #[cfg(unix)]
+    if let Err(e) = nucleo::blindar() {
+        eprintln!("no se puede proteger la memoria del programa: {e}");
+    }
     let mut argumentos = std::env::args_os().skip(1);
     while let Some(a) = argumentos.next() {
+        #[cfg(windows)]
+        match &a {
+            a if a == instalar::TRAS_OTRA => tras_otra = true,
+            a if a == instalar::QUITAR => quitar = true,
+            _ => {}
+        }
         if a == sistema::ESCONDIDO {
             escondido = true;
-        } else if a == instalar::TRAS_OTRA {
-            tras_otra = true;
-        } else if a == instalar::QUITAR {
-            quitar = true;
         } else if a == "--datos" {
             // Para las pruebas.
             carpeta = Some(argumentos.next().context("falta la carpeta")?.into());
@@ -65,6 +78,7 @@ fn main() -> anyhow::Result<()> {
         // Un hilo se queda leyendo del navegador: no se le espera.
         std::process::exit(r.is_err().into());
     }
+    #[cfg(windows)]
     if quitar || instalar::es_instalador() {
         // Aun no hay ajustes que leer: en el idioma de Windows.
         textos::poner_idioma(0);
@@ -75,6 +89,7 @@ fn main() -> anyhow::Result<()> {
         };
     }
     std::fs::create_dir_all(&carpeta).context("no se puede crear la carpeta de datos")?;
+    #[cfg(windows)]
     if tras_otra {
         let fin = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while sistema::esta_abierta(&carpeta) && std::time::Instant::now() < fin {
@@ -88,10 +103,20 @@ fn main() -> anyhow::Result<()> {
         }
         return Ok(());
     }
+    #[cfg(windows)]
     instalar::recoger();
-    sistema::vigilar_windows(&carpeta);
+    #[cfg(windows)]
+    sistema::vigilar_el_equipo(&carpeta);
     let motor = nucleo::motor().context("no se pueden crear los hilos")?;
     let ventana = Ventana::new()?;
+    // El escritorio junta asi la ventana con su icono.
+    #[cfg(target_os = "linux")]
+    slint::set_xdg_app_id(sistema::NOMBRE)?;
+    #[cfg(unix)]
+    sistema::atender_a(&ventana);
+    // En Mac hace falta que la ventana este hecha.
+    #[cfg(unix)]
+    sistema::vigilar_el_equipo(&carpeta);
     let app = app::App::nueva(&ventana, motor.handle().clone(), carpeta, false);
     app.colocar_ventana();
     app.estrenar_bandeja(Bandeja::new()?);
@@ -103,6 +128,7 @@ fn main() -> anyhow::Result<()> {
     let r = slint::run_event_loop_until_quit();
     app.al_salir(&motor);
     motor.shutdown_timeout(std::time::Duration::from_secs(2));
+    #[cfg(windows)]
     if app.volver_a_empezar.get() {
         instalar::abrir_el_nuevo(&app.carpeta)?;
     }
@@ -114,16 +140,27 @@ fn carpeta_de_datos() -> anyhow::Result<PathBuf> {
     if let Some(datos) = instalar::datos_al_lado() {
         return Ok(datos);
     }
-    let base = std::env::var_os(if cfg!(windows) {
-        "LOCALAPPDATA"
-    } else {
-        "HOME"
-    });
-    let base = PathBuf::from(base.context("no se sabe donde guardar los datos")?);
-    let (antes, ahora) = (base.join("cliente-no-oficial"), base.join("Bitoxide"));
-    // Asi se llamaba antes de tener nombre. Si Windows no deja, porque esta abierto, se sigue con la vieja.
-    if antes.is_dir() && !ahora.exists() && std::fs::rename(&antes, &ahora).is_err() {
-        return Ok(antes);
+    #[cfg(windows)]
+    {
+        let base = std::env::var_os("LOCALAPPDATA");
+        let base = PathBuf::from(base.context("no se sabe donde guardar los datos")?);
+        let (antes, ahora) = (base.join("cliente-no-oficial"), base.join("Bitoxide"));
+        // Asi se llamaba antes de tener nombre. Si Windows no deja, porque esta abierto, se sigue con la vieja.
+        if antes.is_dir() && !ahora.exists() && std::fs::rename(&antes, &ahora).is_err() {
+            return Ok(antes);
+        }
+        Ok(ahora)
     }
-    Ok(ahora)
+    #[cfg(target_os = "macos")]
+    return Ok(sistema::casa()?.join("Library/Application Support/Bitoxide"));
+    #[cfg(target_os = "linux")]
+    {
+        let datos = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+        let datos = datos.filter(|d| d.is_absolute());
+        Ok(match datos {
+            Some(d) => d,
+            None => sistema::casa()?.join(".local/share"),
+        }
+        .join("Bitoxide"))
+    }
 }

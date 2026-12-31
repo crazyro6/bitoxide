@@ -347,6 +347,8 @@
 "unlockWithMasterPassword": "Kilidi ana parola ile aç",
 "unlockWithPin": "Kilidi PIN koduyla aç",
 "unlockWithWindowsHello": "Kilidi Windows Hello ile aç",
+"unlockWithWindowsHelloEnLinux": "Kilidi sistem kimlik doğrulamasıyla aç",
+"unlockWithWindowsHelloEnMac": "Kilidi Touch ID ile aç",
 "unlocked": "Kilitli değil",
 "unsavedChangesTitle": "Kaydedilmemiş değişiklikler",
 "uppercaseDescription": "Büyük harfleri dahil et",

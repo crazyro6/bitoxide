@@ -339,6 +339,8 @@
 "unlockWithMasterPassword": "Odkleni z glavnim geslom",
 "unlockWithPin": "Odkleni s PIN kodo",
 "unlockWithWindowsHello": "Odkleni z WindowsHello",
+"unlockWithWindowsHelloEnLinux": "Odkleni s sistemsko overitvijo",
+"unlockWithWindowsHelloEnMac": "Odkleni z biometriko",
 "unlocked": "Odklenjeno",
 "unsavedChangesTitle": "Neshranjene spremembe",
 "uppercaseDescription": "Vključi velike črke",

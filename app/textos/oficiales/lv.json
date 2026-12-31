@@ -345,6 +345,8 @@
 "unlockWithMasterPassword": "Atslēgt ar galveno paroli",
 "unlockWithPin": "Atslēgt ar PIN",
 "unlockWithWindowsHello": "Atslēgt ar Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Atslēgt ar sistēmas autentifikāciju",
+"unlockWithWindowsHelloEnMac": "Atslēgt ar Touch ID",
 "unlocked": "Atslēgta",
 "unsavedChangesTitle": "Nesaglabātas izmaiņas",
 "uppercaseDescription": "Iekļaut lielos burtus",

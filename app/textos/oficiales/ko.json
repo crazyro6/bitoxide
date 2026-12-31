@@ -342,6 +342,8 @@
 "unlockWithMasterPassword": "마스터 비밀번호로 잠금 해제",
 "unlockWithPin": "PIN 코드를 사용하여 잠금 해제",
 "unlockWithWindowsHello": "Windows Hello를 사용하여 잠금 해제",
+"unlockWithWindowsHelloEnLinux": "시스템 인증으로 잠금 해제",
+"unlockWithWindowsHelloEnMac": "Touch ID를 사용하여 잠금 해제",
 "unlocked": "잠금 해제됨",
 "unsavedChangesTitle": "저장되지 않은 변경 사항",
 "uppercaseDescription": "대문자 포함",

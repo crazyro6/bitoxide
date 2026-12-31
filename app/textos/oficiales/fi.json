@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "Avaa pääsalasanalla",
 "unlockWithPin": "Avaa PIN-koodilla",
 "unlockWithWindowsHello": "Avaa Windows Hellolla",
+"unlockWithWindowsHelloEnLinux": "Avaa järjestelmän tunnistautumisella",
+"unlockWithWindowsHelloEnMac": "Avaa Touch ID:llä",
 "unlocked": "Avattu",
 "unsavedChangesTitle": "Tallentamattomia muutoksia",
 "uppercaseDescription": "Sisällytä isoja kirjaimia",

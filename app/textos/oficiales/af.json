@@ -338,6 +338,8 @@
 "unlockWithMasterPassword": "Ontsluit met hoofwagwoord",
 "unlockWithPin": "Ontgrendel met PIN",
 "unlockWithWindowsHello": "Ontgrendel met Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Ontsluit met stelselverifikasie",
+"unlockWithWindowsHelloEnMac": "Ontgrendel met Touch ID",
 "unlocked": "Ontgrendel",
 "unsavedChangesTitle": "Onbewaarde Veranderinge",
 "uppercaseDescription": "Sluit hoofletters in",

@@ -100,7 +100,7 @@ pub(crate) fn datos_clave_api<'a>(
         ("scope", "api"),
         ("client_id", id),
         ("client_secret", secreto),
-        ("deviceType", crate::TIPO_DISPOSITIVO),
+        ("deviceType", crate::TIPO_DISPOSITIVO.1),
         ("deviceIdentifier", dispositivo),
         ("deviceName", crate::NOMBRE),
     ]

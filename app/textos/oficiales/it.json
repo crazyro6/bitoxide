@@ -332,6 +332,8 @@
 "unlockWithMasterPassword": "Sblocca con la password principale",
 "unlockWithPin": "Sblocca con PIN",
 "unlockWithWindowsHello": "Sblocca con Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Sblocca con l'autenticazione di sistema",
+"unlockWithWindowsHelloEnMac": "Sblocca con Touch ID",
 "unlocked": "Sbloccato",
 "unsavedChangesTitle": "Modifiche non salvate",
 "uppercaseDescription": "Includi caratteri maiuscoli",

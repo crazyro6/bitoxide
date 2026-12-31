@@ -335,6 +335,8 @@
 "unlockWithMasterPassword": "Otključaj glavnom lozinkom",
 "unlockWithPin": "Otključaj PIN-om",
 "unlockWithWindowsHello": "Otključaj koristeći Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Otključaj sistemskom autentifikacijom",
+"unlockWithWindowsHelloEnMac": "Otključaj koristeći Touch ID",
 "unlocked": "Otključano",
 "unsavedChangesTitle": "Nesačuvane izmjene",
 "uppercaseDescription": "Uključi velika slova",

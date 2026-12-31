@@ -314,6 +314,8 @@
 "unlockWithMasterPassword": "I-unlock gamit ang master password",
 "unlockWithPin": "I-unlock gamit ang PIN",
 "unlockWithWindowsHello": "I-unlock gamit ang Windows Hello",
+"unlockWithWindowsHelloEnLinux": "I-unlock gamit ang system authentication",
+"unlockWithWindowsHelloEnMac": "I-unlock gamit ang Touch ID",
 "unlocked": "Hindi naka-lock",
 "unsavedChangesTitle": "Mga hindi na-save na pagbabago",
 "uppercaseDescription": "Isama ang mga uppercase na character",

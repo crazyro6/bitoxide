@@ -106,6 +106,8 @@ pub struct Hueco {
     pub alto: i32,
 }
 
+/// En los demas sistemas, de esto se ocupa el escritorio.
+#[cfg(any(windows, test))]
 impl Hueco {
     /// Lo encaja entero en `libre`, contando con que el marco y el menu ocupan `marco` de mas.
     pub fn dentro_de(self, libre: Self, marco: (i32, i32)) -> Self {

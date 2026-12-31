@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "Разблакіраваць з дапамогай галоўнага пароля",
 "unlockWithPin": "Разблакіраваць PIN-кодам",
 "unlockWithWindowsHello": "Разблакіраваць з Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Разблакіраваць з дапамогай сістэмнай аўтэнтыфікацыі",
+"unlockWithWindowsHelloEnMac": "Разблакіраваць з Touch ID",
 "unlocked": "Разблакіравана",
 "unsavedChangesTitle": "Незахаваныя змены",
 "uppercaseDescription": "Уключыць вялікія літары",

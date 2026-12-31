@@ -339,6 +339,8 @@
 "unlockWithMasterPassword": "मास्टर पासवर्ड प्रयोग गरेर अनलक गर्नुहोस्",
 "unlockWithPin": "PIN प्रयोग गरेर अनलक गर्नुहोस्",
 "unlockWithWindowsHello": "Windows Hello प्रयोग गरेर अनलक गर्नुहोस्",
+"unlockWithWindowsHelloEnLinux": "प्रणाली प्रमाणीकरण प्रयोग गरेर अनलक गर्नुहोस्",
+"unlockWithWindowsHelloEnMac": "Touch ID प्रयोग गरेर अनलक गर्नुहोस्",
 "unlocked": "अनलक गरियो",
 "unsavedChangesTitle": "नसुरक्षित परिवर्तनहरू",
 "uppercaseDescription": "ठूला अक्षरहरू समावेश गर्नुहोस्",

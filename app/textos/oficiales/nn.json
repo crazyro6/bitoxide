@@ -336,6 +336,8 @@
 "unlockWithMasterPassword": "Lås opp med hovudpassord",
 "unlockWithPin": "Lås opp med PIN-kode",
 "unlockWithWindowsHello": "Lås opp med Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Lås opp med systemautentisering",
+"unlockWithWindowsHelloEnMac": "Lås opp med Touch ID",
 "unlocked": "Opna",
 "unsavedChangesTitle": "Ulagerte endringar",
 "uppercaseDescription": "Inkluder store bokstavar",

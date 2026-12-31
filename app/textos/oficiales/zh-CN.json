@@ -350,6 +350,8 @@
 "unlockWithMasterPassword": "使用主密码解锁",
 "unlockWithPin": "使用 PIN 码解锁",
 "unlockWithWindowsHello": "使用 Windows Hello 解锁",
+"unlockWithWindowsHelloEnLinux": "使用系统身份验证解锁",
+"unlockWithWindowsHelloEnMac": "使用触控 ID 解锁",
 "unlocked": "已解锁",
 "unsavedChangesTitle": "更改未保存",
 "uppercaseDescription": "包含大写字符",

@@ -19,7 +19,6 @@ mod avisos;
 mod copias;
 mod entradas;
 mod envios;
-#[cfg(windows)]
 mod extension;
 mod fallo;
 mod fichas;
@@ -27,16 +26,16 @@ mod guardado;
 mod hello;
 mod iconos;
 mod llave;
+#[cfg(unix)]
+mod llavero;
 mod nucleo;
 mod organizaciones;
 #[cfg(test)]
 mod pruebas;
 mod servidor;
 mod sesion;
-#[cfg(windows)]
 mod ssh;
 mod sso;
-#[cfg(windows)]
 mod tuberia;
 mod utiles;
 
@@ -46,6 +45,7 @@ pub use adjuntos::MAXIMO_ARCHIVO;
 pub use atajos::{Forma, Formas, MINIMO_PIN};
 pub use avisos::{Aviso, Escucha};
 pub use bitwarden_collections::collection::CollectionId;
+use bitwarden_core::DeviceType;
 pub use bitwarden_core::{OrganizationId, UserId};
 pub use bitwarden_policies::{PasswordGeneratorPolicyData, PasswordGeneratorType};
 pub use bitwarden_send as envio;
@@ -56,12 +56,13 @@ pub use copias::{
 };
 pub use entradas::{Carpeta, Entrada, Lista};
 pub use envios::{Envio, Envios};
-#[cfg(windows)]
 pub use extension::{Escritorio, atender_navegadores, mandar_enlace};
 pub use fallo::{ArchivoMalo, Fallo, Resultado};
+#[cfg(unix)]
+pub use guardado::blindar;
 #[cfg(any(test, feature = "pruebas"))]
 pub use hello::HelloDePrueba;
-pub use hello::{Hello, HelloDeWindows};
+pub use hello::{Hello, HelloDelEquipo};
 pub use iconos::sitio_de;
 pub use llave::{FirmaLlave, Persona, PeticionLlave};
 pub use nucleo::{CuentaGuardada, Nucleo};
@@ -70,11 +71,9 @@ pub use organizaciones::{
 };
 pub use servidor::Servidor;
 pub use sesion::{Sesion, Sincronizacion};
-#[cfg(windows)]
-pub use ssh::{AgenteSsh, CANAL_SSH, GuardaSsh, PeticionSsh};
+pub use ssh::{AgenteSsh, GuardaSsh, PeticionSsh};
 pub use sso::{EntradaSso, PorAbrir};
-#[cfg(windows)]
-pub use tuberia::{hacer_de_puente, nombre_de_canal};
+pub use tuberia::{canal_ssh, hacer_de_puente, nombre_de_canal};
 pub use utiles::{
     Alias, Codigo, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario,
     ServicioAlias, codigo, crear_llave_ssh, leer_llave_ssh,
@@ -87,8 +86,14 @@ const AGENTE: &str = concat!("bitoxide/", env!("CARGO_PKG_VERSION"));
 const VERSION_PROBADA: &str = "2026.12.0";
 /// Provisional: hay que pedir a Bitwarden un identificador propio.
 const CLIENTE: &str = "desktop";
-/// Programa de escritorio en Windows.
-const TIPO_DISPOSITIVO: &str = "6";
+/// Programa de escritorio en este sistema, y el numero que le da el servidor.
+const TIPO_DISPOSITIVO: (DeviceType, &str) = if cfg!(windows) {
+    (DeviceType::WindowsDesktop, "6")
+} else if cfg!(target_os = "macos") {
+    (DeviceType::MacOsDesktop, "7")
+} else {
+    (DeviceType::LinuxDesktop, "8")
+};
 
 /// Hilos con la pila que necesitan las operaciones del SDK. Las tareas se lanzan con `spawn`.
 pub fn motor() -> std::io::Result<tokio::runtime::Runtime> {

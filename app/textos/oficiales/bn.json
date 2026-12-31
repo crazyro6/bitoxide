@@ -345,6 +345,8 @@
 "unlockWithMasterPassword": "মাস্টার পাসওয়ার্ড দিয়ে আনলক করুন",
 "unlockWithPin": "পিন দিয়ে আনলক",
 "unlockWithWindowsHello": "Windows Hello দিয়ে আনলক করুন",
+"unlockWithWindowsHelloEnLinux": "সিস্টেম প্রমাণীকরণ দিয়ে আনলক করুন",
+"unlockWithWindowsHelloEnMac": "Touch ID দিয়ে আনলক করুন",
 "unlocked": "আনলক করা",
 "unsavedChangesTitle": "অসংরক্ষিত পরিবর্তন",
 "uppercaseDescription": "বড় হাতের অক্ষর অন্তর্ভুক্ত করুন",

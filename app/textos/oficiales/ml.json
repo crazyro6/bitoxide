@@ -342,6 +342,8 @@
 "unlockWithMasterPassword": "മാസ്റ്റർ പാസ്വേഡ് ഉപയോഗിച്ച് അൺലോക്ക് ചെയ്യുക",
 "unlockWithPin": "പിൻ ഉപയോഗിച്ച് അൺലോക്കുചെയ്യുക",
 "unlockWithWindowsHello": "Windows Hello ഉപയോഗിച്ച് അൺലോക്കുചെയ്യുക",
+"unlockWithWindowsHelloEnLinux": "സിസ്റ്റം ആധികാരികത ഉപയോഗിച്ച് അൺലോക്ക് ചെയ്യുക",
+"unlockWithWindowsHelloEnMac": "Touch ID ഉപയോഗിച്ച് അൺലോക്കുചെയ്യുക",
 "unlocked": "അൺലോക്ക് ചെയ്തു",
 "unsavedChangesTitle": "സ്ഥിരപ്പെടാത്ത മാറ്റങ്ങൾ",
 "uppercaseDescription": "വലിയക്ഷര പ്രതീകങ്ങൾ ഉൾപ്പെടുത്തുക",

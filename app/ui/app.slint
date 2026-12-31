@@ -1,6 +1,6 @@
 import { Palette } from "std-widgets.slint";
 import { Tema, Textos, Iconos, Webs } from "tema.slint";
-import { Icono } from "comun.slint";
+import { Boton, Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
 import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaNavegador, PantallaClave, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
@@ -24,6 +24,34 @@ export component Bandeja inherits SystemTrayIcon {
         MenuItem { title: root.mostrar; activated => { root.abrir(); } }
         MenuSeparator { }
         MenuItem { title: root.salir; activated => { root.cerrar(); } }
+    }
+}
+
+/// Una pregunta delante de lo que haya. Solo en Linux y en Mac: Windows tiene la suya.
+export component Pregunta inherits Window {
+    in property <string> titulo;
+    in property <string> texto;
+    in property <string> si;
+    in property <string> no;
+    callback contestar(bool);
+    title: titulo;
+    icon: @image-url("iconos/logo.svg");
+    background: Tema.fondo;
+    default-font-size: 13px;
+    always-on-top: true;
+    width: 420px;
+    height: todo.preferred-height;
+    forward-focus: niega;
+    todo := VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        Text { text: root.texto; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            niega := Boton { texto: root.no; clicked => { root.contestar(false); } }
+            Boton { texto: root.si; principal: true; clicked => { root.contestar(true); } }
+        }
     }
 }
 

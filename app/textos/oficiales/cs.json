@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "Odemknout pomocí hlavního hesla",
 "unlockWithPin": "Odemknout pomocí PIN",
 "unlockWithWindowsHello": "Odemknout pomocí Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Odemknout pomocí systémového ověření",
+"unlockWithWindowsHelloEnMac": "Odemknout pomocí Touch ID",
 "unlocked": "Odemčeno",
 "unsavedChangesTitle": "Neuložené změny",
 "uppercaseDescription": "Zahrnout velká písmena",

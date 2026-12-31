@@ -1,6 +1,6 @@
 <p align="center"><img src="arte/bitoxide-icono.svg" width="112" alt=""></p>
 <h1 align="center">Bitoxide</h1>
-<p align="center">Un programa de escritorio nativo para Windows y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
+<p align="center">Un programa de escritorio nativo para Windows, Linux y macOS y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
 ![La caja fuerte en Bitoxide, tema claro](arte/captura-claro.png)
@@ -12,7 +12,7 @@
 
 ## Qué es
 
-Bitoxide lee y escribe tu caja fuerte de Bitwarden desde una ventana nativa y pequeña. Funciona con bitwarden.com, bitwarden.eu y servidores propios, también [Vaultwarden](https://github.com/dani-garcia/vaultwarden), y todo el cifrado de la caja lo hace el [SDK de código abierto](https://github.com/bitwarden/sdk-internal) de Bitwarden. La meta es servir de reemplazo de la app oficial de escritorio en Windows: misma cuenta, mismos menús y atajos, y la extensión oficial del navegador conectada a él.
+Bitoxide lee y escribe tu caja fuerte de Bitwarden desde una ventana nativa y pequeña. Funciona con bitwarden.com, bitwarden.eu y servidores propios, también [Vaultwarden](https://github.com/dani-garcia/vaultwarden), y todo el cifrado de la caja lo hace el [SDK de código abierto](https://github.com/bitwarden/sdk-internal) de Bitwarden. La meta es servir de reemplazo de la app oficial de escritorio: misma cuenta, mismos menús y atajos, y la extensión oficial del navegador conectada a él.
 
 | | Bitoxide 0.1.0 | App oficial de escritorio |
 |---|---|---|
@@ -27,10 +27,17 @@ Medido en un solo PC con Windows 11, con la versión 2026.5.0 de la app oficial 
 |---|---|
 | Windows 11 de 64 bits | Funciona |
 | Windows 10 de 64 bits | Debería funcionar, sin probar |
-| Linux | Todavía no |
-| macOS | Todavía no |
+| Linux de 64 bits, Intel o AMD | Funciona desde glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Probado en Ubuntu y Debian con X11; con Wayland, sin probar |
+| macOS 11 o posterior | Experimental: el código está escrito, pero nunca se ha abierto en un Mac |
 
-La app oficial de escritorio también está en Linux y macOS. Bitoxide, por ahora, no: el núcleo de la caja fuerte se puede llevar a otros sistemas, pero la conexión con el navegador, el agente SSH, el desbloqueo del sistema, la autoescritura, el icono junto al reloj y el instalador están hechos para Windows y hay que hacerlos de nuevo en cada uno.
+Lo que cambia de un sistema a otro:
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Desbloquear con el sistema | Windows Hello | Tu contraseña del sistema o la huella (polkit) | Touch ID o tu contraseña |
+| Autoescritura en otros programas | Sí | No, y la app oficial tampoco | No, y la app oficial tampoco |
+| Impedir las capturas de pantalla | Sí | No es posible | Sí |
+| Actualizarse desde el programa | Sí | Abre la página de descarga | Abre la página de descarga |
 
 ## Funciones
 
@@ -50,17 +57,17 @@ La app oficial de escritorio también está en Linux y macOS. Bitoxide, por ahor
 **Entrar**
 - Con contraseña maestra, clave API personal, permiso desde otro equipo o inicio de sesión único (SSO).
 - Segundo paso con app de códigos, correo, llave de seguridad, Duo o código de recuperación.
-- Desbloqueo con la contraseña maestra, un PIN o Windows Hello.
+- Desbloqueo con la contraseña maestra, un PIN o el sistema (Windows Hello, Touch ID o polkit).
 
 **Importar y exportar**
 - Importa de Bitwarden, Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane y Proton Pass (CSV).
 - Exporta a JSON, CSV, JSON cifrado o ZIP con adjuntos.
 
-**Windows**
-- Desbloquea la extensión oficial del navegador con Windows Hello, en Chrome, Edge y Firefox.
+**En tu equipo**
+- Desbloquea la extensión oficial del navegador con el sistema, en Chrome, Edge, Firefox, Brave y otros.
 - Agente SSH que pregunta en cada uso.
-- Autoescritura en otros programas con un atajo.
-- Icono junto al reloj, inicio con Windows y bloqueo al bloquear o suspender Windows.
+- Autoescritura en otros programas con un atajo (Windows).
+- Icono junto al reloj, inicio con la sesión y bloqueo al bloquear o suspender el equipo.
 - Impedir las capturas de pantalla, si quieres.
 - Temas claro y oscuro, 62 idiomas y compatible con lectores de pantalla.
 
@@ -68,7 +75,7 @@ La app oficial de escritorio también está en Linux y macOS. Bitoxide, por ahor
 
 ## Instalar
 
-Hay dos descargas en la página de versiones:
+**Windows**
 
 - **`bitoxide-setup.exe`** lo instala solo para tu usuario, sin permisos de administrador. Se quita desde *Configuración > Aplicaciones* de Windows.
 - **`bitoxide-portable.zip`** funciona desde cualquier carpeta. Lo guarda todo en la carpeta `data`, junto al programa.
@@ -78,6 +85,17 @@ El programa no está firmado con un certificado de pago, así que Windows SmartS
 ```powershell
 Get-FileHash .\bitoxide-setup.exe
 ```
+
+**Linux**
+
+- **`bitoxide_0.1.0_amd64.deb`** para Debian, Ubuntu, Mint y parecidos: `sudo apt install ./bitoxide_0.1.0_amd64.deb`.
+- **`bitoxide-x86_64.AppImage`** para los demás: dale permiso para abrirse (`chmod +x`) y ábrelo. Para guardar los datos a su lado, crea junto a él una carpeta llamada `data`.
+
+Necesita un llavero, que GNOME, KDE y casi todos los escritorios ya traen. En GNOME el icono junto al reloj solo sale con la extensión *AppIndicator*; sin ella, abrir Bitoxide otra vez trae su ventana.
+
+**macOS**
+
+- **`bitoxide-macos.zip`** sirve para los chips de Apple y de Intel. Descomprímelo y mueve Bitoxide a *Aplicaciones*. No está firmado con una cuenta de desarrollador de Apple, así que macOS lo bloquea la primera vez: abre *Ajustes del Sistema > Privacidad y seguridad* y elige *Abrir igualmente*. Al actualizarlo, macOS puede volver a pedir permiso para usar su llavero.
 
 Si aún no hay ninguna versión publicada, puedes [compilarlo tú](#compilar).
 
@@ -94,9 +112,21 @@ Solo se hace una vez por equipo. Los servidores propios aceptan correo y contras
 
 Nada cambia en tu equipo hasta que lo pides. En *Ajustes* está el botón **Usar en lugar de Bitwarden**: la extensión del navegador y los enlaces `bitwarden://` pasan a llegar a Bitoxide. Guarda lo que había antes, y otro botón lo deja como estaba.
 
-Para desbloquear la extensión, activa antes Windows Hello para esa cuenta en Bitoxide.
+Para desbloquear la extensión, activa antes el desbloqueo del sistema (Windows Hello, Touch ID o polkit) para esa cuenta en Bitoxide.
+
+En Linux, los navegadores instalados como Flatpak no llegan a Bitoxide.
+
+### Agente SSH en Linux y macOS
+
+Actívalo en *Ajustes* y añade esta línea a la configuración de tu terminal (`~/.bashrc`, `~/.zshrc`):
+
+```sh
+export SSH_AUTH_SOCK=$HOME/.bitoxide-ssh-agent.sock
+```
 
 ## Atajos
+
+En Mac, `Cmd` en lugar de `Ctrl`.
 
 | Teclas | Qué hacen |
 |---|---|
@@ -115,15 +145,16 @@ Para desbloquear la extensión, activa antes Windows Hello para esa cuenta en Bi
 
 - **Nada de criptografía propia.** El cifrado pasa por el SDK de Bitwarden, fijado a una versión exacta.
 - **Lo que no entiende, no lo toca.** Una entrada con datos desconocidos o dañados queda en solo lectura.
-- **En el disco** la caja fuerte sigue cifrada, y además los archivos van protegidos con tu usuario de Windows (DPAPI). Al cerrar sesión se borran.
-- **Portapapeles:** lo copiado se borra al minuto, salvo que lo cambies, y no entra en el historial de Windows. La excepción es `Ctrl+C` sobre un texto a la vista, que puede llegar a ese historial un instante.
+- **En el disco** la caja fuerte sigue cifrada, y además los archivos van cerrados con una clave que solo tiene tu usuario: DPAPI en Windows y el llavero en Linux y macOS. Al cerrar sesión se borran.
+- **En Linux, los programas que abras tú pueden leer el llavero.** Por eso, aunque uses el desbloqueo del sistema, al abrir el programa se pide la contraseña maestra, salvo que lo quites.
+- **Portapapeles:** lo copiado se borra al minuto, salvo que lo cambies, y no entra en el historial del portapapeles, si tu programa de historial respeta esa marca. La excepción es `Ctrl+C` sobre un texto a la vista, que puede llegar al historial un instante.
 - **Sin telemetría.** Se conecta al servidor de tu cuenta, a su servicio de iconos si los tienes puestos, y a un servicio de alias solo cuando lo usas.
 - **Se identifica como lo que es** ante el servidor, sin hacerse pasar por la app oficial.
 - **Las actualizaciones** solo se aceptan si son más nuevas y van firmadas con la clave del proyecto. Sin esa clave están apagadas.
 
 Para avisar de un fallo de seguridad, mira [SECURITY.md](SECURITY.md).
 
-Tus datos están en `%LOCALAPPDATA%\Bitoxide`, o en `data` en la versión portátil.
+Tus datos están en `%LOCALAPPDATA%\Bitoxide` en Windows, `~/.local/share/Bitoxide` en Linux y `~/Library/Application Support/Bitoxide` en macOS, o en `data` en la versión portátil.
 
 ## Lo que falta
 
@@ -132,24 +163,32 @@ Tus datos están en `%LOCALAPPDATA%\Bitoxide`, o en `data` en la versión portá
 - No importa el `.1pux` de 1Password, NordPass ni los programas menos comunes. Las copias ZIP de Bitwarden se exportan, pero no se importan.
 - Faltan el árabe, el persa y el hebreo, porque la ventana aún no se puede colocar de derecha a izquierda.
 - Cerca de un tercio de los textos solo está en español e inglés. En los demás idiomas salen en inglés.
+- En Linux y macOS las llaves de seguridad funcionan sin su PIN, y las que solo admiten el antiguo U2F no funcionan.
+- En Linux se bloquea por falta de uso en GNOME, KDE y cualquier escritorio con X11. En otros escritorios con Wayland solo cuenta el tiempo desde que tocaste su ventana.
 - Sin probar con lo de verdad: Duo, una llave de seguridad física, los servicios de alias y abrir la extensión en Edge y Firefox. Muchas funciones solo se han probado con Vaultwarden.
 
 La lista completa, con el motivo de cada ausencia, está en [PLAN.md](PLAN.md).
 
 ## Compilar
 
-Hace falta Windows, [Rust](https://rustup.rs) y la opción *Desarrollo para el escritorio con C++* de Visual Studio Build Tools. La versión correcta de Rust se elige sola.
+Hace falta [Rust](https://rustup.rs), que elige solo la versión correcta, y además:
 
-```powershell
+- **Windows:** la opción *Desarrollo para el escritorio con C++* de Visual Studio Build Tools.
+- **Linux:** `sudo apt install build-essential libfontconfig1-dev libudev-dev libxkbcommon-dev`, o lo mismo en tu distribución.
+- **macOS:** `xcode-select --install`.
+
+```sh
 cd app
 cargo build --release
 ```
 
-El programa queda en `app\target\release\app.exe`. Para preparar el instalador, el ZIP portátil y el archivo de versión:
+El programa queda en `app/target/release/app` (`app.exe` en Windows). Para preparar las descargas:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File publicar.ps1
-```
+| Sistema | Orden |
+|---|---|
+| Windows | `powershell -ExecutionPolicy Bypass -File publicar.ps1` |
+| Linux | `paquetes/linux/hacer.sh` (necesita también `squashfs-tools`) |
+| macOS | `paquetes/mac/hacer.sh` |
 
 ## Pruebas
 
@@ -158,14 +197,15 @@ cd app
 cargo test
 ```
 
-Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwarden locales en WSL y cuentas inventadas: ver [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) y [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
+Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwarden locales en Linux o WSL y cuentas inventadas: ver [nucleo/pruebas/LEEME.md](nucleo/pruebas/LEEME.md) y [app/pruebas/LEEME.md](app/pruebas/LEEME.md).
 
 ## Cómo está organizado
 
 | Carpeta | Qué hay |
 |---|---|
 | `nucleo/` | El núcleo: cuenta, caja cifrada, sincronización, conexión con el navegador y agente SSH. Es lo único que toca secretos |
-| `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de Windows |
+| `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de cada sistema |
+| `paquetes/` | Cómo se hacen las descargas de Linux y macOS |
 | `arte/` | Logo y capturas |
 | `fase0/`, `fase0-ui/` | Los primeros prototipos. No forman parte del programa |
 

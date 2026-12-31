@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "Odblokuj hasłem głównym",
 "unlockWithPin": "Odblokuj kodem PIN",
 "unlockWithWindowsHello": "Odblokuj przez Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Odblokuj za pomocą uwierzytelniania systemowego",
+"unlockWithWindowsHelloEnMac": "Odblokuj przez Touch ID",
 "unlocked": "Odblokowane",
 "unsavedChangesTitle": "Niezapisane zmiany",
 "uppercaseDescription": "Wielkie litery",

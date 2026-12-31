@@ -334,6 +334,8 @@
 "unlockWithMasterPassword": "Mit Master-Passwort entsperren",
 "unlockWithPin": "Mit PIN-Code entsperren",
 "unlockWithWindowsHello": "Mit Windows Hello entsperren",
+"unlockWithWindowsHelloEnLinux": "Mit Systemauthentifizierung entsperren",
+"unlockWithWindowsHelloEnMac": "Mit Touch ID entsperren",
 "unlocked": "Entsperrt",
 "unsavedChangesTitle": "Nicht gespeicherte Änderungen",
 "uppercaseDescription": "Großbuchstaben einschließen",

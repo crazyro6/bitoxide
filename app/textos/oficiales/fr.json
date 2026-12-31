@@ -333,6 +333,8 @@
 "unlockWithMasterPassword": "Déverrouiller avec le mot de passe principal",
 "unlockWithPin": "Déverrouiller avec un code PIN",
 "unlockWithWindowsHello": "Déverrouiller avec Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Déverrouiller avec l'authentification du système",
+"unlockWithWindowsHelloEnMac": "Déverrouiller avec Touch ID",
 "unlocked": "Déverrouillé",
 "unsavedChangesTitle": "Modifications non enregistrées",
 "uppercaseDescription": "Inclure les caractères majuscules",

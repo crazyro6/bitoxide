@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "Desblokeatu pasahitz nagusiarekin",
 "unlockWithPin": "PIN-arekin desblokeatu",
 "unlockWithWindowsHello": "Desblokeatu Windows Hello-rekin",
+"unlockWithWindowsHelloEnLinux": "Desblokeatu sistemaren autentifikazioarekin",
+"unlockWithWindowsHelloEnMac": "Desblokeatu Touch ID-arekin",
 "unlocked": "Desblokeatuta",
 "unsavedChangesTitle": "Gorde gabeko aldaketak",
 "uppercaseDescription": "Sartu letra larriak",

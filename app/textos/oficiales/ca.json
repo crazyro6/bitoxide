@@ -345,6 +345,8 @@
 "unlockWithMasterPassword": "Desbloqueja amb contrasenya mestra",
 "unlockWithPin": "Desbloqueja amb codi PIN",
 "unlockWithWindowsHello": "Desbloqueja amb Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Desbloqueja amb l'autenticació del sistema",
+"unlockWithWindowsHelloEnMac": "Desbloqueja amb Touch ID",
 "unlocked": "Desbloquejat",
 "unsavedChangesTitle": "Hi ha canvis sense guardar",
 "uppercaseDescription": "Inclou majúscules",

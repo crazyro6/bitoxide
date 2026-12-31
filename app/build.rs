@@ -6,6 +6,9 @@ fn main() {
         .with_debug_info(en_pruebas);
     slint_build::compile_with_config("ui/app.slint", ajustes).expect("no compila la interfaz");
     println!("cargo:rerun-if-changed=ui/iconos/bitoxide.ico");
+    if std::env::var("CARGO_CFG_WINDOWS").is_err() {
+        return;
+    }
     winresource::WindowsResource::new()
         .set_icon("ui/iconos/bitoxide.ico")
         .set("ProductName", "Bitoxide")

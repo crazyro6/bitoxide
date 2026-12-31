@@ -550,7 +550,7 @@ impl App {
         if self.en_pruebas() {
             return;
         }
-        if let Err(e) = sistema::empezar_con_windows(si) {
+        if let Err(e) = sistema::empezar_con_el_equipo(si) {
             self.ver(|e| e.set_ajuste_inicio(!si));
             self.avisar(&format!("{} {e}", t("falloAjustes")));
         }

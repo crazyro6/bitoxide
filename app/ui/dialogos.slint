@@ -257,11 +257,11 @@ export component DialogoAjustes inherits Caja {
             Text { text: Textos.t("portapapelesExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
             CheckBox { text: Textos.t("segundoPlano"); checked <=> Estado.ajuste-segundo-plano; toggled => { Acciones.guardar-ajustes(); } }
             CheckBox { text: Textos.t("openAtLogin"); checked <=> Estado.ajuste-inicio; toggled => { Acciones.cambiar-inicio(); } }
-            CheckBox { text: Textos.t("allowScreenshots"); checked <=> Estado.ajuste-capturas; toggled => { Acciones.guardar-ajustes(); } }
+            if !Estado.en-linux: CheckBox { text: Textos.t("allowScreenshots"); checked <=> Estado.ajuste-capturas; toggled => { Acciones.guardar-ajustes(); } }
             if Estado.actualizable: CheckBox { text: Textos.t("actualizarAjuste"); checked <=> Estado.ajuste-actualizaciones; toggled => { Acciones.guardar-ajustes(); } }
             Rectangle { height: 1px; background: Tema.borde; }
-            Opcion { texto: Textos.t("autoescritura"); ComboBox { width: 200px; model: [Textos.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> Estado.ajuste-autoescritura; accessible-label: Textos.t("autoescritura"); selected => { Acciones.guardar-ajustes(); } } }
-            Text { text: Textos.t("autoescrituraExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            if Estado.en-windows: Opcion { texto: Textos.t("autoescritura"); ComboBox { width: 200px; model: [Textos.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> Estado.ajuste-autoescritura; accessible-label: Textos.t("autoescritura"); selected => { Acciones.guardar-ajustes(); } } }
+            if Estado.en-windows: Text { text: Textos.t("autoescrituraExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
             CheckBox { text: Textos.t("sshAjuste"); checked <=> Estado.ajuste-ssh; toggled => { Acciones.guardar-ajustes(); } }
             Text { text: Textos.t("sshExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
             Rectangle { height: 1px; background: Tema.borde; }
@@ -280,6 +280,7 @@ export component DialogoAjustes inherits Caja {
                 if Estado.ajuste-pin-permitido: CheckBox { text: Textos.t("unlockWithPin"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-pin; toggled => { Acciones.cambiar-pin(); } }
                 if Estado.hay-hello: CheckBox { text: Textos.t("unlockWithWindowsHello"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-hello; toggled => { Acciones.cambiar-hello(); } }
                 if Estado.hay-hello && Estado.ajuste-hello: CheckBox { text: Textos.t("claveAlAbrir"); enabled: !Estado.ocupado; checked <=> Estado.ajuste-hello-reinicio; toggled => { Acciones.cambiar-hello(); } }
+                if Estado.en-linux && Estado.hay-hello && Estado.ajuste-hello: Text { text: Textos.t("helloLlavero"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
             }
         }
     }

@@ -346,6 +346,8 @@
 "unlockWithMasterPassword": "Malŝlosi per la ĉefa pasvorto",
 "unlockWithPin": "Malŝlosi per PIN",
 "unlockWithWindowsHello": "Malŝlosi per Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Malŝlosi per sistema aŭtentigo",
+"unlockWithWindowsHelloEnMac": "Malŝlosi per Touch ID",
 "unlocked": "Malŝlosita",
 "unsavedChangesTitle": "Nekonserviĝis la ŝanĝoj",
 "uppercaseDescription": "Inkluzivi majusklajn signojn",

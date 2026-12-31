@@ -330,6 +330,8 @@
 "unlockWithMasterPassword": "Oplås med hovedadgangskode",
 "unlockWithPin": "Oplås med PIN-kode",
 "unlockWithWindowsHello": "Oplås med Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Oplås med systemgodkendelse",
+"unlockWithWindowsHelloEnMac": "Oplås med Touch ID",
 "unlocked": "Oplåst",
 "unsavedChangesTitle": "Ikke-gemte ændringer",
 "uppercaseDescription": "Inkludér majuskler",

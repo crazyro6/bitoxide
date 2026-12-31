@@ -350,6 +350,8 @@
 "unlockWithMasterPassword": "Розблокувати з головним паролем",
 "unlockWithPin": "Розблокування з PIN-кодом",
 "unlockWithWindowsHello": "Розблокувати з Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Розблокувати за допомогою системної автентифікації",
+"unlockWithWindowsHelloEnMac": "Розблокувати з Touch ID",
 "unlocked": "Розблоковано",
 "unsavedChangesTitle": "Незбережені зміни",
 "uppercaseDescription": "Символи верхнього регістру",

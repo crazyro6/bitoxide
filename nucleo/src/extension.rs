@@ -224,6 +224,7 @@ async fn conversar(
             let mut m: Value = serde_json::from_slice(&m)?;
             if let Some(enlace) = m["enlace"].as_str() {
                 app.enlace(enlace.to_owned());
+                salida.send(json!({ "enlace": true })).await?;
                 continue;
             }
             if m["type"] != "bitwarden-ipc-message" {
@@ -258,8 +259,13 @@ pub async fn mandar_enlace(canal: &str, enlace: &str) -> std::io::Result<()> {
     let mut canal = conectar(canal).await?;
     let m = json!({ "enlace": enlace }).to_string();
     escribir(&mut canal, m.as_bytes()).await?;
-    // Se espera a que conteste: cerrar antes de que lo lea lo perderia.
-    leer(&mut canal).await.map(|_| ())
+    // Cerrar antes de que lo lea lo perderia. Antes de contestar, saluda como a un navegador.
+    while let Some(m) = leer(&mut canal).await? {
+        if serde_json::from_slice::<Value>(&m)?["enlace"] == true {
+            return Ok(());
+        }
+    }
+    Err(std::io::ErrorKind::UnexpectedEof.into())
 }
 
 #[cfg(test)]

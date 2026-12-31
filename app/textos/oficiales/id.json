@@ -333,6 +333,8 @@
 "unlockWithMasterPassword": "Buka kunci dengan kata sandi utama",
 "unlockWithPin": "Buka kunci dengan PIN",
 "unlockWithWindowsHello": "Buka dengan Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Buka kunci dengan autentikasi sistem",
+"unlockWithWindowsHelloEnMac": "Buka kunci dengan Touch ID",
 "unlocked": "Tidak terkunci",
 "unsavedChangesTitle": "Perubahan Tidak Disimpan",
 "uppercaseDescription": "Sertakan huruf kapital",

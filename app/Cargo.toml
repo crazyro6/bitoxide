@@ -42,6 +42,27 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(unix)'.dependencies]
+# Las llaves de seguridad por USB. En Windows las lleva el sistema.
+ctap-hid-fido2 = "3.5"
+libc = "0.2"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# La ventana de verdad: cuando se toca, ponerla delante y que no salga en las capturas.
+slint = { version = "1.19.1", default-features = false, features = ["unstable-winit-030"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+x11rb = { version = "0.13", features = ["screensaver"] }
+# La misma version que ya trae Slint.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = { version = "0.3", features = ["objc2-core-services"] }
+
 [build-dependencies]
 slint-build = "1.19.1"
 # El icono y la version dentro del .exe.

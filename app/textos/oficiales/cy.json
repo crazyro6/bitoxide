@@ -340,6 +340,8 @@
 "unlockWithMasterPassword": "Datgloi gyda phrif gyfrinair",
 "unlockWithPin": "Datgloi gyda PIN",
 "unlockWithWindowsHello": "Datgloi gyda Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Datgloi gyda dilysiad system",
+"unlockWithWindowsHelloEnMac": "Datgloi gyda Touch ID",
 "unlocked": "Wedi'i ddatgloi",
 "unsavedChangesTitle": "Newidiadau heb eu cadw",
 "uppercaseDescription": "Cynnwys priflythrennau",

@@ -346,6 +346,8 @@
 "unlockWithMasterPassword": "Ana parolla kilidi aç",
 "unlockWithPin": "PIN ilə kilidi açın",
 "unlockWithWindowsHello": "Windows Hello ilə kilidi aç",
+"unlockWithWindowsHelloEnLinux": "Sistem kimlik doğrulaması ilə kilidi aç",
+"unlockWithWindowsHelloEnMac": "Touch ID kilidini aç",
 "unlocked": "Kilidi açıldı",
 "unsavedChangesTitle": "Saxlanılmamış dəyişikliklər",
 "uppercaseDescription": "Böyük hərf xarakterlərini daxil et",

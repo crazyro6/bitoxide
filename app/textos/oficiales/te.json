@@ -342,6 +342,8 @@
 "unlockWithMasterPassword": "మాస్టర్ పాస్‌వర్డ్‌తో అన్‌లాక్ చేయండి",
 "unlockWithPin": "PINతో అన్‌లాక్ చేయండి",
 "unlockWithWindowsHello": "Windows Helloతో అన్‌లాక్ చేయండి",
+"unlockWithWindowsHelloEnLinux": "సిస్టమ్ ప్రామాణీకరణతో అన్‌లాక్ చేయండి",
+"unlockWithWindowsHelloEnMac": "Touch IDతో అన్‌లాక్ చేయండి",
 "unlocked": "అన్‌లాక్ చేయబడింది",
 "unsavedChangesTitle": "సేవ్ చేయని మార్పులు",
 "uppercaseDescription": "పెద్ద అక్షరాలను చేర్చండి",

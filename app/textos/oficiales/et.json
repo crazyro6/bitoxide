@@ -337,6 +337,8 @@
 "unlockWithMasterPassword": "Ava ülemparooliga",
 "unlockWithPin": "Ava PIN-iga",
 "unlockWithWindowsHello": "Lukusta lahti Windows Helloga",
+"unlockWithWindowsHelloEnLinux": "Ava arvuti autentimissüsteemiga",
+"unlockWithWindowsHelloEnMac": "Lukusta lahti Touch ID-ga",
 "unlocked": "Lukustamata",
 "unsavedChangesTitle": "Salvestamata muudatused",
 "uppercaseDescription": "Kasuta trükitähti",

@@ -350,6 +350,8 @@
 "unlockWithMasterPassword": "Отключване с главната парола",
 "unlockWithPin": "Отключване с ПИН",
 "unlockWithWindowsHello": "Отключване с Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Отключване чрез системно удостоверяване",
+"unlockWithWindowsHelloEnMac": "Отключване с Touch ID",
 "unlocked": "Отключено",
 "unsavedChangesTitle": "Незапазени промени",
 "uppercaseDescription": "Включване на главни букви",

@@ -117,7 +117,7 @@ fn iconos_e_idiomas() {
     m.e().set_ajuste_iconos(true);
 
     let nombres: Vec<_> = m.e().get_idiomas().iter().collect();
-    assert_eq!(nombres[..3], ["Como Windows", "Español", "English"]);
+    assert_eq!(nombres[..3], [&*t("comoElSistema"), "Español", "English"]);
     for (i, nombre) in nombres.iter().enumerate().skip(1) {
         m.e().set_ajuste_idioma(i as i32);
         a.invoke_guardar_ajustes();
@@ -190,11 +190,11 @@ fn abrir_con_pin_y_hello() {
     // Windows Hello: si la persona dice que no, no se pone.
     ajustes();
     windows_dice(false);
-    m.pulsar("Desbloquear con Windows Hello");
+    m.pulsar(&t("unlockWithWindowsHello"));
     m.esperar("dice que no", |m| m.e().get_problema() == t("falloHello"));
     m.esperar("sin poner", |m| !m.e().get_ajuste_hello());
     windows_dice(true);
-    m.pulsar("Desbloquear con Windows Hello");
+    m.pulsar(&t("unlockWithWindowsHello"));
     m.esperar("puesto", |m| {
         m.e().get_ajuste_hello() && !m.e().get_ocupado()
     });
@@ -280,7 +280,7 @@ fn con_otros_programas() {
     m.esperar("guardada", |m| m.nombres() == ["mi servidor"]);
     let canal = format!("{}-ssh", nucleo::nombre_de_canal(&m.carpeta));
     let claves = |m: &Mesa| {
-        let mut o = Command::new(r"C:\Windows\System32\OpenSSH\ssh-add.exe");
+        let mut o = Command::new(crate::pruebas::openssh("ssh-add"));
         o.arg("-L").env("SSH_AUTH_SOCK", &canal);
         let hilo = std::thread::spawn(move || o.output().unwrap());
         m.esperar("ssh-add", |_| hilo.is_finished());
@@ -302,7 +302,7 @@ fn con_otros_programas() {
     let firmar = |si: bool| {
         crate::sistema::PREGUNTAS.lock().unwrap().1 = si;
         let _ = std::fs::remove_file(sitio("texto.sig"));
-        let mut o = Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+        let mut o = Command::new(crate::pruebas::openssh("ssh-keygen"));
         o.args(["-Y", "sign", "-n", "git", "-f"])
             .args([sitio("clave.pub"), sitio("texto")])
             .env("SSH_AUTH_SOCK", &canal);
@@ -314,7 +314,7 @@ fn con_otros_programas() {
         assert_eq!(hilo.join().unwrap(), si);
         let (preguntas, _) = &*crate::sistema::PREGUNTAS.lock().unwrap();
         let ultima = preguntas.last().unwrap();
-        for parte in ["ssh-keygen.exe", "mi servidor", &t("sshGit")] {
+        for parte in ["ssh-keygen", "mi servidor", &t("sshGit")] {
             assert!(ultima.contains(parte), "{ultima}");
         }
     }

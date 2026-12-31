@@ -9,19 +9,14 @@ use std::sync::Arc;
 use bitwarden_vault::{CipherView, SshKeyView};
 use signature::Signer;
 use ssh_key::{HashAlg, PrivateKey, PublicKey, Signature};
-use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    net::windows::named_pipe::NamedPipeServer,
-};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use zeroize::Zeroizing;
 
 use crate::{
     Sesion,
-    tuberia::{Tuberia, programa_del_otro_lado},
+    tuberia::{Canal, Tuberia, programa_del_otro_lado},
 };
 
-/// Donde buscan el agente `ssh`, `git` y los demas en Windows.
-pub const CANAL_SSH: &str = r"\\.\pipe\openssh-ssh-agent";
 /// Como la app oficial.
 const MAXIMO: usize = 256 * 1024;
 
@@ -37,7 +32,7 @@ const CON_SHA512: u32 = 4;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeticionSsh {
     pub clave: String,
-    /// Como se llama el programa, si Windows lo dice.
+    /// Como se llama el programa, si se sabe.
     pub programa: Option<String>,
     /// Firma algo de git, y no una conexion.
     pub de_git: bool,
@@ -54,7 +49,7 @@ pub trait GuardaSsh: Send + Sync + 'static {
 pub struct AgenteSsh(Tuberia);
 
 impl AgenteSsh {
-    /// Falla si otro agente ya tiene el sitio: el de Windows o el de la app oficial.
+    /// Falla si otro agente ya tiene el sitio: el del sistema o el de la app oficial.
     pub fn abrir(canal: &str) -> std::io::Result<Self> {
         Tuberia::abrir(canal).map(Self)
     }
@@ -64,7 +59,7 @@ impl AgenteSsh {
         // Al cancelar esta tarea se cancelan tambien las conversaciones.
         let mut todas = tokio::task::JoinSet::new();
         loop {
-            let una: NamedPipeServer = self.0.aceptar().await?;
+            let una: Canal = self.0.aceptar().await?;
             while todas.try_join_next().is_some() {}
             let programa = programa_del_otro_lado(&una);
             todas.spawn(conversar(una, programa, app.clone()));

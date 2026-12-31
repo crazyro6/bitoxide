@@ -347,6 +347,8 @@
 "unlockWithMasterPassword": "Разблокировать мастер-паролем",
 "unlockWithPin": "Разблокировка PIN-кодом",
 "unlockWithWindowsHello": "Разблокировать с Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Разблокировать с помощью системной аутентификации",
+"unlockWithWindowsHelloEnMac": "Разблокировать с Touch ID",
 "unlocked": "Разблокировано",
 "unsavedChangesTitle": "Несохраненные изменения",
 "uppercaseDescription": "Включить заглавные символы",

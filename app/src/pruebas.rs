@@ -261,7 +261,12 @@ impl Mesa {
     }
 
     fn copiado(&self) -> String {
-        self.app.portapapeles.borrow().leer().unwrap().to_string()
+        self.app
+            .portapapeles
+            .borrow_mut()
+            .leer()
+            .unwrap()
+            .to_string()
     }
 
     fn nombres(&self) -> Vec<String> {
@@ -557,7 +562,7 @@ fn importar_alias_y_teclado() {
 
     // Una clave SSH con contrasena.
     let ruta = m.carpeta.join("clave");
-    let mut o = std::process::Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+    let mut o = std::process::Command::new(openssh("ssh-keygen"));
     o.args(["-q", "-t", "ed25519", "-N", "abre", "-f"])
         .arg(&ruta);
     assert!(o.status().unwrap().success());
@@ -1400,3 +1405,12 @@ mod accesos;
 mod compartir;
 #[path = "pruebas_organizaciones.rs"]
 mod organizaciones;
+
+/// Los programas de OpenSSH que trae el sistema.
+pub fn openssh(programa: &str) -> String {
+    if cfg!(windows) {
+        format!(r"C:\Windows\System32\OpenSSH\{programa}.exe")
+    } else {
+        format!("/usr/bin/{programa}")
+    }
+}

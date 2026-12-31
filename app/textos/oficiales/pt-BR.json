@@ -347,6 +347,8 @@
 "unlockWithMasterPassword": "Desbloquear com senha principal",
 "unlockWithPin": "Desbloquear com PIN",
 "unlockWithWindowsHello": "Desbloquear com o Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Desbloquear com a autenticação do sistema",
+"unlockWithWindowsHelloEnMac": "Desbloquear com o Touch ID",
 "unlocked": "Desbloqueado",
 "unsavedChangesTitle": "Alterações não salvas",
 "uppercaseDescription": "Incluir caracteres maiúsculos",

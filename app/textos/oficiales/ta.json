@@ -343,6 +343,8 @@
 "unlockWithMasterPassword": "முதன்மை கடவுச்சொல் மூலம் திறக்கவும்",
 "unlockWithPin": "PIN மூலம் திறக்கவும்",
 "unlockWithWindowsHello": "Windows Hello உடன் திறக்கவும்",
+"unlockWithWindowsHelloEnLinux": "கணினி அங்கீகாரத்துடன் திறக்கவும்",
+"unlockWithWindowsHelloEnMac": "Touch ID உடன் திறக்கவும்",
 "unlocked": "திறக்கப்பட்டது",
 "unsavedChangesTitle": "சேமிக்கப்படாத மாற்றங்கள்",
 "uppercaseDescription": "பெரிய எழுத்துக்களைச் சேர்க்கவும்",

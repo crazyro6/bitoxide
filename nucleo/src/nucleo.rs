@@ -12,7 +12,7 @@ use std::{
 
 use anyhow::Context;
 use bitwarden_core::{
-    Client, ClientBuilder, ClientSettings, DeviceType, UserId, auth::auth_tokens::TokenHandler,
+    Client, ClientBuilder, ClientSettings, UserId, auth::auth_tokens::TokenHandler,
 };
 use bitwarden_state::registry::StateRegistry;
 
@@ -47,6 +47,9 @@ impl Nucleo {
     pub fn abrir(carpeta: &Path) -> Resultado<Self> {
         let cuentas = carpeta.join("cuentas");
         std::fs::create_dir_all(&cuentas).context("no se puede crear la carpeta de datos")?;
+        #[cfg(unix)]
+        std::fs::set_permissions(carpeta, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+            .context("no se puede cerrar la carpeta de datos a los demas")?;
         let cerrojo = File::create(carpeta.join("en-uso")).context("no se puede escribir")?;
         match cerrojo.try_lock() {
             Ok(()) => {}
@@ -185,7 +188,7 @@ impl Interior {
                 identity_url: servidor.identidad.clone(),
                 api_url: servidor.api.clone(),
                 user_agent: AGENTE.into(),
-                device_type: DeviceType::WindowsDesktop,
+                device_type: crate::TIPO_DISPOSITIVO.0,
                 device_identifier: Some(self.dispositivo.clone()),
                 bitwarden_client_version: Some(VERSION_PROBADA.into()),
                 ..Default::default()

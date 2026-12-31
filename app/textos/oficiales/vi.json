@@ -344,6 +344,8 @@
 "unlockWithMasterPassword": "Mở khóa bằng mật khẩu chính",
 "unlockWithPin": "Mở khóa bằng mã PIN",
 "unlockWithWindowsHello": "Mở khóa với Windows Hello",
+"unlockWithWindowsHelloEnLinux": "Mở khóa bằng bảo mật hệ thống",
+"unlockWithWindowsHelloEnMac": "Mở khóa với Touch ID",
 "unlocked": "Đã mở khóa",
 "unsavedChangesTitle": "Những thay đổi chưa được lưu",
 "uppercaseDescription": "Bao gồm các ký tự viết hoa",

@@ -275,3 +275,21 @@ impl Servidor {
 pub(crate) fn peticion_de_alias(a: &Alias) -> Resultado<UsernameGeneratorRequest> {
     serde_json::from_value(a.peticion()).map_err(Fallo::de)
 }
+
+/// Espera a algo que habla con el escritorio, desde cualquier hilo.
+#[cfg(target_os = "linux")]
+pub(crate) fn esperar<T: Send>(
+    algo: impl Future<Output = anyhow::Result<T>> + Send,
+) -> anyhow::Result<T> {
+    // En un hilo aparte: puede llamarse desde uno que ya atiende tareas, y ahi no se puede esperar.
+    std::thread::scope(|s| {
+        let hilo = s.spawn(|| {
+            let motor = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            motor.block_on(algo)
+        });
+        hilo.join()
+            .unwrap_or_else(|_| anyhow::bail!("ha fallado al hablar con el sistema"))
+    })
+}

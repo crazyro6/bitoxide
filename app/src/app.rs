@@ -18,6 +18,8 @@ use nucleo::{
     UserId,
     boveda::{CipherId, CipherView, FolderId},
 };
+#[cfg(unix)]
+use slint::winit_030::WinitWindowAccessor;
 use slint::{
     CloseRequestResponse, ComponentHandle, Global, ModelRc, SharedString, Timer, TimerMode,
     VecModel, platform::WindowEvent,
@@ -111,6 +113,7 @@ pub struct App {
     /// La version nueva que se ha encontrado.
     pub novedad: RefCell<Option<nucleo::Novedad>>,
     /// Al salir, abrir la version que se acaba de poner.
+    #[cfg(windows)]
     pub volver_a_empezar: Cell<bool>,
     reloj: Timer,
     aviso: Timer,
@@ -199,6 +202,7 @@ impl App {
             agente: RefCell::default(),
             autoescritura: Cell::default(),
             novedad: RefCell::default(),
+            #[cfg(windows)]
             volver_a_empezar: Cell::default(),
             reloj: Timer::default(),
             aviso: Timer::default(),
@@ -258,9 +262,11 @@ impl App {
             e.set_ajuste_capturas(a.capturas);
             e.set_ajuste_ssh(a.ssh);
             e.set_ajuste_autoescritura(a.autoescritura);
+            e.set_en_windows(cfg!(windows));
+            e.set_en_linux(cfg!(target_os = "linux"));
             e.set_ajuste_actualizaciones(a.actualizaciones);
             e.set_actualizable(crate::instalar::se_puede_actualizar());
-            e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_windows());
+            e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_el_equipo());
             e.set_encima(a.encima);
             e.set_donde(a.donde.clamp(0, 2));
             e.set_con_que(i32::from(a.donde < 2));
@@ -363,12 +369,16 @@ impl App {
             return eprintln!("no se puede ensenar la ventana: {e}");
         }
         v.window().set_minimized(false);
+        #[cfg(windows)]
         if let Some(h) = self.manejador() {
             sistema::poner_delante(h);
         }
+        #[cfg(unix)]
+        v.window().with_winit_window(|w| w.focus_window());
     }
 
-    /// Como llama Windows a nuestra ventana. No tiene nombre hasta que arranca el bucle.
+    /// Como llama Windows a nuestra ventana; en los demas no hace falta. No tiene nombre hasta que arranca el bucle.
+    #[cfg(any(windows, not(test)))]
     pub fn manejador(&self) -> Option<isize> {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let ventana = self.ventana().window().window_handle();
@@ -380,10 +390,21 @@ impl App {
 
     pub fn poner_capturas(&self) {
         let si = self.ajustes.borrow().capturas;
-        if self.capturas.get() != Some(si)
-            && let Some(h) = self.manejador()
-            && sistema::permitir_capturas(h, si)
-        {
+        if self.capturas.get() == Some(si) {
+            return;
+        }
+        #[cfg(windows)]
+        let hecho = self
+            .manejador()
+            .is_some_and(|h| sistema::permitir_capturas(h, si));
+        // En Linux no hay forma de impedirlas, y la opcion no sale.
+        #[cfg(unix)]
+        let hecho = self
+            .ventana()
+            .window()
+            .with_winit_window(|w| w.set_content_protected(!si))
+            .is_some();
+        if hecho {
             self.capturas.set(Some(si));
         }
     }
@@ -533,11 +554,11 @@ impl App {
 
     /// Se ha pulsado Ctrl+C sobre un texto a la vista. Lo copia Slint, que no sabe vaciarlo despues.
     pub fn copiado_a_mano(&self) {
-        let antes = self.portapapeles.borrow().leer();
+        let antes = self.portapapeles.borrow_mut().leer();
         let yo = self.yo.clone();
         Timer::single_shot(Duration::from_millis(100), move || {
             let Some(app) = yo.upgrade() else { return };
-            let ahora = app.portapapeles.borrow().leer();
+            let ahora = app.portapapeles.borrow_mut().leer();
             if let Some(texto) = ahora.filter(|a| Some(a) != antes.as_ref()) {
                 app.al_portapapeles(&texto);
             }
@@ -588,7 +609,7 @@ impl App {
         }
         self.poner_capturas();
         self.vigilar_inactividad(sistema::reloj(), sistema::sin_tocar());
-        if sistema::windows_quieto() >= Duration::from_secs(5 * 60) {
+        if sistema::equipo_quieto() >= Duration::from_secs(5 * 60) {
             self.con_windows(sistema::Momento::Inactivo);
         }
         self.recordar_ventana();
