@@ -222,24 +222,33 @@ impl Sesion {
         texto: String,
     ) -> Resultado<()> {
         let bloqueos = self.bloqueos.load(Ordering::SeqCst);
+        let llave = self.llave_con_hello(hello, texto).await?;
+        let metodo = InitUserCryptoMethod::DecryptedKey {
+            decrypted_user_key: llave.to_string(),
+        };
+        self.abrir_con(bloqueos, metodo).await
+    }
+
+    /// La clave de la cuenta, si la persona dice que si.
+    pub(crate) async fn llave_con_hello(
+        &self,
+        hello: Arc<dyn Hello>,
+        texto: String,
+    ) -> Resultado<Zeroizing<String>> {
         let guardado = self.cuenta.ver().await.atajos.hello.clone();
         let guardado = guardado.ok_or(Fallo::NoExiste)?;
-        let llave = if self.en_memoria.lock().await.llave.is_some() {
+        if self.en_memoria.lock().await.llave.is_some() {
             if !preguntar(move || Ok(hello.confirmar(&texto))).await? {
                 return Err(Fallo::Cancelado);
             }
             // Se destapa solo despues del si. Puede haberse quitado mientras.
             let memoria = self.en_memoria.lock().await;
-            memoria.llave.as_ref().ok_or(Fallo::NoExiste)?.destapar()?
+            Ok(memoria.llave.as_ref().ok_or(Fallo::NoExiste)?.destapar()?)
         } else {
             let s = guardado.sobre.ok_or(Fallo::NoExiste)?;
             let secreto = preguntar(move || secreto(&*hello, s.reto)).await?;
-            abrir_sobre(&s.sobre, &secreto)?
-        };
-        let metodo = InitUserCryptoMethod::DecryptedKey {
-            decrypted_user_key: llave.to_string(),
-        };
-        self.abrir_con(bloqueos, metodo).await
+            abrir_sobre(&s.sobre, &secreto)
+        }
     }
 
     async fn llave_tapada(&self) -> Resultado<LlaveTapada> {

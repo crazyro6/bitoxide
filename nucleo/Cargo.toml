@@ -25,8 +25,11 @@ rmpv = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+signature = "3"
+# La misma que usa el SDK: aqui solo firma.
+ssh-key = { version = "0.7", default-features = false, features = ["ed25519", "p256", "p384", "p521", "rsa", "std"] }
 thiserror = "2"
-tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 zeroize = { version = "1", features = ["serde"] }
@@ -40,20 +43,27 @@ bitwarden-crypto = { git = "https://github.com/bitwarden/sdk-internal", rev = "6
 bitwarden-crypto-sync-handler = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-encoding = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-generators = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+# El cifrado de la conversacion con la extension solo sale con `test-support`.
+bitwarden-ipc = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["test-support"] }
 bitwarden-organizations = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-pm = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-policies = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-send = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-ssh = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-state = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-threading = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-vault = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 
 [[example]]
 name = "cuenta_inventada"
 required-features = ["pruebas"]
 
+[[example]]
+name = "para_la_extension"
+required-features = ["pruebas"]
+
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Pipes", "Win32_System_Threading"] }
 # Windows Hello no esta en `windows-sys`. Es la misma version que ya trae Slint.
 windows = { version = "0.62", features = [
     "Security_Credentials_UI",

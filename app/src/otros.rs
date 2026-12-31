@@ -406,6 +406,7 @@ impl App {
             e.set_dialogo("ajustes".into());
         });
         self.poner_atajos();
+        self.poner_reemplazo();
     }
 
     pub fn cambiar_ajustes(&self) {
@@ -422,6 +423,8 @@ impl App {
             a.iconos = e.get_ajuste_iconos();
             a.en_segundo_plano = e.get_ajuste_segundo_plano();
             a.capturas = e.get_ajuste_capturas();
+            a.ssh = e.get_ajuste_ssh();
+            a.autoescritura = e.get_ajuste_autoescritura();
         });
         if idioma == self.ajustes.borrow().idioma {
             let tema = self.ajustes.borrow().tema;
@@ -437,10 +440,13 @@ impl App {
                 e.set_ajuste_bloqueo(a.bloqueo);
                 e.set_ajuste_al_bloquear(a.al_bloquear);
                 e.set_ajuste_portapapeles(a.portapapeles);
+                e.set_ajuste_autoescritura(a.autoescritura);
             });
         }
         self.poner_bandeja();
         self.poner_capturas();
+        self.poner_ssh();
+        self.poner_autoescritura();
         self.guardar_ajustes();
     }
 

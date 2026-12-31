@@ -631,6 +631,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitwarden-ipc"
+version = "4.0.0"
+source = "git+https://github.com/bitwarden/sdk-internal?rev=6cd704406e4438cd105411f735e7b3b0eb35f1fe#6cd704406e4438cd105411f735e7b3b0eb35f1fe"
+dependencies = [
+ "async-trait",
+ "bitwarden-error",
+ "bitwarden-ffi",
+ "bitwarden-random",
+ "bitwarden-threading",
+ "ciborium",
+ "erased-serde",
+ "rand",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "snow",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+ "web-time",
+ "zeroize",
+]
+
+[[package]]
 name = "bitwarden-logging"
 version = "4.0.0"
 source = "git+https://github.com/bitwarden/sdk-internal?rev=6cd704406e4438cd105411f735e7b3b0eb35f1fe#6cd704406e4438cd105411f735e7b3b0eb35f1fe"
@@ -865,6 +890,7 @@ dependencies = [
  "bitwarden-error",
  "bitwarden-ffi",
  "rand",
+ "snow",
  "thiserror",
  "uuid",
 ]
@@ -1796,6 +1822,17 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "erased-serde"
+version = "0.4.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c54bb9649de9c5a40d6b8cca14d0f3d5e785b4351af73ba52de5e3b98809075"
+dependencies = [
+ "serde",
+ "serde_core",
+ "typeid",
+]
 
 [[package]]
 name = "fallible-iterator"
@@ -2859,12 +2896,14 @@ dependencies = [
  "bitwarden-crypto-sync-handler",
  "bitwarden-encoding",
  "bitwarden-generators",
+ "bitwarden-ipc",
  "bitwarden-organizations",
  "bitwarden-pm",
  "bitwarden-policies",
  "bitwarden-send",
  "bitwarden-ssh",
  "bitwarden-state",
+ "bitwarden-threading",
  "bitwarden-vault",
  "chrono",
  "futures-util",
@@ -2879,6 +2918,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "signature",
+ "ssh-key",
  "thiserror",
  "tokio",
  "tokio-tungstenite",
@@ -4106,6 +4147,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
+name = "snow"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cdc2f454d9ede9afabf52b058a4b871c856df58efb1ffa8ea1e67e32c40c42f"
+dependencies = [
+ "aes-gcm",
+ "blake2",
+ "chacha20poly1305",
+ "curve25519-dalek",
+ "getrandom 0.4.4",
+ "p256",
+ "rustc_version",
+ "sha2",
+ "subtle",
+]
+
+[[package]]
 name = "socket2"
 version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4599,6 +4657,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typeid"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4781,6 +4845,16 @@ name = "web-sys"
 version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c9d4be7b2cd23cc3846041f92aad9858065ac34a8c384770c82e5f6a5a2f937"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",

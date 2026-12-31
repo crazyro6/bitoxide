@@ -245,6 +245,19 @@ export component DialogoAjustes inherits Caja {
             CheckBox { text: Textos.t("segundoPlano"); checked <=> Estado.ajuste-segundo-plano; toggled => { Acciones.guardar-ajustes(); } }
             CheckBox { text: Textos.t("openAtLogin"); checked <=> Estado.ajuste-inicio; toggled => { Acciones.cambiar-inicio(); } }
             CheckBox { text: Textos.t("allowScreenshots"); checked <=> Estado.ajuste-capturas; toggled => { Acciones.guardar-ajustes(); } }
+            Rectangle { height: 1px; background: Tema.borde; }
+            Opcion { texto: Textos.t("autoescritura"); ComboBox { width: 200px; model: [Textos.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> Estado.ajuste-autoescritura; accessible-label: Textos.t("autoescritura"); selected => { Acciones.guardar-ajustes(); } } }
+            Text { text: Textos.t("autoescrituraExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            CheckBox { text: Textos.t("sshAjuste"); checked <=> Estado.ajuste-ssh; toggled => { Acciones.guardar-ajustes(); } }
+            Text { text: Textos.t("sshExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            Rectangle { height: 1px; background: Tema.borde; }
+            Text { text: Estado.reemplazo-puesto ? Textos.t("reemplazoPuesto") : Textos.t("reemplazoExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                if !Estado.reemplazo-puesto: Boton { texto: Textos.t("reemplazar"); clicked => { Acciones.reemplazar(); } }
+                if Estado.reemplazo-atras: Boton { texto: Textos.t("reemplazoDeshacer"); clicked => { Acciones.deshacer-reemplazo(); } }
+            }
             if Estado.pantalla == "boveda": VerticalLayout {
                 spacing: 14px;
                 Rectangle { height: 1px; background: Tema.borde; }

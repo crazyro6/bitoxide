@@ -270,6 +270,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arboard",
+ "async-trait",
  "chrono",
  "i-slint-backend-testing",
  "image",
@@ -667,7 +668,7 @@ dependencies = [
  "rustls-webpki",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "url",
  "uuid",
@@ -728,7 +729,7 @@ dependencies = [
  "serde",
  "serde_bytes",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
  "uuid",
@@ -747,7 +748,7 @@ dependencies = [
  "bitwarden-uuid",
  "serde",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "uuid",
 ]
 
@@ -784,7 +785,7 @@ dependencies = [
  "serde_json",
  "serde_qs",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "url",
  "uuid",
@@ -829,7 +830,7 @@ dependencies = [
  "serde_bytes",
  "serde_repr",
  "subtle",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
  "typenum",
@@ -877,7 +878,7 @@ dependencies = [
  "sha2",
  "sha3",
  "subtle",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "xaes-256-gcm",
  "zeroize",
 ]
@@ -895,7 +896,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-sync",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
 ]
 
@@ -915,7 +916,7 @@ dependencies = [
  "bitwarden-vault",
  "serde",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "uuid",
 ]
 
@@ -928,7 +929,7 @@ dependencies = [
  "data-encoding",
  "data-encoding-macro",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -972,7 +973,7 @@ dependencies = [
  "pkcs8",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "url",
  "uuid",
  "zeroize",
@@ -1018,7 +1019,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
 ]
@@ -1039,7 +1040,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1073,9 +1074,34 @@ dependencies = [
  "serde",
  "serde_json",
  "subtle",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "url",
  "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "bitwarden-ipc"
+version = "4.0.0"
+source = "git+https://github.com/bitwarden/sdk-internal?rev=6cd704406e4438cd105411f735e7b3b0eb35f1fe#6cd704406e4438cd105411f735e7b3b0eb35f1fe"
+dependencies = [
+ "async-trait",
+ "bitwarden-error",
+ "bitwarden-ffi",
+ "bitwarden-random",
+ "bitwarden-threading",
+ "ciborium",
+ "erased-serde",
+ "rand",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "snow",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+ "web-time",
  "zeroize",
 ]
 
@@ -1123,7 +1149,7 @@ dependencies = [
  "bitwarden-ffi",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1137,7 +1163,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-organizations",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "uuid",
 ]
 
@@ -1155,7 +1181,7 @@ dependencies = [
  "bitwarden-organization-crypto",
  "bitwarden-organizations",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
 ]
@@ -1174,7 +1200,7 @@ dependencies = [
  "serde",
  "serde_json",
  "subtle",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "uuid",
  "zeroize",
 ]
@@ -1192,7 +1218,7 @@ dependencies = [
  "bitwarden-organizations",
  "bitwarden-state",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
 ]
 
@@ -1205,7 +1231,7 @@ dependencies = [
  "bitwarden-core",
  "bitwarden-error",
  "bitwarden-ffi",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1224,7 +1250,7 @@ dependencies = [
  "http",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
 ]
@@ -1279,7 +1305,7 @@ dependencies = [
  "bitwarden-user-crypto-management",
  "bitwarden-vault",
  "reqwest-middleware",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
 ]
 
@@ -1300,7 +1326,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
 ]
@@ -1314,7 +1340,8 @@ dependencies = [
  "bitwarden-error",
  "bitwarden-ffi",
  "rand",
- "thiserror 2.0.27",
+ "snow",
+ "thiserror 1.0.69",
  "uuid",
 ]
 
@@ -1343,7 +1370,7 @@ dependencies = [
  "serde_bytes",
  "serde_json",
  "serde_repr",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
  "zeroize",
@@ -1371,7 +1398,7 @@ dependencies = [
  "reqwest",
  "reqwest-middleware",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
 ]
@@ -1395,7 +1422,7 @@ dependencies = [
  "serde",
  "ssh-cipher",
  "ssh-key",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1412,7 +1439,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
  "tsify",
@@ -1439,7 +1466,7 @@ dependencies = [
  "bitwarden-state",
  "chrono",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
 ]
@@ -1452,7 +1479,7 @@ dependencies = [
  "bitwarden-error",
  "bitwarden-ffi",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1469,7 +1496,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-state",
  "serde",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tracing",
 ]
 
@@ -1493,7 +1520,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_bytes",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
  "uuid",
@@ -1549,7 +1576,7 @@ dependencies = [
  "serde_repr",
  "serde_with",
  "subtle",
- "thiserror 2.0.27",
+ "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1948,7 +1975,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.59.0",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -2704,6 +2731,17 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "erased-serde"
+version = "0.4.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c54bb9649de9c5a40d6b8cca14d0f3d5e785b4351af73ba52de5e3b98809075"
+dependencies = [
+ "serde",
+ "serde_core",
+ "typeid",
+]
 
 [[package]]
 name = "errno"
@@ -4900,12 +4938,14 @@ dependencies = [
  "bitwarden-crypto-sync-handler",
  "bitwarden-encoding",
  "bitwarden-generators",
+ "bitwarden-ipc",
  "bitwarden-organizations",
  "bitwarden-pm",
  "bitwarden-policies",
  "bitwarden-send",
  "bitwarden-ssh",
  "bitwarden-state",
+ "bitwarden-threading",
  "bitwarden-vault",
  "chrono",
  "futures-util",
@@ -4918,6 +4958,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "signature",
+ "ssh-key",
  "thiserror 2.0.27",
  "tokio",
  "tokio-tungstenite",
@@ -7257,6 +7299,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "snow"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cdc2f454d9ede9afabf52b058a4b871c856df58efb1ffa8ea1e67e32c40c42f"
+dependencies = [
+ "aes-gcm",
+ "blake2",
+ "chacha20poly1305",
+ "curve25519-dalek",
+ "getrandom 0.4.4",
+ "p256",
+ "rustc_version",
+ "sha2",
+ "subtle",
+]
+
+[[package]]
 name = "socket2"
 version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8069,6 +8128,12 @@ dependencies = [
  "bincode",
  "serde",
 ]
+
+[[package]]
+name = "typeid"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
 
 [[package]]
 name = "typenum"

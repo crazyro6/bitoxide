@@ -242,3 +242,124 @@ fn abrir_con_pin_y_hello() {
         t("tooManyInvalidPinEntryAttemptsLoggingOut")
     );
 }
+
+/// El navegador, los enlaces de Duo, el agente SSH y los ajustes de todo eso.
+#[test]
+#[ignore = "necesita el servidor de pruebas"]
+fn con_otros_programas() {
+    use std::{process::Command, sync::atomic::Ordering::SeqCst};
+
+    use nucleo::Escritorio;
+
+    let m = Mesa::nueva("programas");
+    let a = Acciones::get(&m.v);
+    let (_, clave) = m.dentro();
+    m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
+    let usuario = m.app.sesion().unwrap().usuario();
+
+    // La extension pide la cuenta: esta la que hay, tambien bloqueada, y ninguna mas.
+    let puente = Arc::new(crate::navegador::Puente {
+        hello: m.app.hello_de_prueba.clone(),
+    });
+    let pedir = |u| {
+        let puente = puente.clone();
+        let hilo = m.motor.spawn(async move { puente.cuenta(u).await });
+        m.esperar("contesta", |_| hilo.is_finished());
+        m.motor.block_on(hilo).unwrap().map(|(s, _)| s.usuario())
+    };
+    assert_eq!(pedir(usuario), Some(usuario));
+    assert_eq!(pedir(nucleo::UserId::new(uuid::Uuid::new_v4())), None);
+
+    // Una clave SSH nuestra, desde el agente que se activa en los ajustes.
+    a.invoke_nueva(5);
+    m.quieto(50);
+    m.escribir("Nombre", "mi servidor");
+    a.invoke_llave_nueva();
+    m.quieto(200);
+    a.invoke_guardar();
+    m.esperar("guardada", |m| m.nombres() == ["mi servidor"]);
+    let canal = format!("{}-ssh", nucleo::nombre_de_canal(&m.carpeta));
+    let claves = |m: &Mesa| {
+        let mut o = Command::new(r"C:\Windows\System32\OpenSSH\ssh-add.exe");
+        o.arg("-L").env("SSH_AUTH_SOCK", &canal);
+        let hilo = std::thread::spawn(move || o.output().unwrap());
+        m.esperar("ssh-add", |_| hilo.is_finished());
+        String::from_utf8_lossy(&hilo.join().unwrap().stdout).into_owned()
+    };
+    assert!(!claves(&m).contains("mi servidor"));
+    a.invoke_ver_ajustes();
+    m.quieto(100);
+    m.foto_de("ajustes", PhysicalSize::new(1180, 1100));
+    m.pulsar(&t("sshAjuste"));
+    let publica = claves(&m);
+    assert!(publica.contains("mi servidor"), "{publica}");
+    m.tecla(Key::Escape);
+
+    // Firma si la persona quiere.
+    let sitio = |n: &str| m.carpeta.join(n);
+    std::fs::write(sitio("clave.pub"), &publica).unwrap();
+    std::fs::write(sitio("texto"), "hola").unwrap();
+    let firmar = |si: bool| {
+        crate::sistema::PREGUNTAS.lock().unwrap().1 = si;
+        let _ = std::fs::remove_file(sitio("texto.sig"));
+        let mut o = Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+        o.args(["-Y", "sign", "-n", "git", "-f"])
+            .args([sitio("clave.pub"), sitio("texto")])
+            .env("SSH_AUTH_SOCK", &canal);
+        std::thread::spawn(move || o.output().unwrap().status.success())
+    };
+    for si in [false, true] {
+        let hilo = firmar(si);
+        m.esperar("ssh-keygen", |_| hilo.is_finished());
+        assert_eq!(hilo.join().unwrap(), si);
+        let (preguntas, _) = &*crate::sistema::PREGUNTAS.lock().unwrap();
+        let ultima = preguntas.last().unwrap();
+        for parte in ["ssh-keygen.exe", "mi servidor", &t("sshGit")] {
+            assert!(ultima.contains(parte), "{ultima}");
+        }
+    }
+
+    // Bloqueada, espera a que la persona la abra.
+    a.invoke_bloquear();
+    m.esperar("cerrada", |m| m.abiertas() == 0);
+    let hilo = firmar(true);
+    m.aviso(&t("sshAbre"));
+    assert!(!hilo.is_finished());
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Desbloquear");
+    m.esperar("ssh-keygen", |_| hilo.is_finished());
+    assert!(hilo.join().unwrap());
+
+    // La extension puede pedirla cerrada, y confirmar no la abre aqui.
+    m.esperar("dentro", |m| m.e().get_pantalla() == "boveda");
+    a.invoke_bloquear();
+    m.esperar("cerrada", |m| m.abiertas() == 0);
+    assert_eq!(pedir(usuario), Some(usuario));
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Desbloquear");
+    m.esperar("dentro", |m| m.e().get_pantalla() == "boveda");
+
+    // Al quitarlo, se quita.
+    a.invoke_ver_ajustes();
+    m.quieto(100);
+    m.pulsar(&t("sshAjuste"));
+    m.quieto(100);
+    assert!(!claves(&m).contains("mi servidor"));
+    m.tecla(Key::Escape);
+
+    // Duo: la pantalla, y un enlace que nadie espera no hace nada.
+    a.invoke_bloquear();
+    let enlace = "bitwarden://duo-callback?code=1&state=2";
+    m.app.pantalla("codigo");
+    m.e().set_metodo_duo(true);
+    m.quieto(50);
+    m.foto("duo");
+    m.app.llega_enlace(enlace);
+    assert_eq!(m.e().get_ocupado(), false);
+    m.app.duo.set(Some(false));
+    m.app.llega_enlace("bitwarden://otra-cosa?code=1&state=2");
+    assert_eq!(m.app.duo.get(), Some(false));
+    m.app.llega_enlace(enlace);
+    assert_eq!(m.app.duo.get(), None);
+    m.app.hello_de_prueba.si.store(false, SeqCst);
+}

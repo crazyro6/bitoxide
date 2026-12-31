@@ -1983,3 +1983,166 @@ mod accesos;
 mod compartir;
 #[path = "pruebas_organizaciones.rs"]
 mod organizaciones;
+
+/// La extension del navegador, contra una cuenta de verdad del servidor local.
+#[cfg(windows)]
+#[test]
+#[ignore = "necesita el servidor local"]
+fn la_extension_pide_la_llave() {
+    en_motor(async {
+        let (d, c) = (Datos::nueva(), registrar(true).await);
+        let s = Arc::new(entrar(&d.abrir(), &local(), &c).await);
+        let mesa = Arc::new(extension::MesaDePrueba {
+            sesion: Some(s),
+            hello: Arc::default(),
+            enlaces: Default::default(),
+        });
+        let canal = nombre_de_canal(&d.0);
+        let (suyo, app) = (canal.clone(), mesa.clone());
+        let servidor = tokio::spawn(async move { atender_navegadores(&suyo, app).await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        extension::comprobar(mesa, &canal, async |s| s.bloquear().await).await;
+        servidor.abort();
+    });
+}
+
+/// Con los programas de verdad que trae Windows, y otro nombre de canal para no tocar el suyo.
+#[cfg(windows)]
+#[test]
+#[ignore = "necesita el servidor local"]
+fn ssh_de_windows_usa_nuestras_claves() {
+    use std::sync::Mutex;
+
+    struct Guarda {
+        sesion: Arc<Sesion>,
+        dice: AtomicBool,
+        pedidas: Mutex<Vec<PeticionSsh>>,
+    }
+    #[async_trait::async_trait]
+    impl GuardaSsh for Guarda {
+        async fn abiertas(&self) -> Vec<Arc<Sesion>> {
+            vec![self.sesion.clone()]
+        }
+        async fn permitir(&self, p: PeticionSsh) -> bool {
+            self.pedidas.lock().unwrap().push(p);
+            self.dice.load(Ordering::SeqCst)
+        }
+    }
+
+    en_motor(async {
+        let (d, c) = (Datos::nueva(), registrar(true).await);
+        let s = Arc::new(entrar(&d.abrir(), &local(), &c).await);
+        let ssh = |programa: &str| format!(r"C:\Windows\System32\OpenSSH\{programa}.exe");
+        let ruta = |n: &str| d.0.join(n).to_string_lossy().into_owned();
+        // Una RSA hecha por OpenSSH y otra nuestra.
+        let hecha = std::process::Command::new(ssh("ssh-keygen"))
+            .args([
+                "-q",
+                "-t",
+                "rsa",
+                "-b",
+                "3072",
+                "-N",
+                "",
+                "-f",
+                &ruta("rsa"),
+            ])
+            .status();
+        assert!(hecha.unwrap().success());
+        let rsa = std::fs::read_to_string(ruta("rsa")).unwrap();
+        let mut publicas = Vec::new();
+        for (nombre, k) in [
+            ("la rsa", leer_llave_ssh(&rsa, None).unwrap()),
+            ("la ed25519", crear_llave_ssh().unwrap()),
+        ] {
+            publicas.push(k.public_key.clone());
+            s.crear(nueva(nombre, CipherViewType::SshKey(k)))
+                .await
+                .unwrap();
+        }
+        // Lo que firma tiene que ser el agente.
+        std::fs::remove_file(ruta("rsa")).unwrap();
+
+        let canal = format!("{}-ssh", nombre_de_canal(&d.0));
+        let guarda = Arc::new(Guarda {
+            sesion: s.clone(),
+            dice: AtomicBool::new(true),
+            pedidas: Mutex::default(),
+        });
+        let agente = AgenteSsh::abrir(&canal).unwrap();
+        assert!(AgenteSsh::abrir(&canal).is_err());
+        let atendiendo = tokio::spawn(agente.atender(guarda.clone()));
+        let pasar = async |programa: &str, datos: &[&str]| {
+            let mut o = std::process::Command::new(ssh(programa));
+            o.args(datos).env("SSH_AUTH_SOCK", &canal);
+            let r = tokio::task::spawn_blocking(move || o.output().unwrap())
+                .await
+                .unwrap();
+            let texto = [r.stdout, r.stderr].concat();
+            (
+                r.status.success(),
+                String::from_utf8_lossy(&texto).into_owned(),
+            )
+        };
+
+        let (bien, lista) = pasar("ssh-add", &["-L"]).await;
+        assert!(bien, "{lista}");
+        assert!(
+            lista.contains("la rsa") && lista.contains("la ed25519"),
+            "{lista}"
+        );
+        std::fs::write(ruta("texto"), "hola").unwrap();
+        for (i, (publica, para)) in publicas.iter().zip(["git", "file"]).enumerate() {
+            std::fs::write(ruta("clave.pub"), publica).unwrap();
+            let datos = [
+                "-Y",
+                "sign",
+                "-n",
+                para,
+                "-f",
+                &ruta("clave.pub"),
+                &ruta("texto"),
+            ];
+            let _ = std::fs::remove_file(ruta("texto.sig"));
+            let (bien, r) = pasar("ssh-keygen", &datos).await;
+            assert!(bien, "{r}");
+            // La comprueba OpenSSH.
+            let firma = ruta("texto.sig");
+            let quien = format!("yo {publica}\n");
+            std::fs::write(ruta("quienes"), quien).unwrap();
+            let quienes = ruta("quienes");
+            let datos = [
+                "-Y", "verify", "-f", &quienes, "-I", "yo", "-n", para, "-s", &firma,
+            ];
+            let mut o = std::process::Command::new(ssh("ssh-keygen"));
+            o.args(datos)
+                .stdin(std::fs::File::open(ruta("texto")).unwrap());
+            let r = o.output().unwrap();
+            assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+            let p = guarda.pedidas.lock().unwrap()[i].clone();
+            assert_eq!(p.programa.as_deref(), Some("ssh-keygen.exe"));
+            assert_eq!(p.de_git, para == "git");
+        }
+
+        // Si dice que no, o la cuenta esta cerrada, no hay firma.
+        let datos = [
+            "-Y",
+            "sign",
+            "-n",
+            "file",
+            "-f",
+            &ruta("clave.pub"),
+            &ruta("texto"),
+        ];
+        std::fs::remove_file(ruta("texto.sig")).unwrap();
+        guarda.dice.store(false, Ordering::SeqCst);
+        assert!(!pasar("ssh-keygen", &datos).await.0);
+        guarda.dice.store(true, Ordering::SeqCst);
+        s.bloquear().await;
+        let (_, lista) = pasar("ssh-add", &["-L"]).await;
+        assert!(!lista.contains("ssh-"), "{lista}");
+        assert!(!pasar("ssh-keygen", &datos).await.0);
+        assert_eq!(guarda.pedidas.lock().unwrap().len(), 3);
+        atendiendo.abort();
+    });
+}

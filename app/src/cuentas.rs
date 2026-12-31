@@ -19,7 +19,7 @@ const MAXIMO: usize = 5;
 /// Una cuenta de este equipo.
 pub struct Cuenta {
     pub usuario: UserId,
-    correo: String,
+    pub correo: String,
     servidor: Option<Servidor>,
     /// `None` hasta que se entra en ella por primera vez desde que se abrio el programa.
     pub sesion: Option<Arc<Sesion>>,

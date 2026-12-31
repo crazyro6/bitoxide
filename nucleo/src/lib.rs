@@ -18,6 +18,8 @@ mod avisos;
 mod copias;
 mod entradas;
 mod envios;
+#[cfg(windows)]
+mod extension;
 mod fallo;
 mod fichas;
 mod guardado;
@@ -30,10 +32,14 @@ mod organizaciones;
 mod pruebas;
 mod servidor;
 mod sesion;
+#[cfg(windows)]
+mod ssh;
 mod sso;
+#[cfg(windows)]
+mod tuberia;
 mod utiles;
 
-pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud};
+pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud, codigo_de_duo};
 pub use adjuntos::MAXIMO_ARCHIVO;
 pub use atajos::{Forma, Formas, MINIMO_PIN};
 pub use avisos::{Aviso, Escucha};
@@ -48,6 +54,8 @@ pub use copias::{
 };
 pub use entradas::{Carpeta, Entrada, Lista};
 pub use envios::{Envio, Envios};
+#[cfg(windows)]
+pub use extension::{Escritorio, atender_navegadores, mandar_enlace};
 pub use fallo::{ArchivoMalo, Fallo, Resultado};
 #[cfg(any(test, feature = "pruebas"))]
 pub use hello::HelloDePrueba;
@@ -60,7 +68,11 @@ pub use organizaciones::{
 };
 pub use servidor::Servidor;
 pub use sesion::{Sesion, Sincronizacion};
+#[cfg(windows)]
+pub use ssh::{AgenteSsh, CANAL_SSH, GuardaSsh, PeticionSsh};
 pub use sso::{EntradaSso, PorAbrir};
+#[cfg(windows)]
+pub use tuberia::{hacer_de_puente, nombre_de_canal};
 pub use utiles::{
     Codigo, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario, codigo,
     crear_llave_ssh, leer_llave_ssh,

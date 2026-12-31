@@ -23,6 +23,7 @@ use bitwarden_crypto::{Kdf, UnsignedSharedKey};
 use bitwarden_encoding::B64;
 use bitwarden_state::registry::StateRegistry;
 use chrono::{DateTime, Utc};
+use reqwest::Url;
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
@@ -45,6 +46,10 @@ pub enum Metodo {
     YubiKey,
     /// Llave de seguridad (WebAuthn): ver [`Pendiente::pedir_llave`].
     Llave,
+    /// Se confirma en la pagina de Duo: ver [`Pendiente::pedir_duo`].
+    Duo,
+    /// El Duo que pone una organizacion.
+    DuoEmpresa,
     /// Codigo de recuperacion. Al usarlo, el servidor quita el segundo paso de la cuenta.
     Recuperacion,
     /// El servidor manda un codigo por correo porque no conoce este equipo.
@@ -58,6 +63,8 @@ impl Metodo {
             Self::Correo => Some("1"),
             Self::YubiKey => Some("3"),
             Self::Llave => Some("7"),
+            Self::Duo => Some("2"),
+            Self::DuoEmpresa => Some("6"),
             Self::Recuperacion => Some("8"),
             Self::DispositivoNuevo => None,
         }
@@ -81,11 +88,10 @@ pub struct Pendiente {
     datos: Vec<(&'static str, Zeroizing<String>)>,
     apertura: Apertura,
     metodos: Vec<Metodo>,
-    /// Lo que hay que firmar con la llave. Vale para un intento.
-    llave: Option<Value>,
+    /// Lo que ha dado el servidor para cada metodo. Vale para un intento.
+    pistas: Option<Value>,
     /// Demuestra que ya se paso por SSO, para pedir el codigo por correo.
     permiso_correo: Option<String>,
-    con_duo: bool,
     /// bitwarden.com ha contestado como contesta a los programas que toma por bots.
     generica: bool,
 }
@@ -313,9 +319,8 @@ impl Interior {
             datos,
             apertura,
             metodos: Vec::new(),
-            llave: None,
+            pistas: None,
             permiso_correo: None,
-            con_duo: false,
             generica,
         };
         let recordado = self.equipo.ver().await.recordados.get(&p.quien()).cloned();
@@ -348,11 +353,6 @@ impl Pendiente {
     /// Metodos que admite la cuenta, por orden de comodidad.
     pub fn metodos(&self) -> &[Metodo] {
         &self.metodos
-    }
-
-    /// La cuenta usa Duo, que aun no sabemos usar.
-    pub fn con_duo(&self) -> bool {
-        self.con_duo
     }
 
     fn quien(&self) -> String {
@@ -430,12 +430,29 @@ impl Pendiente {
 
     /// Lo que tiene que firmar la llave de seguridad. Cada peticion vale para un intento.
     pub async fn pedir_llave(&mut self) -> Resultado<PeticionLlave> {
-        if self.llave.is_none() {
+        let opciones = self.pista(Metodo::Llave).await?;
+        Ok(llave::preparar(&opciones, &self.servidor.web())?)
+    }
+
+    async fn pista(&mut self, metodo: Metodo) -> Resultado<Value> {
+        if self.pistas.is_none() {
             // Repetir el primer paso es la forma de que el servidor de otro reto.
             self.enviar(&[]).await?;
         }
-        let opciones = self.llave.take().ok_or(Fallo::NoExiste)?;
-        Ok(llave::preparar(&opciones, &self.servidor.web())?)
+        let pistas = self.pistas.take();
+        let suya = metodo.numero().and_then(|n| pistas.as_ref()?.get(n));
+        Ok(suya.ok_or(Fallo::NoExiste)?.clone())
+    }
+
+    /// La pagina que hay que abrir en el navegador. Al terminar, la web abre un enlace del que sale el
+    /// codigo que hay que dar a [`Self::responder`]: ver [`codigo_de_duo`]. Vale para un intento.
+    pub async fn pedir_duo(&mut self, metodo: Metodo) -> Resultado<String> {
+        let pista = self.pista(metodo).await?;
+        let suya = campo(&pista, "AuthUrl").and_then(Value::as_str);
+        Ok(pagina_de_duo(
+            &self.servidor.web(),
+            suya.ok_or(Fallo::NoExiste)?,
+        )?)
     }
 
     /// Como [`Self::responder`], con lo que ha firmado la llave.
@@ -505,8 +522,7 @@ impl Pendiente {
             });
             self.metodos = metodos;
             let otros = campo(&r, "TwoFactorProviders2");
-            self.con_duo = otros.is_some_and(|o| o.get("2").is_some() || o.get("6").is_some());
-            self.llave = otros.and_then(|o| campo(o, "7")).cloned();
+            self.pistas = otros.cloned();
             let permiso = campo(&r, "SsoEmail2faSessionToken").and_then(Value::as_str);
             self.permiso_correo = permiso.map(str::to_owned);
             if repetido {
@@ -677,7 +693,14 @@ pub(crate) fn campo<'a>(v: &'a Value, nombre: &str) -> Option<&'a Value> {
 /// Que codigos pide el servidor, o `None` si el fallo es otro.
 fn codigos_pedidos(r: &Value) -> Result<Option<Vec<Metodo>>> {
     if let Some(p) = campo(r, "TwoFactorProviders2").and_then(Value::as_object) {
-        let conocidos = [Metodo::App, Metodo::YubiKey, Metodo::Llave, Metodo::Correo];
+        let conocidos = [
+            Metodo::App,
+            Metodo::YubiKey,
+            Metodo::Llave,
+            Metodo::DuoEmpresa,
+            Metodo::Duo,
+            Metodo::Correo,
+        ];
         let mut metodos: Vec<Metodo> = conocidos
             .into_iter()
             .filter(|m| m.numero().is_some_and(|n| p.contains_key(n)))
@@ -695,6 +718,27 @@ fn codigos_pedidos(r: &Value) -> Result<Option<Vec<Metodo>>> {
         (pide && campo(r, "error").and_then(Value::as_str) == Some("device_error"))
             .then(|| vec![Metodo::DispositivoNuevo]),
     )
+}
+
+/// La web de la cuenta lleva a Duo y recoge su respuesta, como con la app oficial.
+fn pagina_de_duo(web: &str, suya: &str) -> Result<String> {
+    // Los avisos que ensena la web al terminar: los pone en el idioma del navegador.
+    let mut u = Url::parse(&format!("{web}/duo-redirect-connector.html"))?;
+    u.query_pairs_mut().append_pair("duoFramelessUrl", suya);
+    Ok(u.into())
+}
+
+/// Lo que hay que contestar tras Duo, si el enlace es el suyo.
+pub fn codigo_de_duo(enlace: &str) -> Option<String> {
+    let u = Url::parse(enlace).ok()?;
+    if u.scheme() != "bitwarden" || u.host_str() != Some("duo-callback") {
+        return None;
+    }
+    let dato = |n: &str| {
+        let v = u.query_pairs().find(|(k, _)| k == n)?.1;
+        (!v.is_empty()).then(|| v.into_owned())
+    };
+    Some(format!("{}|{}", dato("code")?, dato("state")?))
 }
 
 fn rechazo(estado: http::StatusCode, r: &Value) -> Fallo {
@@ -830,12 +874,35 @@ mod tests {
                 Metodo::Recuperacion
             ])
         );
-        assert_eq!(pide(&dos(&["2"])), Some(vec![Metodo::Recuperacion]));
+        assert_eq!(
+            pide(&dos(&["2", "6"])),
+            Some(vec![Metodo::DuoEmpresa, Metodo::Duo, Metodo::Recuperacion])
+        );
         let equipo = |m: &str| json!({"error": "device_error", "ErrorModel": {"Message": m}});
         for m in ["new device verification required", "invalid new device otp"] {
             assert_eq!(pide(&equipo(m)), Some(vec![Metodo::DispositivoNuevo]));
         }
         assert_eq!(pide(&equipo("no device information provided")), None);
+    }
+
+    #[test]
+    fn ida_y_vuelta_a_duo() {
+        let suya = "https://api-x1.duosecurity.com/oauth/v1/authorize?client_id=a&request=b+c%20d";
+        let pagina = Url::parse(&pagina_de_duo("https://vault.example", suya).unwrap()).unwrap();
+        assert_eq!(pagina.path(), "/duo-redirect-connector.html");
+        let dato = pagina.query_pairs().next().unwrap();
+        assert_eq!(dato, ("duoFramelessUrl".into(), suya.into()));
+        let c = codigo_de_duo("bitwarden://duo-callback?code=a%2Fb&state=c+d").unwrap();
+        assert_eq!(c, "a/b|c d");
+        for malo in [
+            "bitwarden://sso-callback?code=a&state=b",
+            "bitwarden://duo-callback?code=a",
+            "bitwarden://duo-callback?code=&state=b",
+            "https://duo-callback?code=a&state=b",
+            "",
+        ] {
+            assert_eq!(codigo_de_duo(malo), None, "{malo}");
+        }
     }
 
     #[test]

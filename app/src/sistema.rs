@@ -149,6 +149,174 @@ mod vigia {
     }
 }
 
+/// El atajo que escribe en otros programas, en un hilo que solo lo espera.
+#[cfg(windows)]
+mod atajo {
+    use std::{
+        ptr::null_mut,
+        sync::{Mutex, mpsc},
+        thread::JoinHandle,
+    };
+
+    use windows_sys::Win32::{
+        System::Threading::GetCurrentThreadId,
+        UI::{
+            Input::KeyboardAndMouse::{
+                INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+                MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey, SendInput, VK_CONTROL, VK_MENU,
+                VK_TAB,
+            },
+            WindowsAndMessaging::*,
+        },
+    };
+
+    use crate::app::App;
+
+    static HILO: Mutex<Option<(u32, JoinHandle<()>)>> = Mutex::new(None);
+
+    /// Ctrl, Alt y esa letra, o ninguno. Devuelve si Windows ha hecho caso.
+    pub fn poner_atajo(letra: Option<u8>) -> bool {
+        let mut hilo = HILO.lock().expect("nadie falla con el atajo");
+        if let Some((id, antes)) = hilo.take() {
+            // SAFETY: el hilo sigue vivo hasta que le llega esto. Al acabar, Windows quita su atajo.
+            unsafe { PostThreadMessageW(id, WM_QUIT, 0, 0) };
+            let _ = antes.join();
+        }
+        let Some(letra) = letra else { return true };
+        let (dice, espera) = mpsc::channel();
+        let nuevo = std::thread::spawn(move || {
+            let mut m = MSG::default();
+            // SAFETY: punteros a variables vivas; el atajo y los mensajes son de este hilo.
+            unsafe {
+                // Con esto ya puede recibir mensajes cuando se sepa su numero.
+                PeekMessageW(&mut m, null_mut(), WM_USER, WM_USER, PM_NOREMOVE);
+                let teclas = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+                let puesto = RegisterHotKey(null_mut(), 1, teclas, letra.into()) != 0;
+                let _ = dice.send((GetCurrentThreadId(), puesto));
+                while puesto && GetMessageW(&mut m, null_mut(), 0, 0) > 0 {
+                    if m.message != WM_HOTKEY {
+                        continue;
+                    }
+                    let (ventana, titulo) = delante();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        App::actual(|app| app.autoescribir(ventana, titulo));
+                    });
+                }
+            }
+        });
+        match espera.recv() {
+            Ok((id, true)) => {
+                *hilo = Some((id, nuevo));
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// La ventana que tiene la persona delante, y su titulo.
+    fn delante() -> (isize, String) {
+        let mut titulo = [0u16; 512];
+        // SAFETY: el hueco es del tamano que se dice.
+        unsafe {
+            let v = GetForegroundWindow();
+            let n = GetWindowTextW(v, titulo.as_mut_ptr(), titulo.len() as i32);
+            (v as isize, String::from_utf16_lossy(&titulo[..n as usize]))
+        }
+    }
+
+    /// Como si se tecleara, pero solo si esa ventana sigue delante.
+    pub fn escribir_en(ventana: isize, texto: &str) {
+        let tecla = |vk: u16, letra: u16, mas: u32| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    wScan: letra,
+                    dwFlags: mas,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        };
+        // La persona aun tiene pulsadas las del atajo.
+        let mut teclas = vec![
+            tecla(VK_MENU, 0, KEYEVENTF_KEYUP),
+            tecla(VK_CONTROL, 0, KEYEVENTF_KEYUP),
+        ];
+        for u in texto.encode_utf16() {
+            let (vk, letra, mas) = match u {
+                9 => (VK_TAB, 0, 0),
+                _ => (0, u, KEYEVENTF_UNICODE),
+            };
+            teclas.push(tecla(vk, letra, mas));
+            teclas.push(tecla(vk, letra, mas | KEYEVENTF_KEYUP));
+        }
+        // SAFETY: la lista vive durante la llamada y se dice su tamano.
+        unsafe {
+            if GetForegroundWindow() as isize == ventana {
+                SendInput(
+                    teclas.len() as u32,
+                    teclas.as_ptr(),
+                    size_of::<INPUT>() as i32,
+                );
+            }
+        }
+        // Que la contrasena no se quede en la memoria.
+        for t in &mut teclas {
+            // SAFETY: escribe un valor valido en su sitio, y el compilador no lo puede quitar.
+            unsafe { std::ptr::write_volatile(t, INPUT::default()) };
+        }
+    }
+}
+
+#[cfg(windows)]
+pub use atajo::{escribir_en, poner_atajo};
+
+#[cfg(not(windows))]
+pub fn poner_atajo(letra: Option<u8>) -> bool {
+    letra.is_none()
+}
+
+#[cfg(not(windows))]
+pub fn escribir_en(_: isize, _: &str) {}
+
+/// Lo que se ha preguntado en las pruebas, y lo que se contesta.
+#[cfg(test)]
+pub static PREGUNTAS: std::sync::Mutex<(Vec<String>, bool)> =
+    std::sync::Mutex::new((Vec::new(), false));
+
+/// Si o no, delante de cualquier ventana y con el no elegido. Espera a que contesten.
+pub fn preguntar_encima(titulo: &str, texto: &str) -> bool {
+    // De una en una: varias a la vez se taparian.
+    static UNA: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _una = UNA.lock();
+    #[cfg(test)]
+    {
+        let mut p = PREGUNTAS.lock().unwrap();
+        p.0.push(format!("{titulo}\n{texto}"));
+        p.1
+    }
+    #[cfg(all(windows, not(test)))]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let como = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND;
+        // SAFETY: los textos terminan en cero y viven durante la llamada.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                ancho(texto).as_ptr(),
+                ancho(titulo).as_ptr(),
+                como,
+            ) == IDYES
+        }
+    }
+    #[cfg(all(not(windows), not(test)))]
+    {
+        let _ = (titulo, texto);
+        false
+    }
+}
+
 #[cfg(windows)]
 pub use vigia::{despertar_a_la_otra, vigilar_windows};
 
@@ -188,71 +356,160 @@ pub fn permitir_capturas(_: isize, _: bool) -> bool {
 /// Lo que se anade al programa cuando lo abre Windows al iniciar sesion.
 pub const ESCONDIDO: &str = "--segundo-plano";
 
+/// Textos del registro de Windows, siempre en la parte de esta persona.
 #[cfg(windows)]
-mod inicio {
-    use std::ptr::null_mut;
+pub mod registro {
+    use std::{io, ptr::null_mut};
 
     use windows_sys::Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS},
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS},
         System::Registry::{
-            HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_SZ, RegCloseKey,
+            RegDeleteKeyValueW, RegDeleteKeyW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW,
             RegSetKeyValueW,
         },
     };
 
     use super::ancho;
 
-    const DONDE: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    fn bien(r: u32) -> io::Result<()> {
+        match r {
+            ERROR_SUCCESS => Ok(()),
+            r => Err(io::Error::from_raw_os_error(r as i32)),
+        }
+    }
+
+    /// `None` si no esta. Si no es un texto, falla.
+    pub fn leer(clave: &str, nombre: &str) -> io::Result<Option<String>> {
+        let (clave, nombre) = (ancho(clave), ancho(nombre));
+        let mut hueco = vec![0u16; 1024];
+        loop {
+            let mut bytes = (hueco.len() * 2) as u32;
+            // SAFETY: textos terminados en cero, y el tamano que se da es el del hueco.
+            let r = unsafe {
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    clave.as_ptr(),
+                    nombre.as_ptr(),
+                    RRF_RT_REG_SZ,
+                    null_mut(),
+                    hueco.as_mut_ptr().cast(),
+                    &mut bytes,
+                )
+            };
+            match r {
+                ERROR_FILE_NOT_FOUND => return Ok(None),
+                ERROR_MORE_DATA => hueco.resize(hueco.len() * 2, 0),
+                r => {
+                    bien(r)?;
+                    let largo = hueco.iter().position(|l| *l == 0).unwrap_or(hueco.len());
+                    return Ok(Some(String::from_utf16_lossy(&hueco[..largo])));
+                }
+            }
+        }
+    }
+
+    pub fn escribir(clave: &str, nombre: &str, valor: &str) -> io::Result<()> {
+        let (clave, nombre, valor) = (ancho(clave), ancho(nombre), ancho(valor));
+        // SAFETY: textos terminados en cero, y el tamano que se da es el de `valor`.
+        bien(unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                clave.as_ptr(),
+                nombre.as_ptr(),
+                REG_SZ,
+                valor.as_ptr().cast(),
+                (valor.len() * 2) as u32,
+            )
+        })
+    }
+
+    /// No falla si no estaba.
+    pub fn borrar(clave: &str, nombre: &str) -> io::Result<()> {
+        let (clave, nombre) = (ancho(clave), ancho(nombre));
+        // SAFETY: textos terminados en cero.
+        match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, clave.as_ptr(), nombre.as_ptr()) } {
+            ERROR_FILE_NOT_FOUND => Ok(()),
+            r => bien(r),
+        }
+    }
+
+    /// Cuantas claves y cuantos valores tiene dentro.
+    fn dentro(clave: &str) -> Option<(u32, u32)> {
+        let (mut abierta, mut claves, mut valores): (HKEY, u32, u32) = (null_mut(), 0, 0);
+        // SAFETY: textos terminados en cero y punteros a variables que viven durante las llamadas.
+        unsafe {
+            bien(RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                ancho(clave).as_ptr(),
+                0,
+                KEY_READ,
+                &mut abierta,
+            ))
+            .ok()?;
+            let r = RegQueryInfoKeyW(
+                abierta,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                &mut claves,
+                null_mut(),
+                null_mut(),
+                &mut valores,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            );
+            RegCloseKey(abierta);
+            bien(r).ok()?;
+        }
+        Some((claves, valores))
+    }
+
+    pub fn borrar_si_vacia(clave: &str) {
+        if dentro(clave) == Some((0, 0)) {
+            // SAFETY: el texto termina en cero. Si falla solo queda una clave vacia.
+            unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, ancho(clave).as_ptr()) };
+        }
+    }
+
+    #[cfg(test)]
+    pub fn existe(clave: &str) -> bool {
+        dentro(clave).is_some()
+    }
+
+    #[cfg(test)]
+    pub fn borrar_todo(clave: &str) {
+        use windows_sys::Win32::System::Registry::RegDeleteTreeW;
+        // SAFETY: el texto termina en cero.
+        unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, ancho(clave).as_ptr()) };
+    }
+}
+
+#[cfg(windows)]
+mod inicio {
+    use super::registro;
+
+    const DONDE: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const NOMBRE: &str = "cliente-no-oficial";
 
-    fn orden() -> std::io::Result<Vec<u16>> {
+    fn orden() -> std::io::Result<String> {
         let programa = std::env::current_exe()?;
         let programa = programa.to_string_lossy();
-        Ok(ancho(&format!("\"{programa}\" {}", super::ESCONDIDO)))
+        Ok(format!("\"{programa}\" {}", super::ESCONDIDO))
     }
 
     /// Si apunta a otro sitio, porque el programa se ha movido, cuenta como que no.
     pub fn empieza_con_windows() -> bool {
-        let Ok(orden) = orden() else { return false };
-        let mut hay = vec![0u16; orden.len()];
-        let mut bytes = (hay.len() * 2) as u32;
-        // SAFETY: el tamano que se da es el del hueco. Si no cabe, no es la nuestra.
-        let r = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                ancho(DONDE).as_ptr(),
-                ancho(NOMBRE).as_ptr(),
-                RRF_RT_REG_SZ,
-                null_mut(),
-                hay.as_mut_ptr().cast(),
-                &mut bytes,
-            )
-        };
-        r == ERROR_SUCCESS && hay == orden
+        orden().is_ok_and(|o| registro::leer(DONDE, NOMBRE).is_ok_and(|hay| hay == Some(o)))
     }
 
     pub fn empezar_con_windows(si: bool) -> std::io::Result<()> {
-        let (donde, nombre, orden) = (ancho(DONDE), ancho(NOMBRE), orden()?);
-        // SAFETY: textos terminados en cero, y el tamano que se da es el de `orden`.
-        let r = unsafe {
-            if si {
-                let bytes = (orden.len() * 2) as u32;
-                RegSetKeyValueW(
-                    HKEY_CURRENT_USER,
-                    donde.as_ptr(),
-                    nombre.as_ptr(),
-                    REG_SZ,
-                    orden.as_ptr().cast(),
-                    bytes,
-                )
-            } else {
-                RegDeleteKeyValueW(HKEY_CURRENT_USER, donde.as_ptr(), nombre.as_ptr())
-            }
-        };
-        match r {
-            ERROR_SUCCESS => Ok(()),
-            ERROR_FILE_NOT_FOUND if !si => Ok(()),
-            r => Err(std::io::Error::from_raw_os_error(r as i32)),
+        if si {
+            registro::escribir(DONDE, NOMBRE, &orden()?)
+        } else {
+            registro::borrar(DONDE, NOMBRE)
         }
     }
 }
@@ -726,4 +983,66 @@ fn windows_rechaza_una_peticion_sin_sitio() {
         espera_ms: 15_000,
     };
     assert!(firmar_con_llave(0, &p).is_none());
+}
+
+/// Escribe de verdad, pero solo en una ventana de la propia prueba. Se la salta si Windows no deja
+/// ponerla delante, que es lo normal mientras alguien usa el equipo.
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "pone una ventana delante un momento"]
+fn teclea_en_la_ventana_que_era() {
+    use windows_sys::Win32::UI::{Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*};
+    // Ponerlo, cambiarlo y quitarlo.
+    assert!(poner_atajo(Some(b'Y')) && poner_atajo(Some(b'U')) && poner_atajo(None));
+    let mirar = |v, ms: u64| {
+        let fin = std::time::Instant::now() + Duration::from_millis(ms);
+        while std::time::Instant::now() < fin {
+            let mut m = MSG::default();
+            // SAFETY: es la ventana de este hilo.
+            unsafe {
+                while PeekMessageW(&mut m, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                    TranslateMessage(&m);
+                    DispatchMessageW(&m);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut t = [0u16; 128];
+        // SAFETY: el hueco es del tamano que se dice.
+        let n = unsafe { GetWindowTextW(v, t.as_mut_ptr(), 128) };
+        String::from_utf16_lossy(&t[..n as usize])
+    };
+    // SAFETY: textos terminados en cero; la ventana es de este hilo y se destruye aqui.
+    unsafe {
+        let v = CreateWindowExW(
+            WS_EX_TOPMOST,
+            ancho("EDIT").as_ptr(),
+            ancho("").as_ptr(),
+            WS_POPUP | WS_VISIBLE | WS_BORDER,
+            0,
+            0,
+            300,
+            30,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+        );
+        assert!(!v.is_null());
+        SetForegroundWindow(v);
+        SetFocus(v);
+        mirar(v, 200);
+        if GetForegroundWindow() != v {
+            DestroyWindow(v);
+            return println!("SALTADA: Windows no deja ponerla delante");
+        }
+        escribir_en(v as isize, "ana@x.test ñ€😀 Ab1!");
+        let escrito = mirar(v, 300);
+        // Si la que habia ya no esta delante, nada.
+        escribir_en(1, "no");
+        let igual = mirar(v, 200);
+        DestroyWindow(v);
+        assert_eq!(escrito, "ana@x.test ñ€😀 Ab1!");
+        assert_eq!(igual, escrito);
+    }
 }

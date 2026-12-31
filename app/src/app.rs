@@ -42,7 +42,7 @@ use crate::{
 pub struct App {
     yo: std::rc::Weak<App>,
     ventana: slint::Weak<Ventana>,
-    motor: Handle,
+    pub motor: Handle,
     pub carpeta: PathBuf,
     pub ajustes: RefCell<Ajustes>,
     pub portapapeles: RefCell<Portapapeles>,
@@ -65,6 +65,8 @@ pub struct App {
     pub anterior: Cell<Option<UserId>>,
     /// Espera de permiso, que se cancela al cambiar de pantalla.
     pub espera: RefCell<Option<AbortHandle>>,
+    /// Se espera la respuesta de Duo, y si despues hay que recordar este equipo.
+    pub duo: Cell<Option<bool>>,
     pub servidor: RefCell<Option<Servidor>>,
 
     pub lista: RefCell<Vec<Resumen>>,
@@ -100,6 +102,10 @@ pub struct App {
     pub bandeja: RefCell<Option<Bandeja>>,
     /// Lo ultimo que se le ha dicho a Windows sobre las capturas.
     capturas: Cell<Option<bool>>,
+    /// El agente SSH, si esta puesto.
+    pub agente: RefCell<Option<AbortHandle>>,
+    /// El atajo que tiene Windows ahora, como en los ajustes.
+    pub autoescritura: Cell<i32>,
     reloj: Timer,
     aviso: Timer,
     vaciar: Timer,
@@ -157,6 +163,7 @@ impl App {
             cuentas: RefCell::default(),
             anterior: Cell::default(),
             espera: RefCell::default(),
+            duo: Cell::default(),
             servidor: RefCell::default(),
             lista: RefCell::default(),
             carpetas: RefCell::default(),
@@ -182,6 +189,8 @@ impl App {
             zoom_puesto: Cell::new(1.),
             bandeja: RefCell::default(),
             capturas: Cell::default(),
+            agente: RefCell::default(),
+            autoescritura: Cell::default(),
             reloj: Timer::default(),
             aviso: Timer::default(),
             vaciar: Timer::default(),
@@ -238,6 +247,8 @@ impl App {
             e.set_ajuste_minimizar(a.minimizar_al_copiar);
             e.set_ajuste_segundo_plano(a.en_segundo_plano);
             e.set_ajuste_capturas(a.capturas);
+            e.set_ajuste_ssh(a.ssh);
+            e.set_ajuste_autoescritura(a.autoescritura);
             e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_windows());
             e.set_encima(a.encima);
             e.set_donde(a.donde.clamp(0, 2));
@@ -621,6 +632,9 @@ impl App {
             on_usar_sso => usar_sso(correo),
             on_abrir_con_clave => abrir_con_clave(clave),
             on_usar_llave => usar_llave(recordar),
+            on_usar_duo => usar_duo(recordar),
+            on_reemplazar => reemplazar(),
+            on_deshacer_reemplazo => deshacer_reemplazo(),
             on_responder => responder(codigo, recordar),
             on_enviar_correo => cambiar_metodo(),
             on_desbloquear => desbloquear(clave),

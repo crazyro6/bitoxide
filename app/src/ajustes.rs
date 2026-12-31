@@ -29,6 +29,10 @@ pub struct Ajustes {
     pub en_segundo_plano: bool,
     /// Si la ventana puede salir en capturas y al compartir la pantalla.
     pub capturas: bool,
+    /// Que otros programas usen las claves SSH, pidiendo permiso.
+    pub ssh: bool,
+    /// 0 no, y despues el puesto del atajo que escribe el usuario y la contrasena.
+    pub autoescritura: i32,
     /// En tantos por ciento.
     pub zoom: u32,
     /// Direccion del ultimo servidor propio.
@@ -133,6 +137,8 @@ impl Default for Ajustes {
             encima: false,
             en_segundo_plano: true,
             capturas: true,
+            ssh: false,
+            autoescritura: 0,
             zoom: 100,
             direccion: String::new(),
             donde: 0,

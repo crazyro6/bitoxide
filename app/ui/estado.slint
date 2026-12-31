@@ -76,7 +76,9 @@ export global Estado {
     in-out property <bool> metodo-correo;
     in-out property <bool> metodo-llave;
     in-out property <bool> metodo-recuperacion;
-    in-out property <bool> con-duo;
+    in-out property <bool> metodo-duo;
+    in-out property <bool> reemplazo-puesto;
+    in-out property <bool> reemplazo-atras;
     /// La pagina en la que se sigue entrando.
     in-out property <string> web-navegador;
     in-out property <string> huella;
@@ -214,6 +216,8 @@ export global Estado {
     in-out property <bool> ajuste-segundo-plano;
     in-out property <bool> ajuste-inicio;
     in-out property <bool> ajuste-capturas;
+    in-out property <bool> ajuste-ssh;
+    in-out property <int> ajuste-autoescritura;
     // De la cuenta que se ve
     in-out property <bool> ajuste-pin;
     in-out property <bool> ajuste-pin-permitido;
@@ -260,6 +264,9 @@ export global Acciones {
     callback usar-sso(string);
     callback abrir-con-clave(string);
     callback usar-llave(bool);
+    callback usar-duo(bool);
+    callback reemplazar();
+    callback deshacer-reemplazo();
     callback abrir-navegador();
     callback responder(string, bool);
     callback enviar-correo();

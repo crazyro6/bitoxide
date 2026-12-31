@@ -19,6 +19,9 @@ impl App {
         };
         let cuentas = nucleo.cuentas();
         *self.nucleo.borrow_mut() = Some(nucleo);
+        self.escuchar_al_navegador();
+        self.poner_ssh();
+        self.poner_autoescritura();
         let (buenas, malas): (Vec<_>, Vec<_>) = match cuentas {
             Ok(c) => c.into_iter().partition(Result::is_ok),
             Err(f) => {
@@ -135,7 +138,6 @@ impl App {
             Ok(Paso::FaltaCodigo(p)) => {
                 app.pantalla("codigo");
                 app.poner_metodos(p.metodos());
-                app.ver(|e| e.set_con_duo(p.con_duo()));
                 *app.pendiente.borrow_mut() = Some(Arc::new(Mutex::new(*p)));
                 app.cambiar_metodo();
             }
@@ -156,6 +158,8 @@ impl App {
                 Metodo::Correo => "metodoCorreo",
                 Metodo::YubiKey => "metodoYubiKey",
                 Metodo::Llave => "securityKeyWebAuthn",
+                Metodo::Duo => "metodoDuo",
+                Metodo::DuoEmpresa => "metodoDuoEmpresa",
                 Metodo::Recuperacion => "recoveryCodeTitle",
                 Metodo::DispositivoNuevo => "metodoDispositivoNuevo",
             }))
@@ -167,7 +171,7 @@ impl App {
         });
     }
 
-    fn metodo(&self) -> usize {
+    pub fn metodo(&self) -> usize {
         usize::try_from(self.ver(|e| e.get_metodo())).unwrap_or(0)
     }
 
@@ -191,6 +195,10 @@ impl App {
             app.ver(|e| {
                 e.set_metodo_correo(correo);
                 e.set_metodo_llave(metodo == Some(Metodo::Llave));
+                let duo = [Metodo::Duo, Metodo::DuoEmpresa]
+                    .map(Some)
+                    .contains(&metodo);
+                e.set_metodo_duo(duo);
                 e.set_metodo_recuperacion(metodo == Some(Metodo::Recuperacion));
             });
             match r {
