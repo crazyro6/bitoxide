@@ -2,7 +2,7 @@ name: Check
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "arte/**"]
+    paths-ignore: ["**.md", "arte/**", "docs/**"]
   pull_request:
   workflow_dispatch:
 permissions:

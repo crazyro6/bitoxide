@@ -3,7 +3,7 @@
 <p align="center">A native desktop client for Bitwarden accounts on Windows, Linux and macOS, written in Rust.<br>No Electron, no web view, one file.</p>
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-![The vault in Bitoxide, light theme](arte/captura-claro.png)
+![The vault in Bitoxide, light theme](docs/captura-claro.png)
 
 > [!IMPORTANT]
 > Bitoxide is **unofficial**. It is not made, endorsed or supported by Bitwarden Inc.
@@ -27,8 +27,8 @@ Measured on one Windows 11 PC, with version 2026.5.0 of the official app for the
 |---|---|
 | Windows 11, 64-bit | Supported |
 | Windows 10, 64-bit | Should work, not tested |
-| Linux, 64-bit Intel or AMD | Supported from glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Tested on Ubuntu and Debian with X11; Wayland not tested |
-| macOS 11 or later | Experimental: the code is written, but it has never been run on a Mac |
+| Linux, 64-bit Intel or AMD | Supported from glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Tested on Ubuntu and Debian with X11, and the basics on Wayland (Sway). GNOME and KDE not tested |
+| macOS 11 or later | Experimental: it builds, passes the tests that need no server and opens on macOS 15, but nobody has signed in to an account with it on a Mac yet |
 
 What changes from one system to another:
 
@@ -71,7 +71,7 @@ What changes from one system to another:
 - Optional screen capture blocking.
 - Light and dark themes, 62 languages and screen reader support.
 
-![Bitoxide, dark theme](arte/captura-oscuro.png)
+![Bitoxide, dark theme](docs/captura-oscuro.png)
 
 ## Install
 
@@ -206,7 +206,8 @@ That runs the tests that need no server. The rest use local Vaultwarden servers 
 | `nucleo/` | The core: account, encrypted vault, sync, browser bridge and SSH agent. The only part that handles secrets |
 | `app/` | The window, made with [Slint](https://slint.dev), and everything that is specific to each system |
 | `paquetes/` | How the Linux and macOS downloads are made |
-| `arte/` | Logo and screenshots |
+| `arte/` | Logo |
+| `docs/` | Website, ready for GitHub Pages, and screenshots |
 | `fase0/`, `fase0-ui/` | The first prototypes. They are not part of the program |
 
 The code, its comments and the internal documents are in Spanish. Issues and pull requests are welcome in English or Spanish. Use made-up data only, and never paste a real password, key or vault export.

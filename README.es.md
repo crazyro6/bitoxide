@@ -3,7 +3,7 @@
 <p align="center">Un programa de escritorio nativo para Windows, Linux y macOS y cuentas de Bitwarden, escrito en Rust.<br>Sin Electron, sin navegador dentro, un solo archivo.</p>
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
-![La caja fuerte en Bitoxide, tema claro](arte/captura-claro.png)
+![La caja fuerte en Bitoxide, tema claro](docs/captura-claro.png)
 
 > [!IMPORTANT]
 > Bitoxide **no es oficial**. No lo hace, respalda ni atiende Bitwarden Inc.
@@ -27,8 +27,8 @@ Medido en un solo PC con Windows 11, con la versión 2026.5.0 de la app oficial 
 |---|---|
 | Windows 11 de 64 bits | Funciona |
 | Windows 10 de 64 bits | Debería funcionar, sin probar |
-| Linux de 64 bits, Intel o AMD | Funciona desde glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Probado en Ubuntu y Debian con X11; con Wayland, sin probar |
-| macOS 11 o posterior | Experimental: el código está escrito, pero nunca se ha abierto en un Mac |
+| Linux de 64 bits, Intel o AMD | Funciona desde glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36). Probado en Ubuntu y Debian con X11, y lo básico con Wayland (Sway). GNOME y KDE, sin probar |
+| macOS 11 o posterior | Experimental: se compila, pasa las pruebas que no piden servidor y se abre en macOS 15, pero nadie ha entrado aún en una cuenta con él en un Mac |
 
 Lo que cambia de un sistema a otro:
 
@@ -71,7 +71,7 @@ Lo que cambia de un sistema a otro:
 - Impedir las capturas de pantalla, si quieres.
 - Temas claro y oscuro, 62 idiomas y compatible con lectores de pantalla.
 
-![Bitoxide, tema oscuro](arte/captura-oscuro.png)
+![Bitoxide, tema oscuro](docs/captura-oscuro.png)
 
 ## Instalar
 
@@ -206,7 +206,8 @@ Así se pasan las que no necesitan servidor. Las demás usan servidores Vaultwar
 | `nucleo/` | El núcleo: cuenta, caja cifrada, sincronización, conexión con el navegador y agente SSH. Es lo único que toca secretos |
 | `app/` | La ventana, hecha con [Slint](https://slint.dev), y lo propio de cada sistema |
 | `paquetes/` | Cómo se hacen las descargas de Linux y macOS |
-| `arte/` | Logo y capturas |
+| `arte/` | Logo |
+| `docs/` | La web, lista para GitHub Pages, y las capturas |
 | `fase0/`, `fase0-ui/` | Los primeros prototipos. No forman parte del programa |
 
 El código, sus comentarios y los documentos internos están en español. Los avisos y las propuestas de cambios pueden ser en español o en inglés. Usa siempre datos inventados y no pegues nunca una contraseña, una clave o una copia de verdad.

@@ -330,7 +330,7 @@ La app oficial está en los tres sistemas. Pedido el 31-12-2026.
 #### Hecho (31-12-2026)
 
 - **Linux:** todo lo de Windows menos lo que se dice abajo. Se reparte como `.deb` y como AppImage.
-- **Mac:** el código está escrito y pasa las comprobaciones del compilador para los chips de Apple, **pero nunca se ha abierto**. El programa solo se puede fabricar en un Mac: `paquetes/mac/hacer.sh`, o GitHub.
+- **Mac:** hecho, con un `.zip` para chips de Apple e Intel. Se ha probado en un Mac de GitHub con macOS 15: pasan las 57 pruebas que no piden servidor, se abre con su menú y sus iconos, guarda la clave en el llavero, la segunda copia se va y contesta al navegador. **Nadie ha entrado aún en una cuenta.** Solo se puede fabricar en un Mac: `paquetes/mac/hacer.sh`, o GitHub.
 - **Lo guardado** va cerrado con una clave del llavero del sistema, donde Windows usa DPAPI.
 - **Desbloqueo del sistema:** polkit en Linux, como la oficial; Touch ID o la contraseña en Mac.
 - **Memoria:** ningún otro programa del usuario puede leer la de este. En Linux, por eso, la ventana de elegir archivos la abre otra copia sin secretos: el escritorio se la niega a un programa cerrado así.
@@ -341,6 +341,7 @@ La app oficial está en los tres sistemas. Pedido el 31-12-2026.
 | El programa de verdad | Entrar, copiar, abrir dos veces, bloquear con la pantalla, arranque automático, adjuntar y bajar archivos, y firmar por SSH con OpenSSH |
 | El `.deb` | Instalar, entrar, desbloquear con el sistema, que se niegue y quitarlo, en Debian 12 y Ubuntu 24.04 limpios. El permiso de polkit se simuló: no había nadie que escribiera la contraseña |
 | La extensión 2026.11.3 en Chrome | Se abre a través del programa, y si el sistema dice que no, sigue cerrada |
+| Wayland, con Sway | Entrar, copiar, segunda copia, bloquear y abrir |
 | El AppImage | Abrir, segunda copia y datos en la carpeta de al lado |
 
 #### No hecho, y por qué
@@ -350,7 +351,7 @@ La app oficial está en los tres sistemas. Pedido el 31-12-2026.
 - **Actualizarse solo:** en Linux y Mac abre la página de descarga.
 - **`.rpm`, Snap y Flatpak:** el AppImage sirve para esos sistemas. Los navegadores instalados como Flatpak no llegan al programa.
 - **Firma de Apple:** cuesta 99 dólares al año. Sin ella, macOS avisa al abrirlo la primera vez.
-- **Sin probar:** Wayland, el icono junto al reloj en GNOME y KDE, un equipo que se suspende, las llaves de seguridad y todo lo de Mac.
+- **Sin probar:** los escritorios GNOME y KDE enteros, el icono junto al reloj en GNOME y KDE, un equipo que se suspende, las llaves de seguridad y, en Mac, entrar en una cuenta, Touch ID, la extensión de verdad, los enlaces `bitwarden://`, el bloqueo y los chips Intel.
 
 ## 6. Pruebas
 
