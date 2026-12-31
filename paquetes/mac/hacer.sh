@@ -13,8 +13,8 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 export RUSTFLAGS="--remap-path-prefix=$HOME=/casa"
 partes=()
 for cual in aarch64 x86_64; do
-    rustup target add "$cual-apple-darwin"
-    (cd app && CARGO_TARGET_DIR=$compilado cargo build --release --locked --target "$cual-apple-darwin")
+    # Dentro de app/, que es donde esta fijada la version de Rust.
+    (cd app && rustup target add "$cual-apple-darwin" && CARGO_TARGET_DIR=$compilado cargo build --release --locked --target "$cual-apple-darwin")
     partes+=("$compilado/$cual-apple-darwin/release/app")
 done
 
