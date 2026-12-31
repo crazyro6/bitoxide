@@ -129,6 +129,12 @@ mod vigia {
         }
     }
 
+    /// Si hay una copia en marcha con esta carpeta.
+    pub fn esta_abierta(carpeta: &Path) -> bool {
+        // SAFETY: textos terminados en cero que viven durante la llamada.
+        unsafe { !FindWindowW(ancho(CLASE).as_ptr(), titulo(carpeta).as_ptr()).is_null() }
+    }
+
     /// Si ya hay otra copia con esta carpeta, le pide que ensene su ventana. Devuelve si lo hace.
     pub fn despertar_a_la_otra(carpeta: &Path) -> bool {
         let (clase, titulo) = (ancho(CLASE), titulo(carpeta));
@@ -280,6 +286,21 @@ pub fn poner_atajo(letra: Option<u8>) -> bool {
 #[cfg(not(windows))]
 pub fn escribir_en(_: isize, _: &str) {}
 
+/// Un mensaje de Windows, para cuando no hay ventana nuestra.
+#[cfg(windows)]
+pub fn decir(titulo: &str, texto: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    // SAFETY: los textos terminan en cero y viven durante la llamada.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            ancho(texto).as_ptr(),
+            ancho(titulo).as_ptr(),
+            MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND,
+        )
+    };
+}
+
 /// Lo que se ha preguntado en las pruebas, y lo que se contesta.
 #[cfg(test)]
 pub static PREGUNTAS: std::sync::Mutex<(Vec<String>, bool)> =
@@ -318,7 +339,7 @@ pub fn preguntar_encima(titulo: &str, texto: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub use vigia::{despertar_a_la_otra, vigilar_windows};
+pub use vigia::{despertar_a_la_otra, esta_abierta, vigilar_windows};
 
 #[cfg(not(windows))]
 pub fn vigilar_windows(_: &std::path::Path) {}

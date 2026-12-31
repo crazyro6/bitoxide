@@ -23,6 +23,10 @@ pub(super) fn leer(texto: &str) -> Resultado<Importacion> {
             Origen::Chrome => chrome(&mut i, f),
             Origen::Firefox => firefox(&mut i, f),
             Origen::Safari => safari(&mut i, f),
+            Origen::OnePassword => onepassword(&mut i, f),
+            Origen::Dashlane => dashlane(&mut i, f),
+            Origen::KeePassXc => keepassxc(&mut i, f),
+            Origen::ProtonPass => protonpass(&mut i, f),
             Origen::LastPass => lastpass(&mut i, f, t.tiene(&["profilename", "profilelanguage"])),
         }
     }
@@ -44,6 +48,19 @@ fn origen(t: &Tabla) -> Option<Origen> {
         || t.tiene(&["profilename", "profilelanguage"])
     {
         Some(Origen::LastPass)
+    } else if t.tiene(&["group", "title", "username", "password", "url"]) {
+        Some(Origen::KeePassXc)
+    } else if t.tiene(&[
+        "title", "url", "username", "password", "favorite", "archived",
+    ]) {
+        Some(Origen::OnePassword)
+    } else if t.tiene(&["username", "username2", "title", "password", "url"]) {
+        Some(Origen::Dashlane)
+    } else if t.tiene(&["type", "name", "url", "username", "password", "createtime"]) {
+        Some(Origen::ProtonPass)
+    } else if t.tiene(&["cardnumber"]) {
+        // NordPass y parecidos: lleva tarjetas, y como si fuera de Chrome se perderian.
+        None
     } else if t.tiene(&["name"])
         && (de_bitwarden.iter().any(|c| t.tiene(&[c])) || t.tiene(&["type", "notes"]))
     {
@@ -137,6 +154,83 @@ fn safari(i: &mut Importacion, f: &Fila) {
     let mut e = login(f.dato("title"), f, f.dato("url").into_iter().collect());
     e.notes = f.dato("notes");
     poner(i, e, None);
+}
+
+/// Pone un campo mas si hay algo que poner.
+fn con_campo(e: &mut CipherView, nombre: &str, valor: Option<String>) {
+    if let Some(v) = valor {
+        e.fields.get_or_insert_default().push(campo(nombre, v));
+    }
+}
+
+fn onepassword(i: &mut Importacion, f: &Fila) {
+    let mut e = login(f.dato("title"), f, f.dato("url").into_iter().collect());
+    e.notes = f.dato("notes");
+    let si = |c| {
+        f.dato(c)
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
+    };
+    e.favorite = si("favorite");
+    if si("archived") {
+        e.archived_date = Some(e.creation_date);
+    }
+    con_campo(&mut e, "tags", f.dato("tags"));
+    poner(i, e, None);
+}
+
+fn dashlane(i: &mut Importacion, f: &Fila) {
+    let carpeta = f.dato("category").and_then(|c| i.carpeta(&c));
+    let mut e = login(f.dato("title"), f, f.dato("url").into_iter().collect());
+    if let Some(l) = &mut e.login {
+        l.totp = f.alguno(&["otpurl", "otpsecret"]);
+    }
+    e.notes = f.dato("note");
+    con_campo(&mut e, "username2", f.dato("username2"));
+    con_campo(&mut e, "username3", f.dato("username3"));
+    poner(i, e, carpeta);
+}
+
+fn keepassxc(i: &mut Importacion, f: &Fila) {
+    let carpeta = f.dato("group").and_then(|g| {
+        // La carpeta de arriba es el propio archivo.
+        let g = g.strip_prefix("Root").unwrap_or(&g);
+        i.carpeta(g)
+    });
+    let mut e = login(f.dato("title"), f, f.dato("url").into_iter().collect());
+    e.notes = f.dato("notes");
+    poner(i, e, carpeta);
+}
+
+fn protonpass(i: &mut Importacion, f: &Fila) {
+    let carpeta = f.dato("vault").and_then(|c| i.carpeta(&c));
+    let tipo = f.dato("type").unwrap_or_default().to_lowercase();
+    let mut e = match tipo.as_str() {
+        "login" => {
+            let webs = f.dato("url").unwrap_or_default();
+            let mut e = login(
+                f.dato("name"),
+                f,
+                webs.split(',').map(str::to_owned).collect(),
+            );
+            let correo = f.dato("email");
+            match &mut e.login {
+                Some(l) if l.username.is_none() => l.username = correo,
+                _ => con_campo(&mut e, "email", correo),
+            }
+            e
+        }
+        "note" => vacia(CipherType::SecureNote, f.dato("name")),
+        // Las tarjetas y las identidades van dentro de la nota, en un formato suyo.
+        _ => {
+            i.omitidas.push(Omitida {
+                nombre: f.dato("name").unwrap_or_else(|| "--".into()),
+                motivo: Motivo::Tipo,
+            });
+            return;
+        }
+    };
+    e.notes = f.dato("note");
+    poner(i, e, carpeta);
 }
 
 fn bitwarden(i: &mut Importacion, f: &Fila) {

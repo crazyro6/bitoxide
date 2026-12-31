@@ -140,6 +140,51 @@ impl Sesion {
         })
     }
 
+    /// Un ZIP sin cifrar con las entradas en JSON y sus adjuntos, como el de la app oficial.
+    pub async fn exportar_con_adjuntos(&self) -> Resultado<(Exportacion, Zeroizing<Vec<u8>>)> {
+        let mut e = self.exportar(Formato::Json).await?;
+        e.fuera.con_adjuntos = 0;
+        // shortcut: se junta entero en memoria; escribirlo a trozos si alguien tiene varios GB.
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opciones = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        let mut poner = |nombre: &str, datos: &[u8]| -> anyhow::Result<()> {
+            zip.start_file(nombre, opciones)?;
+            Ok(zip.write_all(datos)?)
+        };
+        poner("data.json", e.texto.as_bytes())?;
+        for v in self.entradas().await?.entradas {
+            let v = v.vista;
+            if v.organization_id.is_some() || v.partial || v.deleted_date.is_some() {
+                continue;
+            }
+            let Some(id) = v.id else { continue };
+            let mut falta = v
+                .attachment_decryption_failures
+                .is_some_and(|a| !a.is_empty());
+            let mut nombres = std::collections::HashSet::new();
+            for a in v.attachments.into_iter().flatten() {
+                let Some(suyo) = a.id else { continue };
+                let datos = match self.bajar_adjunto(id, &suyo).await {
+                    Ok(d) => d,
+                    Err(Fallo::Archivo(_) | Fallo::NoExiste) => {
+                        falta = true;
+                        continue;
+                    }
+                    Err(f) => return Err(f),
+                };
+                let mut nombre = a.file_name.unwrap_or_default().replace(['/', '\\'], "_");
+                if nombre.trim_matches('.').is_empty() || !nombres.insert(nombre.to_lowercase()) {
+                    nombre = format!("{suyo}_{nombre}");
+                }
+                poner(&format!("attachments/{id}/{nombre}"), &datos)?;
+            }
+            e.fuera.con_adjuntos += usize::from(falta);
+        }
+        let zip = zip.finish().map_err(Fallo::de)?.into_inner();
+        Ok((e, zip.into()))
+    }
+
     /// Lo mismo que hay en el servidor, sin descifrarlo.
     async fn de_la_cuenta(&self) -> Resultado<Zeroizing<String>> {
         let cifradas = self.almacen::<Cipher>()?.list().await.map_err(Fallo::de)?;

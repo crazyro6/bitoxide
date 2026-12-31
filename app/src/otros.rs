@@ -2,10 +2,22 @@
 
 use std::rc::Rc;
 
-use nucleo::{PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario};
+use nucleo::{
+    Alias, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario, ServicioAlias,
+};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::{Generada, ajustes::Generador, app::App, sistema, textos::t};
+
+/// En el orden de la lista del dialogo.
+const SERVICIOS: [ServicioAlias; 6] = [
+    ServicioAlias::AddyIo,
+    ServicioAlias::DuckDuckGo,
+    ServicioAlias::Fastmail,
+    ServicioAlias::Firefox,
+    ServicioAlias::ForwardEmail,
+    ServicioAlias::SimpleLogin,
+];
 
 fn corto(n: i32, minimo: u8, maximo: u8) -> u8 {
     u8::try_from(n.clamp(minimo.into(), maximo.into())).unwrap_or(minimo)
@@ -26,6 +38,7 @@ impl App {
         self.tras_clave.take();
         self.solicitud.take();
         self.importando.take();
+        self.llave_por_abrir.take();
         self.ultima_generada.take();
         self.generador_para.take();
         self.lista.borrow_mut().clear();
@@ -62,6 +75,9 @@ impl App {
             e.set_sincronizada("".into());
             e.set_no_entendidas(0);
             e.set_premium(false);
+            e.set_alias_clave("".into());
+            e.set_alias_dominio("".into());
+            e.set_alias_direccion("".into());
             e.set_envios(ModelRc::default());
             e.set_envios_no_entendidos(0);
             e.set_texto_envios("".into());
@@ -119,6 +135,9 @@ impl App {
                 self.solicitud.take();
             }
             "ajustes" => self.guardar_ajustes(),
+            "clave-llave" => {
+                self.llave_por_abrir.take();
+            }
             "pin" => return self.ver_ajustes(),
             "clave" => {
                 // No se ha dado la contrasena: la entrada no se abre.
@@ -209,7 +228,80 @@ impl App {
             e.set_problema("".into());
             e.set_dialogo("generador".into());
         });
+        self.poner_alias();
         self.generar();
+    }
+
+    /// Los datos del servicio de alias que se usaron la ultima vez.
+    fn poner_alias(&self) {
+        let Some(s) = self.sesion() else { return };
+        self.tarea(async move { s.alias().await }, |app, r| {
+            let Ok(a) = r else { return };
+            app.ver(|e| {
+                e.set_alias_servicio(a.servicio as i32);
+                e.set_alias_clave(a.clave.as_str().into());
+                e.set_alias_dominio(a.dominio.into());
+                e.set_alias_direccion(a.direccion.into());
+            });
+        });
+    }
+
+    /// Pide una direccion nueva al servicio de alias.
+    pub fn alias_crear(&self) {
+        let servicio = self.ver(|e| e.get_alias_servicio());
+        let Some(servicio) = usize::try_from(servicio)
+            .ok()
+            .and_then(|n| SERVICIOS.get(n).copied())
+        else {
+            return;
+        };
+        let (clave, dominio, direccion) = self.ver(|e| {
+            (
+                e.get_alias_clave(),
+                e.get_alias_dominio(),
+                e.get_alias_direccion(),
+            )
+        });
+        let de_serie = match servicio {
+            ServicioAlias::AddyIo => "https://app.addy.io",
+            ServicioAlias::SimpleLogin => "https://app.simplelogin.io",
+            _ => "",
+        };
+        let direccion = match direccion.trim() {
+            "" => de_serie,
+            d => d,
+        };
+        let con_dominio = matches!(
+            servicio,
+            ServicioAlias::AddyIo | ServicioAlias::ForwardEmail
+        );
+        let falta = if clave.trim().is_empty() {
+            Some("aliasFaltaClave")
+        } else if con_dominio && dominio.trim().is_empty() {
+            Some("aliasFaltaDominio")
+        } else if !de_serie.is_empty() && !direccion.starts_with("https://") {
+            // La clave iria sin cifrar.
+            Some("aliasDireccionMal")
+        } else {
+            None
+        };
+        if let Some(falta) = falta {
+            return self.ver(|e| e.set_problema(t(falta).into()));
+        }
+        let a = Alias {
+            servicio,
+            clave: clave.trim().to_owned().into(),
+            dominio: dominio.trim().into(),
+            direccion: direccion.into(),
+        };
+        self.con_sesion(
+            |s| async move {
+                let nueva = s.generar_usuario(RecetaUsuario::Alias(a.clone())).await?;
+                s.recordar_alias(&a).await?;
+                Ok(nueva)
+            },
+            |app, nueva| app.ver(|e| e.set_generado(nueva.into())),
+        );
     }
 
     pub fn generar(&self) {
@@ -272,6 +364,7 @@ impl App {
                             mayuscula: g.usuario_mayuscula,
                             numero: g.usuario_numero,
                         },
+                        // El alias se crea de verdad: solo al pulsar su boton.
                         // Falta el correo o el dominio: todavia no hay nada que ensenar.
                         _ => return Ok(String::new()),
                     };
@@ -425,6 +518,7 @@ impl App {
             a.capturas = e.get_ajuste_capturas();
             a.ssh = e.get_ajuste_ssh();
             a.autoescritura = e.get_ajuste_autoescritura();
+            a.actualizaciones = e.get_ajuste_actualizaciones();
         });
         if idioma == self.ajustes.borrow().idioma {
             let tema = self.ajustes.borrow().tema;

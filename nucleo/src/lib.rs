@@ -10,6 +10,7 @@
 //! [`motor`].
 
 mod acceso;
+mod actualizar;
 mod adjuntos;
 #[cfg(any(test, feature = "pruebas"))]
 pub mod alta;
@@ -40,6 +41,7 @@ mod tuberia;
 mod utiles;
 
 pub use acceso::{Metodo, Paso, Pendiente, PeticionAcceso, Solicitud, codigo_de_duo};
+pub use actualizar::{Novedad, buscar_novedad};
 pub use adjuntos::MAXIMO_ARCHIVO;
 pub use atajos::{Forma, Formas, MINIMO_PIN};
 pub use avisos::{Aviso, Escucha};
@@ -50,7 +52,7 @@ pub use bitwarden_send as envio;
 pub use bitwarden_vault as boveda;
 pub use copias::{
     Exportacion, Formato, Fuera, Importacion, Importado, Lectura, Motivo, Omitida, Origen,
-    guardar_archivo, leer_texto,
+    es_de_keepass, guardar_archivo, leer_texto,
 };
 pub use entradas::{Carpeta, Entrada, Lista};
 pub use envios::{Envio, Envios};
@@ -74,8 +76,8 @@ pub use sso::{EntradaSso, PorAbrir};
 #[cfg(windows)]
 pub use tuberia::{hacer_de_puente, nombre_de_canal};
 pub use utiles::{
-    Codigo, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario, codigo,
-    crear_llave_ssh, leer_llave_ssh,
+    Alias, Codigo, PassphraseGeneratorRequest, PasswordGeneratorRequest, RecetaUsuario,
+    ServicioAlias, codigo, crear_llave_ssh, leer_llave_ssh,
 };
 
 /// Nos presentamos como lo que somos, no como la app oficial.

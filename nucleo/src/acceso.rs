@@ -650,6 +650,7 @@ pub(crate) async fn abrir(
         partes: 0,
         organizaciones: Default::default(),
         atajos: Default::default(),
+        alias: None,
     };
     Sesion::nueva(interior.clone(), cuenta, metodo).await
 }

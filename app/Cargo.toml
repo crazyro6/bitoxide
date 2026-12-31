@@ -23,6 +23,8 @@ uuid = "1"
 zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
+# Para el acceso directo del menu Inicio. La misma version que ya trae Slint.
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Globalization",
@@ -49,7 +51,8 @@ nucleo = { path = "../nucleo", features = ["pruebas"] }
 
 [profile.release]
 strip = true
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 
 # Sin optimizar, el cifrado tarda minutos en las pruebas.
 [profile.dev.package.argon2]

@@ -194,8 +194,12 @@ export global Estado {
     in-out property <string> separador: "-";
     in-out property <bool> frase-mayuscula;
     in-out property <bool> frase-numero;
-    /// 0 palabra, 1 correo con anadido, 2 correo de un dominio propio
+    /// 0 palabra, 1 correo con anadido, 2 correo de un dominio propio, 3 alias
     in-out property <int> usuario-tipo;
+    in-out property <int> alias-servicio;
+    in-out property <string> alias-clave;
+    in-out property <string> alias-dominio;
+    in-out property <string> alias-direccion;
     in-out property <bool> usuario-mayuscula;
     in-out property <bool> usuario-numero;
     in-out property <string> usuario-correo;
@@ -218,6 +222,9 @@ export global Estado {
     in-out property <bool> ajuste-capturas;
     in-out property <bool> ajuste-ssh;
     in-out property <int> ajuste-autoescritura;
+    in-out property <bool> ajuste-actualizaciones;
+    in-out property <bool> actualizable;
+    in-out property <string> version-nueva;
     // De la cuenta que se ve
     in-out property <bool> ajuste-pin;
     in-out property <bool> ajuste-pin-permitido;
@@ -266,6 +273,8 @@ export global Acciones {
     callback usar-llave(bool);
     callback usar-duo(bool);
     callback reemplazar();
+    callback buscar-version(bool);
+    callback actualizar();
     callback deshacer-reemplazo();
     callback abrir-navegador();
     callback responder(string, bool);
@@ -302,6 +311,9 @@ export global Acciones {
     callback quitar(int, int);
     callback llave-nueva();
     callback llave-pegada();
+    callback llave-con-clave(string);
+    callback alias-crear();
+    callback copiado-a-mano();
     callback a-la-papelera();
     callback restaurar();
     callback borrar();

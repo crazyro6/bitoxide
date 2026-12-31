@@ -74,6 +74,9 @@ pub(crate) struct Cuenta {
     /// Abrirla con un PIN o con Windows Hello.
     #[serde(default)]
     pub atajos: crate::atajos::Atajos,
+    /// Los datos del servicio de alias de correo, cifrados con la clave de la cuenta.
+    #[serde(default)]
+    pub alias: Option<String>,
 }
 
 /// Datos de esta instalacion.

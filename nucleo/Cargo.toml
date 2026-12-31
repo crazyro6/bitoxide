@@ -32,6 +32,7 @@ thiserror = "2"
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "8", default-features = false }
 zeroize = { version = "1", features = ["serde"] }
 
 # SDK oficial, fijado a una version exacta. Nunca se activa `bitwarden-license`.
@@ -43,6 +44,7 @@ bitwarden-crypto = { git = "https://github.com/bitwarden/sdk-internal", rev = "6
 bitwarden-crypto-sync-handler = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-encoding = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 bitwarden-generators = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
+bitwarden-importers = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 # El cifrado de la conversacion con la extension solo sale con `test-support`.
 bitwarden-ipc = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe", features = ["test-support"] }
 bitwarden-organizations = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
@@ -77,6 +79,7 @@ windows-future = "0.3"
 
 [dev-dependencies]
 rpassword = "7"
+keepass = { version = "0.17", features = ["save_kdbx4"] }
 p256 = "0.14"
 bitwarden-auth = { git = "https://github.com/bitwarden/sdk-internal", rev = "6cd704406e4438cd105411f735e7b3b0eb35f1fe" }
 

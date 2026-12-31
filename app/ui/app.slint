@@ -4,7 +4,7 @@ import { Icono } from "comun.slint";
 import { Estado, Acciones } from "estado.slint";
 import { PantallaEntrar, PantallaCodigo, PantallaPermiso, PantallaNavegador, PantallaClave, PantallaBloqueo } from "entrar.slint";
 import { PantallaBoveda } from "boveda.slint";
-import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoPin, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
+import { DialogoPregunta, DialogoClave, DialogoCarpeta, DialogoCompartir, DialogoGenerador, DialogoLista, DialogoAjustes, DialogoPin, DialogoClaveLlave, DialogoHuella, DialogoSolicitud, DialogoAcerca, DialogoExportar, DialogoImportar, DialogoTrabajando, DialogoResultado } from "dialogos.slint";
 
 export { Estado, Acciones, Textos, Tema, Webs }
 
@@ -118,7 +118,7 @@ export component Ventana inherits Window {
         }
         Menu {
             title: Textos.t("help");
-            MenuItem { title: Textos.t("acerca"); enabled: Estado.dialogo == ""; activated => { Estado.dialogo = "acerca"; } }
+            MenuItem { title: Textos.t("acerca"); enabled: Estado.dialogo == ""; activated => { Estado.problema = ""; Estado.dialogo = "acerca"; } }
         }
     }
 
@@ -131,6 +131,11 @@ export component Ventana inherits Window {
 
     raiz := FocusScope {
         focus-on-click: false;
+        // Lo que se copia de un texto a la vista tambien se vacia solo.
+        capture-key-pressed(e) => {
+            if (e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "c" || e.text == "x")) { Acciones.copiado-a-mano(); }
+            reject
+        }
         function recuperar() { if (root.panel == "") { self.focus(); } }
         key-pressed(e) => {
             if (e.text == Key.Escape && Estado.panel != "" && Estado.dialogo == "") { Acciones.cerrar-panel(); return accept; }
@@ -157,6 +162,7 @@ export component Ventana inherits Window {
         if Estado.dialogo == "antiguas": DialogoLista { antiguas: true; }
         if Estado.dialogo == "ajustes": DialogoAjustes { }
         if Estado.dialogo == "pin": DialogoPin { }
+        if Estado.dialogo == "clave-llave": DialogoClaveLlave { }
         if Estado.dialogo == "huella": DialogoHuella { }
         if Estado.dialogo == "solicitud": DialogoSolicitud { }
         if Estado.dialogo == "acerca": DialogoAcerca { }

@@ -2,7 +2,10 @@
 
 use std::rc::Rc;
 
-use nucleo::boveda::{CipherId, CipherView};
+use nucleo::{
+    Fallo,
+    boveda::{CipherId, CipherView},
+};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{
@@ -285,9 +288,36 @@ impl App {
             return self.ver(|e| e.set_problema(t("llaveMal").into()));
         };
         let Some(_) = self.sesion() else { return };
-        let leer = async move { nucleo::leer_llave_ssh(&texto, None) };
+        *self.llave_por_abrir.borrow_mut() = Some(texto);
+        self.leer_llave(None);
+    }
+
+    /// La contrasena de la clave SSH que se ha pegado.
+    pub fn llave_con_clave(&self, clave: SharedString) {
+        self.leer_llave(Some(clave.into()));
+    }
+
+    fn leer_llave(&self, clave: Option<String>) {
+        let Some(texto) = self.llave_por_abrir.borrow().clone() else {
+            return;
+        };
+        let leer = async move { nucleo::leer_llave_ssh(&texto, clave) };
         self.tarea(leer, |app, r| match r {
-            Ok(k) => app.cambiar_borrador(false, |b| b.poner_llave(k)),
+            Ok(k) => {
+                app.llave_por_abrir.take();
+                app.ver(|e| {
+                    e.set_problema("".into());
+                    e.set_dialogo("".into());
+                });
+                app.cambiar_borrador(false, |b| b.poner_llave(k));
+            }
+            Err(Fallo::LlaveConClave) => app.ver(|e| {
+                e.set_problema("".into());
+                e.set_dialogo("clave-llave".into());
+            }),
+            Err(Fallo::Archivo(_)) => {
+                app.ver(|e| e.set_problema(t("sshKeyWrongPassword").into()));
+            }
             Err(_) => app.ver(|e| e.set_problema(t("llaveMal").into())),
         });
     }

@@ -22,6 +22,7 @@ impl App {
         self.escuchar_al_navegador();
         self.poner_ssh();
         self.poner_autoescritura();
+        self.buscar_version(false);
         let (buenas, malas): (Vec<_>, Vec<_>) = match cuentas {
             Ok(c) => c.into_iter().partition(Result::is_ok),
             Err(f) => {

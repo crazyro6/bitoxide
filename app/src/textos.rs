@@ -84,6 +84,8 @@ pub fn fallo(f: &Fallo) -> String {
         Fallo::ClaveIncorrecta => t("falloClave"),
         Fallo::PinIncorrecto => t("invalidPin"),
         Fallo::PinAgotado => t("tooManyInvalidPinEntryAttemptsLoggingOut"),
+        Fallo::ClaveAlias => t("aliasClaveMal"),
+        Fallo::LlaveConClave => t("enterSshKeyPasswordDesc"),
         Fallo::Cancelado => t("falloHello"),
         Fallo::Bloqueada => t("falloBloqueada"),
         Fallo::SinConexion => t("falloConexion"),

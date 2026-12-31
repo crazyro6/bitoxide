@@ -471,6 +471,117 @@ fn copias() {
     assert_eq!(m.e().get_importar_resumen().iter().count(), 0);
 }
 
+/// KeePass, la copia con adjuntos, un alias, una clave SSH con contrasena, Ctrl+C y el tabulador.
+#[test]
+#[ignore = "necesita el servidor de pruebas"]
+fn importar_alias_y_teclado() {
+    let m = Mesa::nueva("teclado");
+    let (_, clave) = m.dentro();
+    m.esperar("lista leida", |m| m.e().get_sincronizada() != "");
+    let a = Acciones::get(&m.v);
+
+    // El archivo lo hace `keepass_alias_y_copia_con_adjuntos`, del nucleo.
+    let kdbx = m.carpeta.join("claves.kdbx");
+    std::fs::write(&kdbx, include_bytes!("../pruebas/inventado.kdbx")).unwrap();
+    a.invoke_importar_abrir();
+    m.quieto(50);
+    *m.app.archivo_de_prueba.borrow_mut() = Some(kdbx);
+    m.pulsar("Elegir archivo");
+    m.esperar("pide la clave", |m| m.e().get_importar_paso() == 1);
+    m.escribir("Contraseña del archivo", "otra");
+    m.pulsar("Continuar");
+    m.esperar("clave mala", |m| m.e().get_problema() != "");
+    m.escribir("Contraseña del archivo", "abre");
+    m.pulsar("Continuar");
+    m.esperar("importado", |m| m.e().get_dialogo() == "resultado");
+    assert!(m.e().get_resultado_bien(), "{}", resultado(&m));
+    m.pulsar("Aceptar");
+    m.esperar("en la lista", |m| m.nombres() == ["Compañía"]);
+
+    a.invoke_exportar_abrir();
+    m.e().set_exportar_formato(3);
+    m.quieto(50);
+    m.foto("exportar-zip");
+    m.pulsar("Exportar");
+    let zip = m.carpeta.join("todo.zip");
+    *m.app.archivo_de_prueba.borrow_mut() = Some(zip.clone());
+    m.escribir("Contraseña maestra", &clave);
+    m.pulsar("Aceptar");
+    m.esperar("exportado", |m| m.e().get_dialogo() == "resultado");
+    assert!(m.e().get_resultado_bien(), "{}", resultado(&m));
+    assert!(std::fs::read(&zip).unwrap().starts_with(b"PK"));
+    m.pulsar("Aceptar");
+
+    // El alias no se pide sin clave, ni a una direccion sin cifrar.
+    a.invoke_generador("".into(), "".into());
+    m.esperar("generador", |m| m.e().get_generado() != "");
+    m.e().set_generar_que(2);
+    m.e().set_usuario_tipo(3);
+    m.quieto(50);
+    m.pulsar("Crear un alias");
+    assert_eq!(
+        m.e().get_problema(),
+        "Escribe la clave API del servicio.",
+        "{}",
+        m.e().get_dialogo()
+    );
+    m.e().set_alias_servicio(5);
+    m.e().set_alias_clave("x".into());
+    m.e().set_alias_direccion("http://127.0.0.1:1".into());
+    m.quieto(50);
+    m.foto("alias");
+    m.pulsar("Crear un alias");
+    assert!(m.e().get_problema().contains("https://"));
+    a.invoke_cancelar();
+    m.quieto(50);
+
+    // Lo copiado con Ctrl+C se vacia solo, igual que con el boton.
+    m.app.vaciar.stop();
+    m.atajo("c");
+    m.app.portapapeles.borrow_mut().copiar("a mano").unwrap();
+    m.quieto(150);
+    assert!(m.app.vaciar.running());
+
+    // Con el tabulador no se sale del dialogo: Escape siempre lo cierra.
+    for atras in [false, true] {
+        for veces in 1..12 {
+            m.e().set_dialogo("acerca".into());
+            m.quieto(40);
+            for _ in 0..veces {
+                m.tecla(if atras { Key::Backtab } else { Key::Tab });
+            }
+            m.tecla(Key::Escape);
+            assert_eq!(m.e().get_dialogo(), "", "{veces} {atras}");
+        }
+    }
+
+    // Una clave SSH con contrasena.
+    let ruta = m.carpeta.join("clave");
+    let mut o = std::process::Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+    o.args(["-q", "-t", "ed25519", "-N", "abre", "-f"])
+        .arg(&ruta);
+    assert!(o.status().unwrap().success());
+    let texto = std::fs::read_to_string(&ruta).unwrap();
+    a.invoke_nueva(5);
+    m.esperar("formulario", |m| m.e().get_panel() == "editar");
+    m.app.portapapeles.borrow_mut().copiar(&texto).unwrap();
+    m.pulsar("Pegar una clave");
+    m.esperar("pide la clave", |m| m.e().get_dialogo() == "clave-llave");
+    m.foto("clave-llave");
+    let contrasena = crate::textos::t("enterSshKeyPassword");
+    m.escribir(&contrasena, "otra");
+    m.pulsar("Aceptar");
+    m.esperar("mal", |m| m.e().get_problema() != "");
+    m.escribir(&contrasena, "abre");
+    m.pulsar("Aceptar");
+    m.esperar("puesta", |m| m.e().get_dialogo() == "");
+    m.escribir("Nombre", "Con clave");
+    m.pulsar("Guardar");
+    m.esperar("guardada", |m| {
+        m.nombres().contains(&"Con clave".to_owned())
+    });
+}
+
 /// Un dia normal: entrar, crear, copiar, editar, buscar, carpetas, papelera, bloquear y salir.
 #[test]
 #[ignore = "necesita el servidor de pruebas"]

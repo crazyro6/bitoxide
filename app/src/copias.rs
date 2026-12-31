@@ -34,6 +34,8 @@ pub struct Importando {
     ruta: PathBuf,
     texto: Arc<Zeroizing<String>>,
     lista: Option<Importacion>,
+    /// Un archivo de KeePass, que se abre y se importa de una vez.
+    keepass: Option<Zeroizing<Vec<u8>>>,
 }
 
 /// El texto `clave` con el numero en su sitio.
@@ -62,6 +64,10 @@ fn de_quien(o: Origen) -> String {
         Origen::Firefox => "Firefox".into(),
         Origen::Safari => "Safari".into(),
         Origen::LastPass => "LastPass".into(),
+        Origen::OnePassword => "1Password".into(),
+        Origen::Dashlane => "Dashlane".into(),
+        Origen::KeePassXc => "KeePassXC".into(),
+        Origen::ProtonPass => "Proton Pass".into(),
     }
 }
 
@@ -153,8 +159,14 @@ impl App {
             (0, 0) => Formato::ConClave(clave.to_string().into()),
             (0, _) => Formato::DeLaCuenta,
             (1, _) => Formato::Json,
-            _ => Formato::Csv,
+            (2, _) => Formato::Csv,
+            _ => return self.exportar_tras_clave(None),
         };
+        self.exportar_tras_clave(Some(formato));
+    }
+
+    /// `None` es el ZIP con los adjuntos.
+    fn exportar_tras_clave(&self, formato: Option<Formato>) {
         *self.tras_clave.borrow_mut() = Some(Box::new(move |app| app.exportar_a(formato)));
         self.ver(|e| {
             e.set_problema("".into());
@@ -162,11 +174,12 @@ impl App {
         });
     }
 
-    fn exportar_a(&self, formato: Formato) {
+    fn exportar_a(&self, formato: Option<Formato>) {
         let (cifrado, extension) = match formato {
-            Formato::ConClave(_) | Formato::DeLaCuenta => (true, "json"),
-            Formato::Json => (false, "json"),
-            Formato::Csv => (false, "csv"),
+            Some(Formato::ConClave(_) | Formato::DeLaCuenta) => (true, "json"),
+            Some(Formato::Json) => (false, "json"),
+            Some(Formato::Csv) => (false, "csv"),
+            None => (false, "zip"),
         };
         let hoy = chrono::Local::now().format("%Y%m%d%H%M%S");
         let nombre = t(if cifrado {
@@ -183,8 +196,18 @@ impl App {
             let Some(s) = app.sesion() else { return };
             let destino = ruta.clone();
             let trabajo = async move {
-                let e = s.exportar(formato).await?;
-                nucleo::guardar_archivo(&destino, &e.texto)?;
+                let e = match formato {
+                    Some(formato) => {
+                        let e = s.exportar(formato).await?;
+                        nucleo::guardar_archivo(&destino, &e.texto)?;
+                        e
+                    }
+                    None => {
+                        let (e, zip) = s.exportar_con_adjuntos().await?;
+                        nucleo::guardar_archivo(&destino, &zip)?;
+                        e
+                    }
+                };
                 Ok((e.entradas, e.carpetas, e.fuera, e.al_dia))
             };
             app.tarea(trabajo, move |app, r: Resultado<_>| match r {
@@ -264,17 +287,28 @@ impl App {
                         return Err(Fallo::Archivo(nucleo::ArchivoMalo::Desconocido));
                     }
                     let datos = Zeroizing::new(std::fs::read(&de).map_err(mal)?);
-                    nucleo::leer_texto(&datos)
+                    if nucleo::es_de_keepass(&datos) {
+                        return Ok((Zeroizing::default(), Some(datos)));
+                    }
+                    Ok((nucleo::leer_texto(&datos)?, None))
                 };
                 app.tarea(leer, |app, r| match r {
-                    Ok(texto) => {
+                    Ok((texto, keepass)) => {
+                        let de_keepass = keepass.is_some();
                         let nombre = ruta.file_name().unwrap_or_default().to_string_lossy();
                         app.ver(|e| e.set_importar_archivo(nombre.as_ref().into()));
                         *app.importando.borrow_mut() = Some(Importando {
                             ruta,
                             texto: Arc::new(texto),
                             lista: None,
+                            keepass,
                         });
+                        if de_keepass {
+                            return app.ver(|e| {
+                                e.set_ocupado(false);
+                                e.set_importar_paso(1);
+                            });
+                        }
                         app.importar_leer(None);
                     }
                     Err(f) => app.importar_mal(&f),
@@ -293,7 +327,36 @@ impl App {
         if clave.is_empty() {
             return self.ver(|e| e.set_problema(t("faltaClaveArchivo").into()));
         }
-        self.importar_leer(Some(Zeroizing::new(clave.into())));
+        let clave = Zeroizing::new(String::from(clave));
+        let keepass = self
+            .importando
+            .borrow()
+            .as_ref()
+            .and_then(|i| i.keepass.clone());
+        let Some(datos) = keepass else {
+            return self.importar_leer(Some(clave));
+        };
+        self.con_sesion(
+            |s| async move { s.importar_keepass(datos, &clave).await },
+            |app, r| {
+                app.recargar();
+                app.importado(r, 0);
+            },
+        );
+    }
+
+    fn importado(&self, r: nucleo::Importado, omitidas: usize) {
+        let archivo = self.importando.take().map(|i| i.ruta.display().to_string());
+        let mut l = vec![con("nImportadas", r.entradas)];
+        if omitidas > 0 {
+            l.push(con("nOmitidas", omitidas));
+        }
+        if r.faltan > 0 {
+            l.push(con("importadasFaltan", r.faltan));
+        }
+        let archivo = archivo.unwrap_or_default();
+        l.push(t("importDeleteFileTip").replace("$FILENAME$", &archivo));
+        self.resultado("importSuccess", r.faltan == 0, l);
     }
 
     fn importar_leer(&self, clave: Option<Zeroizing<String>>) {
@@ -363,10 +426,7 @@ impl App {
             return self.problema(&Fallo::NoExiste);
         }
         let i = self.importando.borrow();
-        let Some((lista, ruta)) = i
-            .as_ref()
-            .and_then(|i| Some((i.lista.clone()?, i.ruta.clone())))
-        else {
+        let Some(lista) = i.as_ref().and_then(|i| i.lista.clone()) else {
             return;
         };
         drop(i);
@@ -378,19 +438,7 @@ impl App {
             // Aunque falle puede haber cambiado algo.
             app.recargar();
             match r {
-                Ok(r) => {
-                    app.importando.take();
-                    let mut l = vec![con("nImportadas", r.entradas)];
-                    if omitidas > 0 {
-                        l.push(con("nOmitidas", omitidas));
-                    }
-                    if r.faltan > 0 {
-                        l.push(con("importadasFaltan", r.faltan));
-                    }
-                    let archivo = ruta.display().to_string();
-                    l.push(t("importDeleteFileTip").replace("$FILENAME$", &archivo));
-                    app.resultado("importSuccess", r.faltan == 0, l);
-                }
+                Ok(r) => app.importado(r, omitidas),
                 Err(f) => {
                     app.importando.take();
                     app.fallo_copias("importError", &f);

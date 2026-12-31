@@ -263,6 +263,9 @@ pub async fn mandar_enlace(canal: &str, enlace: &str) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
+pub(crate) use pruebas::{Mesa as MesaDePrueba, comprobar};
+
+#[cfg(test)]
 mod pruebas {
     use std::sync::{Mutex as Cerrojo, atomic::Ordering::SeqCst};
 
@@ -444,6 +447,3 @@ mod pruebas {
         });
     }
 }
-
-#[cfg(test)]
-pub(crate) use pruebas::{Mesa as MesaDePrueba, comprobar};

@@ -355,7 +355,7 @@ fn con_otros_programas() {
     m.quieto(50);
     m.foto("duo");
     m.app.llega_enlace(enlace);
-    assert_eq!(m.e().get_ocupado(), false);
+    assert!(!m.e().get_ocupado());
     m.app.duo.set(Some(false));
     m.app.llega_enlace("bitwarden://otra-cosa?code=1&state=2");
     assert_eq!(m.app.duo.get(), Some(false));

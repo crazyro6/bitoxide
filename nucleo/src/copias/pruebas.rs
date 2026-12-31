@@ -518,3 +518,56 @@ fn el_rechazo_dice_que_entrada_es() {
     );
     assert_eq!(motivos(r#"{"message":"otra cosa"}"#, &nombres), "otra cosa");
 }
+
+#[test]
+fn otros_gestores() {
+    let i = leer(
+        "\"Group\",\"Title\",\"Username\",\"Password\",\"URL\",\"Notes\",\"TOTP\",\"Icon\"\n\
+         \"Root/Casa/Luz\",\"Compañía\",\"ana\",\"x\",\"https://luz.test\",\"nota\",\"ABC\",\"0\"\n\
+         \"Root\",\"Suelta\",\"ana\",\"y\",\"\",\"\",\"\",\"0\"\n",
+        Origen::KeePassXc,
+    );
+    assert_eq!(i.carpetas, ["Casa/Luz", "Casa"]);
+    assert_eq!(i.relacion, [(0, 0)]);
+    assert_eq!(
+        datos(&i.entradas[0]),
+        ["Compañía", "ana", "x", "https://luz.test", "nota"]
+    );
+    let i = leer(
+        "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n\
+         Web,https://a.test,ana,x,otpauth://totp/a?secret=ABC,true,true,casa;luz,nota\n",
+        Origen::OnePassword,
+    );
+    let e = &i.entradas[0];
+    assert!(e.favorite && e.archived_date.is_some());
+    assert_eq!(
+        e.fields.as_ref().unwrap()[0].value.as_deref(),
+        Some("casa;luz")
+    );
+    let totp = e.login.as_ref().unwrap().totp.as_deref();
+    assert_eq!(totp, Some("otpauth://totp/a?secret=ABC"));
+    let i = leer(
+        "username,username2,username3,title,password,note,url,category,otpSecret\n\
+         ana,ana2,,Web,x,nota,https://a.test,Trabajo,ABC\n",
+        Origen::Dashlane,
+    );
+    let e = &i.entradas[0];
+    assert_eq!(i.carpetas, ["Trabajo"]);
+    assert_eq!(e.login.as_ref().unwrap().totp.as_deref(), Some("ABC"));
+    assert_eq!(e.fields.as_ref().unwrap()[0].value.as_deref(), Some("ana2"));
+    let i = leer(
+        "type,name,url,email,username,password,note,totp,createTime,modifyTime,vault\n\
+         login,Web,\"https://a.test,https://b.test\",a@a.test,,x,nota,,1,1,Personal\n\
+         note,Nota,,,,,hola,,1,1,Personal\n\
+         creditCard,Tarjeta,,,,,{},,1,1,Personal\n",
+        Origen::ProtonPass,
+    );
+    let l = i.entradas[0].login.as_ref().unwrap();
+    assert_eq!(l.username.as_deref(), Some("a@a.test"));
+    assert_eq!(l.uris.as_ref().unwrap().len(), 2);
+    assert_eq!(i.entradas[1].r#type, CipherType::SecureNote);
+    assert_eq!(i.omitidas.len(), 1);
+    // Con tarjetas dentro no se toma por uno de Chrome.
+    let nord = "name,url,username,password,note,cardholdername,cardnumber\na,,b,c,,,1";
+    assert_eq!(malo(programas::leer(nord)), ArchivoMalo::Desconocido);
+}

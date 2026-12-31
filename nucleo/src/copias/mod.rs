@@ -9,7 +9,7 @@ mod programas;
 mod pruebas;
 
 pub use exportar::{Exportacion, Formato, Fuera, guardar_archivo};
-pub use importar::{Importacion, Importado, Lectura, Origen, leer_texto};
+pub use importar::{Importacion, Importado, Lectura, Origen, es_de_keepass, leer_texto};
 
 /// Una entrada del archivo que no se va a importar, y por que.
 #[derive(Clone, Debug, PartialEq, Eq)]

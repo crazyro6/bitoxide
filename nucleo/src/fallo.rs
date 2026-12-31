@@ -16,6 +16,12 @@ pub enum Fallo {
     /// Demasiados PIN malos: ya no se admite y hay que cerrar la sesion.
     #[error("demasiados intentos con el PIN")]
     PinAgotado,
+    /// El servicio de alias de correo no admite la clave.
+    #[error("la clave del servicio de alias no vale")]
+    ClaveAlias,
+    /// La clave SSH esta protegida con una contrasena que no se ha dado.
+    #[error("la clave SSH tiene contrasena")]
+    LlaveConClave,
     /// La persona ha dicho que no, o Windows no la ha reconocido.
     #[error("Windows no ha confirmado quien eres")]
     Cancelado,

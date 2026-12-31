@@ -2146,3 +2146,175 @@ fn ssh_de_windows_usa_nuestras_claves() {
         atendiendo.abort();
     });
 }
+
+#[test]
+#[ignore = "necesita el servidor local"]
+fn keepass_alias_y_copia_con_adjuntos() {
+    use keepass::{Database, DatabaseKey, db::fields};
+    use std::io::Read;
+
+    en_motor(async {
+        let (d, c) = (Datos::nueva(), registrar(true).await);
+        let s = entrar(&d.abrir(), &local(), &c).await;
+        s.crear(nueva("ya estaba", login("x"))).await.unwrap();
+
+        let mut db = Database::new();
+        {
+            let mut raiz = db.root_mut();
+            let mut grupo = raiz.add_group();
+            grupo.name = "Casa".into();
+            let mut e = grupo.add_entry();
+            e.set_unprotected(fields::TITLE, "Compañía");
+            e.set_unprotected(fields::USERNAME, "ana");
+            e.set_protected(fields::PASSWORD, "s3creta");
+        }
+        let mut datos = Vec::new();
+        db.save(&mut datos, DatabaseKey::new().with_password("abre"))
+            .unwrap();
+        if let Some(sitio) = std::env::var_os("GUARDAR_KDBX") {
+            std::fs::write(sitio, &datos).unwrap();
+        }
+        assert!(es_de_keepass(&datos) && !es_de_keepass(b"PK"));
+        falla!(
+            s.importar_keepass(datos.clone().into(), "otra").await,
+            Fallo::Archivo(ArchivoMalo::Clave)
+        );
+        let cortado = datos[..datos.len() / 2].to_vec();
+        falla!(
+            s.importar_keepass(cortado.into(), "abre").await,
+            Fallo::Archivo(_)
+        );
+        assert_eq!(s.entradas().await.unwrap().entradas.len(), 1);
+        let r = s.importar_keepass(datos.into(), "abre").await.unwrap();
+        assert_eq!((r.entradas, r.faltan), (1, 0));
+        let todas = s.entradas().await.unwrap().entradas;
+        let e = &todas
+            .iter()
+            .find(|e| e.vista.name == "Compañía")
+            .unwrap()
+            .vista;
+        let l = e.login.as_ref().unwrap();
+        assert_eq!(l.password.as_deref(), Some("s3creta"));
+        assert_eq!(s.carpetas().await.unwrap()[0].vista.name, "Casa");
+
+        // La copia con adjuntos lleva todo, tambien un nombre raro.
+        let id = e.id.unwrap();
+        s.adjuntar(id, "foto ñ.png", b"\x89PNG datos")
+            .await
+            .unwrap();
+        s.adjuntar(id, "nota.txt", b"hola").await.unwrap();
+        let (hecha, zip) = s.exportar_con_adjuntos().await.unwrap();
+        assert_eq!((hecha.entradas, hecha.fuera.con_adjuntos), (2, 0));
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&*zip)).unwrap();
+        let mut abrir = |n: &str| {
+            let mut b = Vec::new();
+            zip.by_name(n).unwrap().read_to_end(&mut b).unwrap();
+            b
+        };
+        assert_eq!(
+            abrir(&format!("attachments/{id}/foto ñ.png")),
+            b"\x89PNG datos"
+        );
+        assert_eq!(abrir(&format!("attachments/{id}/nota.txt")), b"hola");
+        let json = String::from_utf8(abrir("data.json")).unwrap();
+        assert_eq!(leer(&s, &json, None).await.entradas(), 2);
+
+        // Los datos del alias se guardan cifrados y no se ven bloqueada.
+        assert!(s.alias().await.unwrap() == Alias::default());
+        let a = Alias {
+            servicio: ServicioAlias::SimpleLogin,
+            clave: String::from("clave-del-alias").into(),
+            dominio: String::new(),
+            direccion: "https://alias.test".into(),
+        };
+        s.recordar_alias(&a).await.unwrap();
+        assert!(s.alias().await.unwrap() == a);
+        assert!(!format!("{a:?}").contains("clave-del-alias"));
+        s.bloquear().await;
+        falla!(s.alias().await, Fallo::Bloqueada);
+        falla!(
+            s.importar_keepass(vec![].into(), "").await,
+            Fallo::Bloqueada
+        );
+    });
+}
+
+/// Contra un servicio de mentira: que llega lo que tiene que llegar.
+#[test]
+#[ignore = "necesita el servidor local"]
+fn alias_de_correo() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    en_motor(async {
+        let (d, c) = (Datos::nueva(), registrar(true).await);
+        let s = entrar(&d.abrir(), &local(), &c).await;
+        for (estado, sale) in [("201 Created", true), ("401 No", false)] {
+            let oido = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let direccion = format!("http://{}/", oido.local_addr().unwrap());
+            let servicio = tokio::spawn(async move {
+                let (mut c, _) = oido.accept().await.unwrap();
+                let mut b = vec![0; 8192];
+                let n = c.read(&mut b).await.unwrap();
+                let cuerpo = r#"{"alias":"nuevo@alias.test"}"#;
+                let r = format!(
+                    "HTTP/1.1 {estado}\r\nContent-Type: application/json\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n{cuerpo}",
+                    cuerpo.len()
+                );
+                c.write_all(r.as_bytes()).await.unwrap();
+                String::from_utf8_lossy(&b[..n]).to_lowercase()
+            });
+            let a = Alias {
+                servicio: ServicioAlias::SimpleLogin,
+                clave: String::from("la-clave").into(),
+                direccion,
+                ..Default::default()
+            };
+            let r = s.generar_usuario(RecetaUsuario::Alias(a)).await;
+            let pedido = servicio.await.unwrap();
+            assert!(
+                pedido.starts_with("post /api/alias/random/new "),
+                "{pedido}"
+            );
+            assert!(pedido.contains("la-clave"));
+            if sale {
+                assert_eq!(r.unwrap(), "nuevo@alias.test");
+            } else {
+                falla!(r, Fallo::ClaveAlias);
+            }
+        }
+    });
+}
+
+#[test]
+fn cada_servicio_de_alias_y_la_clave_ssh_con_contrasena() {
+    for servicio in [
+        ServicioAlias::AddyIo,
+        ServicioAlias::DuckDuckGo,
+        ServicioAlias::Fastmail,
+        ServicioAlias::Firefox,
+        ServicioAlias::ForwardEmail,
+        ServicioAlias::SimpleLogin,
+    ] {
+        let a = Alias {
+            servicio,
+            ..Default::default()
+        };
+        // Que el SDK entienda la peticion.
+        crate::utiles::peticion_de_alias(&a).unwrap();
+    }
+    let d = Datos::nueva();
+    std::fs::create_dir_all(&d.0).unwrap();
+    let ruta = d.0.join("clave").to_string_lossy().into_owned();
+    let mut o = std::process::Command::new(r"C:\Windows\System32\OpenSSH\ssh-keygen.exe");
+    o.args(["-q", "-t", "ed25519", "-N", "abre", "-f", &ruta]);
+    assert!(o.status().unwrap().success());
+    let texto = std::fs::read_to_string(&ruta).unwrap();
+    falla!(leer_llave_ssh(&texto, None), Fallo::LlaveConClave);
+    falla!(
+        leer_llave_ssh(&texto, Some("otra".into())),
+        Fallo::Archivo(ArchivoMalo::Clave)
+    );
+    let k = leer_llave_ssh(&texto, Some("abre".into())).unwrap();
+    let publica = std::fs::read_to_string(format!("{ruta}.pub")).unwrap();
+    assert!(publica.starts_with(k.public_key.trim()));
+}

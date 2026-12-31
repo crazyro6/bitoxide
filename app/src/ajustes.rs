@@ -33,6 +33,8 @@ pub struct Ajustes {
     pub ssh: bool,
     /// 0 no, y despues el puesto del atajo que escribe el usuario y la contrasena.
     pub autoescritura: i32,
+    /// Mirar al abrir si hay una version nueva.
+    pub actualizaciones: bool,
     /// En tantos por ciento.
     pub zoom: u32,
     /// Direccion del ultimo servidor propio.
@@ -139,6 +141,7 @@ impl Default for Ajustes {
             capturas: true,
             ssh: false,
             autoescritura: 0,
+            actualizaciones: true,
             zoom: 100,
             direccion: String::new(),
             donde: 0,

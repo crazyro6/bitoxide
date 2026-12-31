@@ -14,6 +14,8 @@ component Caja inherits Rectangle {
     // Lo de debajo no recibe clics.
     TouchArea { }
     init => { if (!root.con-texto) { foco.focus(); } }
+    // El tabulador da la vuelta dentro del dialogo, sin llegar a lo que hay detras.
+    antes := FocusScope { width: 0px; height: 0px; changed has-focus => { if (self.has-focus) { ultimo.focus(); } } }
     foco := FocusScope {
         focus-on-click: false;
         key-pressed(e) => {
@@ -39,7 +41,9 @@ component Caja inherits Rectangle {
                 }
             }
         }
+        ultimo := FocusScope { width: 0px; height: 0px; }
     }
+    despues := FocusScope { width: 0px; height: 0px; changed has-focus => { if (self.has-focus) { foco.focus(); } } }
 }
 
 export component DialogoPregunta inherits Caja {
@@ -185,11 +189,20 @@ export component DialogoGenerador inherits Caja {
     } }
     if Estado.generar-que == 2: Tarjeta { VerticalLayout {
         padding: 14px; spacing: 10px;
-        ComboBox { model: [Textos.t("randomWord"), Textos.t("plusAddressedEmail"), Textos.t("catchallEmail")]; current-index <=> Estado.usuario-tipo; accessible-label: Textos.t("usernameType"); selected => { root.otra(); } }
+        ComboBox { model: [Textos.t("randomWord"), Textos.t("plusAddressedEmail"), Textos.t("catchallEmail"), Textos.t("forwardedEmail")]; current-index <=> Estado.usuario-tipo; accessible-label: Textos.t("usernameType"); selected => { root.otra(); } }
         if Estado.usuario-tipo == 0: CheckBox { text: Textos.t("capitalize"); checked <=> Estado.usuario-mayuscula; toggled => { root.otra(); } }
         if Estado.usuario-tipo == 0: CheckBox { text: Textos.t("includeNumber"); checked <=> Estado.usuario-numero; toggled => { root.otra(); } }
         if Estado.usuario-tipo == 1: LineEdit { text <=> Estado.usuario-correo; accessible-label: Textos.t("emailAddress"); placeholder-text: Textos.t("emailAddress"); edited => { root.otra(); } }
         if Estado.usuario-tipo == 2: LineEdit { text <=> Estado.usuario-dominio; accessible-label: Textos.t("domainName"); placeholder-text: "example.com"; edited => { root.otra(); } }
+        if Estado.usuario-tipo == 3: VerticalLayout {
+            spacing: 10px;
+            Text { text: Textos.t("aliasExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
+            ComboBox { model: ["Addy.io", "DuckDuckGo", "Fastmail", "Firefox Relay", "Forward Email", "SimpleLogin"]; current-index <=> Estado.alias-servicio; accessible-label: Textos.t("aliasServicio"); }
+            LineEdit { input-type: InputType.password; text <=> Estado.alias-clave; accessible-label: Textos.t("apiKey"); placeholder-text: Textos.t("apiKey"); }
+            if Estado.alias-servicio == 0 || Estado.alias-servicio == 4: LineEdit { text <=> Estado.alias-dominio; accessible-label: Textos.t("domainName"); placeholder-text: Textos.t("domainName"); }
+            if Estado.alias-servicio == 0 || Estado.alias-servicio == 5: LineEdit { text <=> Estado.alias-direccion; accessible-label: Textos.t("selfHostBaseUrl"); placeholder-text: Estado.alias-servicio == 0 ? "https://app.addy.io" : "https://app.simplelogin.io"; }
+            Boton { texto: Textos.t("aliasCrear"); activo: !Estado.ocupado; clicked => { Acciones.alias-crear(); } }
+        }
     } }
     HorizontalLayout {
         spacing: 8px;
@@ -245,6 +258,7 @@ export component DialogoAjustes inherits Caja {
             CheckBox { text: Textos.t("segundoPlano"); checked <=> Estado.ajuste-segundo-plano; toggled => { Acciones.guardar-ajustes(); } }
             CheckBox { text: Textos.t("openAtLogin"); checked <=> Estado.ajuste-inicio; toggled => { Acciones.cambiar-inicio(); } }
             CheckBox { text: Textos.t("allowScreenshots"); checked <=> Estado.ajuste-capturas; toggled => { Acciones.guardar-ajustes(); } }
+            if Estado.actualizable: CheckBox { text: Textos.t("actualizarAjuste"); checked <=> Estado.ajuste-actualizaciones; toggled => { Acciones.guardar-ajustes(); } }
             Rectangle { height: 1px; background: Tema.borde; }
             Opcion { texto: Textos.t("autoescritura"); ComboBox { width: 200px; model: [Textos.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> Estado.ajuste-autoescritura; accessible-label: Textos.t("autoescritura"); selected => { Acciones.guardar-ajustes(); } } }
             Text { text: Textos.t("autoescrituraExplica"); color: Tema.suave; font-size: 12px; wrap: word-wrap; }
@@ -289,6 +303,21 @@ export component DialogoPin inherits Caja {
     }
 }
 
+export component DialogoClaveLlave inherits Caja {
+    con-texto: true;
+    titulo: Textos.t("typeSshKey");
+    Text { text: Textos.t("enterSshKeyPasswordDesc"); color: Tema.texto; wrap: word-wrap; }
+    clave := LineEdit { input-type: InputType.password; accessible-label: Textos.t("enterSshKeyPassword"); placeholder-text: Textos.t("enterSshKeyPassword"); accepted => { Acciones.llave-con-clave(self.text); } }
+    init => { clave.focus(); }
+    Problema { texto: Estado.problema; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Boton { texto: Textos.t("cancel"); clicked => { Acciones.cancelar(); } }
+        Boton { texto: Textos.t("ok"); principal: true; clicked => { Acciones.llave-con-clave(clave.text); } }
+    }
+}
+
 export component DialogoHuella inherits Caja {
     titulo: Textos.t("fingerprintPhrase");
     TextInput { text: Estado.huella; read-only: true; single-line: false; wrap: word-wrap; font-family: Tema.mono; font-size: 15px; color: Tema.texto; accessible-role: text; accessible-label: Estado.huella; }
@@ -315,6 +344,13 @@ export component DialogoAcerca inherits Caja {
     titulo: Textos.t("nombreApp");
     Text { text: Textos.t("version") + " " + Estado.version; color: Tema.texto; }
     Text { text: Textos.t("acercaTexto"); color: Tema.suave; wrap: word-wrap; }
+    if Estado.version-nueva != "": Text { text: Estado.version-nueva; color: Tema.texto; font-weight: 600; accessible-role: text; }
+    Problema { texto: Estado.problema; }
+    if Estado.actualizable: HorizontalLayout {
+        alignment: end;
+        if Estado.version-nueva == "": Boton { texto: Textos.t("actualizarBuscar"); clicked => { Acciones.buscar-version(true); } }
+        if Estado.version-nueva != "": Boton { texto: Textos.t("actualizarPoner"); principal: true; activo: !Estado.ocupado; clicked => { Acciones.actualizar(); } }
+    }
 }
 
 export component DialogoExportar inherits Caja {
@@ -323,10 +359,10 @@ export component DialogoExportar inherits Caja {
     property <bool> con-clave: Estado.exportar-formato == 0 && Estado.exportar-tipo == 0;
     function seguir() { Acciones.exportar(con-clave ? clave.text : "", con-clave ? otra.text : ""); }
     Etiqueta { text: Textos.t("fileFormat"); }
-    ComboBox { model: [Textos.t("formatoCifrado"), Textos.t("formatoJson"), Textos.t("formatoCsv")]; current-index <=> Estado.exportar-formato; accessible-label: Textos.t("fileFormat"); selected => { Estado.problema = ""; } }
+    ComboBox { model: [Textos.t("formatoCifrado"), Textos.t("formatoJson"), Textos.t("formatoCsv"), Textos.t("formatoZip")]; current-index <=> Estado.exportar-formato; accessible-label: Textos.t("fileFormat"); selected => { Estado.problema = ""; } }
     if Estado.exportar-formato == 0: Etiqueta { text: Textos.t("exportTypeHeading"); }
     if Estado.exportar-formato == 0: ComboBox { model: [Textos.t("passwordProtected"), Textos.t("soloEstaCuenta")]; current-index <=> Estado.exportar-tipo; accessible-label: Textos.t("exportTypeHeading"); selected => { Estado.problema = ""; } }
-    Text { text: Estado.exportar-formato == 1 ? Textos.t("exportarJson") : Estado.exportar-formato == 2 ? Textos.t("exportarCsv") : Estado.exportar-tipo == 0 ? Textos.t("exportarConClave") : Textos.t("exportarDeLaCuenta"); color: Estado.exportar-formato == 0 ? Tema.suave : Tema.peligro; wrap: word-wrap; accessible-role: text; }
+    Text { text: Estado.exportar-formato == 1 ? Textos.t("exportarJson") : Estado.exportar-formato == 2 ? Textos.t("exportarCsv") : Estado.exportar-formato == 3 ? Textos.t("exportarZip") : Estado.exportar-tipo == 0 ? Textos.t("exportarConClave") : Textos.t("exportarDeLaCuenta"); color: Estado.exportar-formato == 0 ? Tema.suave : Tema.peligro; wrap: word-wrap; accessible-role: text; }
     VerticalLayout {
         visible: root.con-clave;
         height: root.con-clave ? self.preferred-height : 0px;

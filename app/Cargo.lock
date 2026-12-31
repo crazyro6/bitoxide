@@ -282,6 +282,7 @@ dependencies = [
  "slint-build",
  "tokio",
  "uuid",
+ "windows",
  "windows-sys 0.61.2",
  "zeroize",
 ]
@@ -668,7 +669,7 @@ dependencies = [
  "rustls-webpki",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "url",
  "uuid",
@@ -729,7 +730,7 @@ dependencies = [
  "serde",
  "serde_bytes",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "uuid",
@@ -748,7 +749,7 @@ dependencies = [
  "bitwarden-uuid",
  "serde",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "uuid",
 ]
 
@@ -785,7 +786,7 @@ dependencies = [
  "serde_json",
  "serde_qs",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "url",
  "uuid",
@@ -830,7 +831,7 @@ dependencies = [
  "serde_bytes",
  "serde_repr",
  "subtle",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "typenum",
@@ -878,7 +879,7 @@ dependencies = [
  "sha2",
  "sha3",
  "subtle",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "xaes-256-gcm",
  "zeroize",
 ]
@@ -896,7 +897,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-sync",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
 ]
 
@@ -916,7 +917,7 @@ dependencies = [
  "bitwarden-vault",
  "serde",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "uuid",
 ]
 
@@ -929,7 +930,7 @@ dependencies = [
  "data-encoding",
  "data-encoding-macro",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -973,7 +974,7 @@ dependencies = [
  "pkcs8",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "url",
  "uuid",
  "zeroize",
@@ -1019,7 +1020,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "uuid",
 ]
@@ -1040,7 +1041,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1074,7 +1075,7 @@ dependencies = [
  "serde",
  "serde_json",
  "subtle",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "url",
  "uuid",
  "zeroize",
@@ -1097,7 +1098,7 @@ dependencies = [
  "serde_bytes",
  "serde_json",
  "snow",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "uuid",
@@ -1149,7 +1150,7 @@ dependencies = [
  "bitwarden-ffi",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1163,7 +1164,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-organizations",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "uuid",
 ]
 
@@ -1181,7 +1182,7 @@ dependencies = [
  "bitwarden-organization-crypto",
  "bitwarden-organizations",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "uuid",
 ]
@@ -1200,7 +1201,7 @@ dependencies = [
  "serde",
  "serde_json",
  "subtle",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "uuid",
  "zeroize",
 ]
@@ -1218,7 +1219,7 @@ dependencies = [
  "bitwarden-organizations",
  "bitwarden-state",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
 ]
 
@@ -1231,7 +1232,7 @@ dependencies = [
  "bitwarden-core",
  "bitwarden-error",
  "bitwarden-ffi",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1250,7 +1251,7 @@ dependencies = [
  "http",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "uuid",
 ]
@@ -1305,7 +1306,7 @@ dependencies = [
  "bitwarden-user-crypto-management",
  "bitwarden-vault",
  "reqwest-middleware",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
 ]
 
@@ -1326,7 +1327,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "uuid",
 ]
@@ -1341,7 +1342,7 @@ dependencies = [
  "bitwarden-ffi",
  "rand",
  "snow",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "uuid",
 ]
 
@@ -1370,7 +1371,7 @@ dependencies = [
  "serde_bytes",
  "serde_json",
  "serde_repr",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
  "uuid",
  "zeroize",
@@ -1398,7 +1399,7 @@ dependencies = [
  "reqwest",
  "reqwest-middleware",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
 ]
@@ -1422,7 +1423,7 @@ dependencies = [
  "serde",
  "ssh-cipher",
  "ssh-key",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1439,7 +1440,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "tsify",
@@ -1466,7 +1467,7 @@ dependencies = [
  "bitwarden-state",
  "chrono",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
 ]
@@ -1479,7 +1480,7 @@ dependencies = [
  "bitwarden-error",
  "bitwarden-ffi",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1496,7 +1497,7 @@ dependencies = [
  "bitwarden-ffi",
  "bitwarden-state",
  "serde",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tracing",
 ]
 
@@ -1520,7 +1521,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_bytes",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "uuid",
@@ -1576,7 +1577,7 @@ dependencies = [
  "serde_repr",
  "serde_with",
  "subtle",
- "thiserror 1.0.69",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1975,7 +1976,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.48.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4938,6 +4939,7 @@ dependencies = [
  "bitwarden-crypto-sync-handler",
  "bitwarden-encoding",
  "bitwarden-generators",
+ "bitwarden-importers",
  "bitwarden-ipc",
  "bitwarden-organizations",
  "bitwarden-pm",
@@ -4968,6 +4970,7 @@ dependencies = [
  "windows-future",
  "windows-sys 0.61.2",
  "zeroize",
+ "zip",
 ]
 
 [[package]]
@@ -8130,6 +8133,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54ec2755506471f54baf5e4bb5499d8e510cc1caf271270e778a736bd2d7336c"
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9509,6 +9518,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.12",
+]
+
+[[package]]
+name = "zip"
+version = "8.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
+dependencies = [
+ "crc32fast",
+ "indexmap 2.15.0",
+ "memchr",
+ "typed-path",
 ]
 
 [[package]]

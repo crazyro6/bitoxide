@@ -2896,6 +2896,7 @@ dependencies = [
  "bitwarden-crypto-sync-handler",
  "bitwarden-encoding",
  "bitwarden-generators",
+ "bitwarden-importers",
  "bitwarden-ipc",
  "bitwarden-organizations",
  "bitwarden-pm",
@@ -2908,6 +2909,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "http",
+ "keepass",
  "p256",
  "reqwest",
  "reqwest-middleware",
@@ -2928,6 +2930,7 @@ dependencies = [
  "windows-future",
  "windows-sys 0.61.2",
  "zeroize",
+ "zip",
 ]
 
 [[package]]
@@ -4657,6 +4660,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54ec2755506471f54baf5e4bb5499d8e510cc1caf271270e778a736bd2d7336c"
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5244,6 +5253,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.12",
+]
+
+[[package]]
+name = "zip"
+version = "8.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
+dependencies = [
+ "crc32fast",
+ "indexmap 2.15.0",
+ "memchr",
+ "typed-path",
 ]
 
 [[package]]

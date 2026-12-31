@@ -12,6 +12,7 @@ use bitwarden_api_api::models::{ImportCiphersRequestModel, Int32Int32KeyValuePai
 use bitwarden_api_base::AuthRequired;
 use bitwarden_core::key_management::SymmetricKeySlotId;
 use bitwarden_crypto::{Decryptable, EncString, Kdf, KeyDecryptable, PinKey};
+use bitwarden_importers::{ImportError, ImportOptions};
 use bitwarden_pm::PasswordManagerClient;
 use bitwarden_vault::{Cipher, CipherId, CipherType, CipherView, Folder, FolderId, FolderView};
 use chrono::Utc;
@@ -34,6 +35,10 @@ pub enum Origen {
     Firefox,
     Safari,
     LastPass,
+    OnePassword,
+    Dashlane,
+    KeePassXc,
+    ProtonPass,
 }
 
 /// Lo que se importaria. Todavia no se ha tocado la cuenta.
@@ -151,7 +156,66 @@ pub fn leer_texto(datos: &[u8]) -> Resultado<Zeroizing<String>> {
         .ok_or(malo(Codificacion))
 }
 
+/// Como empiezan los archivos `.kdbx`.
+pub fn es_de_keepass(datos: &[u8]) -> bool {
+    datos.starts_with(&[0x03, 0xD9, 0xA2, 0x9A])
+}
+
 impl Sesion {
+    /// Mete en la cuenta un archivo de KeePass. Lo abre y lo manda el SDK, todo en una peticion.
+    pub async fn importar_keepass(
+        &self,
+        datos: Zeroizing<Vec<u8>>,
+        clave: &str,
+    ) -> Resultado<Importado> {
+        self.exigir_abierta()?;
+        let _turno = self.turno.lock().await;
+        self.sincronizar_con_turno(true).await?;
+        let antes = self.ids().await?;
+        let opciones = ImportOptions {
+            organization_id: None,
+            target_folder: None,
+            target_collection: None,
+            restricted_types: vec![],
+        };
+        // shortcut: sin archivo de llave (`.key`); anadirlo si alguien lo usa.
+        let r = self
+            .pm
+            .importers()
+            .import_kdbx(datos.to_vec(), Some(clave.to_owned()), None, opciones)
+            .await;
+        let r = r.map_err(|e| match e {
+            ImportError::KdbxWrongCredentials => malo(Clave),
+            ImportError::KdbxInvalidFormat | ImportError::KdbxCorruptOrUnsupported => malo(Danado),
+            ImportError::KdbxFileTooLarge => malo(ArchivoMalo::Grande),
+            e => Fallo::de(e),
+        });
+        if matches!(
+            r,
+            Err(Fallo::Archivo(_) | Fallo::Rechazado(_) | Fallo::SesionCaducada)
+        ) {
+            return r.map(|_| Importado {
+                entradas: 0,
+                faltan: 0,
+            });
+        }
+        // Como en `importar`: cuenta lo que ha quedado de verdad.
+        let nuevas = match (&r, self.sincronizar_con_turno(true).await) {
+            (_, Ok(_)) => self.ids().await?.difference(&antes).count(),
+            (Ok(_), Err(f)) => return Err(f),
+            (Err(_), Err(_)) => return Err(Fallo::Incierto),
+        };
+        let entradas = match r {
+            Ok(r) => r.ciphers.iter().map(|c| c.count as usize).sum(),
+            Err(f) if nuevas == 0 => return Err(f),
+            Err(_) => nuevas,
+        };
+        Ok(Importado {
+            entradas,
+            faltan: entradas.saturating_sub(nuevas),
+        })
+    }
+
     /// Mira que hay en un archivo. No cambia nada.
     pub async fn leer_importacion(&self, texto: &str, clave: Option<&str>) -> Resultado<Lectura> {
         self.exigir_abierta()?;

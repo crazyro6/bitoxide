@@ -77,6 +77,8 @@ pub struct App {
     pub pregunta: RefCell<Option<Pregunta>>,
     /// Lo que se hara cuando se confirme la contrasena maestra.
     pub tras_clave: RefCell<Option<Pregunta>>,
+    /// Una clave SSH pegada a la que le falta la contrasena.
+    pub llave_por_abrir: RefCell<Option<zeroize::Zeroizing<String>>>,
     pub carpeta_editada: Cell<Option<FolderId>>,
     pub generador_para: RefCell<String>,
     pub ultima_generada: RefCell<Option<slint::SharedString>>,
@@ -106,9 +108,13 @@ pub struct App {
     pub agente: RefCell<Option<AbortHandle>>,
     /// El atajo que tiene Windows ahora, como en los ajustes.
     pub autoescritura: Cell<i32>,
+    /// La version nueva que se ha encontrado.
+    pub novedad: RefCell<Option<nucleo::Novedad>>,
+    /// Al salir, abrir la version que se acaba de poner.
+    pub volver_a_empezar: Cell<bool>,
     reloj: Timer,
     aviso: Timer,
-    vaciar: Timer,
+    pub vaciar: Timer,
 }
 
 thread_local! {
@@ -172,6 +178,7 @@ impl App {
             visibles: RefCell::default(),
             pregunta: RefCell::default(),
             tras_clave: RefCell::default(),
+            llave_por_abrir: RefCell::default(),
             carpeta_editada: Cell::default(),
             generador_para: RefCell::default(),
             ultima_generada: RefCell::default(),
@@ -191,6 +198,8 @@ impl App {
             capturas: Cell::default(),
             agente: RefCell::default(),
             autoescritura: Cell::default(),
+            novedad: RefCell::default(),
+            volver_a_empezar: Cell::default(),
             reloj: Timer::default(),
             aviso: Timer::default(),
             vaciar: Timer::default(),
@@ -249,6 +258,8 @@ impl App {
             e.set_ajuste_capturas(a.capturas);
             e.set_ajuste_ssh(a.ssh);
             e.set_ajuste_autoescritura(a.autoescritura);
+            e.set_ajuste_actualizaciones(a.actualizaciones);
+            e.set_actualizable(crate::instalar::se_puede_actualizar());
             e.set_ajuste_inicio(!self.en_pruebas() && sistema::empieza_con_windows());
             e.set_encima(a.encima);
             e.set_donde(a.donde.clamp(0, 2));
@@ -520,15 +531,37 @@ impl App {
         });
     }
 
-    pub fn copiar(&self, texto: &str) {
+    /// Se ha pulsado Ctrl+C sobre un texto a la vista. Lo copia Slint, que no sabe vaciarlo despues.
+    pub fn copiado_a_mano(&self) {
+        let antes = self.portapapeles.borrow().leer();
+        let yo = self.yo.clone();
+        Timer::single_shot(Duration::from_millis(100), move || {
+            let Some(app) = yo.upgrade() else { return };
+            let ahora = app.portapapeles.borrow().leer();
+            if let Some(texto) = ahora.filter(|a| Some(a) != antes.as_ref()) {
+                app.al_portapapeles(&texto);
+            }
+        });
+    }
+
+    /// Lo copia y deja puesto cuando se vacia. Devuelve si ha podido.
+    fn al_portapapeles(&self, texto: &str) -> bool {
         let r = self.portapapeles.borrow_mut().copiar(texto);
         if let Err(e) = r {
-            return self.avisar(&format!("{} {e}", t("falloPortapapeles")));
+            self.avisar(&format!("{} {e}", t("falloPortapapeles")));
+            return false;
         }
         let segundos = self.ajustes.borrow().segundos();
         match segundos {
             Some(s) => self.vaciar_en(Duration::from_secs(s)),
             None => self.vaciar.stop(),
+        }
+        true
+    }
+
+    pub fn copiar(&self, texto: &str) {
+        if !self.al_portapapeles(texto) {
+            return;
         }
         self.avisar(&t("copiado"));
         if self.ajustes.borrow().minimizar_al_copiar {
@@ -663,6 +696,9 @@ impl App {
             on_quitar => quitar(seccion, puesto),
             on_llave_nueva => llave_nueva(),
             on_llave_pegada => llave_pegada(),
+            on_llave_con_clave => llave_con_clave(clave),
+            on_alias_crear => alias_crear(),
+            on_copiado_a_mano => copiado_a_mano(),
             on_a_la_papelera => a_la_papelera(),
             on_restaurar => restaurar(),
             on_borrar => borrar(),
@@ -684,6 +720,8 @@ impl App {
             on_borrar_generadas => borrar_generadas(),
             on_copiar_texto => copiar_texto(texto),
             on_ver_ajustes => ver_ajustes(),
+            on_buscar_version => buscar_version(a_mano),
+            on_actualizar => actualizar(),
             on_guardar_ajustes => cambiar_ajustes(),
             on_cambiar_inicio => cambiar_inicio(),
             on_ver_huella => ver_huella(),
