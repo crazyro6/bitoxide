@@ -2,7 +2,7 @@
 
 Fecha: 30-12-2026. Referencia: Bitwarden Desktop 2026.12.0 y `sdk-internal` de ese mismo día.
 Nombre del proyecto: **Bitoxide**. No puede usar el nombre ni el logo de Bitwarden como propios.
-Repositorio: https://github.com/crazyro6/rustwarden.git (se le cambiará el nombre). Mensajes de commit en inglés. Nada de secretos ni datos personales en los commits, porque más adelante será público.
+Repositorio: https://github.com/crazyro6/bitoxide.git. Mensajes de commit en inglés. Nada de secretos ni datos personales en los commits, porque más adelante será público.
 
 ## 1. Objetivo
 

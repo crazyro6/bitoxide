@@ -13,9 +13,9 @@ mod en_windows;
 pub use en_windows::*;
 
 /// Donde se publican las versiones.
-const SITIO: &str = "https://github.com/crazyro6/rustwarden/releases/latest/download/";
+const SITIO: &str = "https://github.com/crazyro6/bitoxide/releases/latest/download/";
 #[cfg(unix)]
-const PAGINA: &str = "https://github.com/crazyro6/rustwarden/releases/latest";
+const PAGINA: &str = "https://github.com/crazyro6/bitoxide/releases/latest";
 /// Clave publica de quien firma las versiones. Mientras este vacia, no se buscan.
 const FIRMA: &str = include_str!("../firma.pub");
 

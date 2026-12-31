@@ -40,7 +40,7 @@ Priority: optional
 Installed-Size: $(du -sk "$deb/usr" | cut -f1)
 Depends: libc6 (>= $glibc), libgcc-s1, libfontconfig1, libudev1, libdbus-1-3, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libwayland-client0, xdg-utils
 Recommends: polkitd | policykit-1, gnome-keyring | kwalletmanager | keepassxc, xdg-desktop-portal
-Homepage: https://github.com/crazyro6/rustwarden
+Homepage: https://github.com/crazyro6/bitoxide
 Description: Unofficial desktop client for Bitwarden
  Password manager for Bitwarden and compatible servers, written in Rust.
  Not affiliated with Bitwarden, Inc.
