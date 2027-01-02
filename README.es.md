@@ -97,7 +97,7 @@ Necesita un llavero, que GNOME, KDE y casi todos los escritorios ya traen. En GN
 
 - **`bitoxide-macos.zip`** sirve para los chips de Apple y de Intel. Descomprímelo y mueve Bitoxide a *Aplicaciones*. No está firmado con una cuenta de desarrollador de Apple, así que macOS lo bloquea la primera vez: abre *Ajustes del Sistema > Privacidad y seguridad* y elige *Abrir igualmente*. Al actualizarlo, macOS puede volver a pedir permiso para usar su llavero.
 
-Si aún no hay ninguna versión publicada, puedes [compilarlo tú](#compilar).
+Los archivos están en [Releases](https://github.com/crazyro6/bitoxide/releases). También puedes [compilarlo tú](#compilar).
 
 ## La primera vez en bitwarden.com
 

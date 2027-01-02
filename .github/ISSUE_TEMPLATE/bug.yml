@@ -1,5 +1,6 @@
 name: Problem / Problema
 description: Something does not work / Algo no funciona
+labels: [bug]
 body:
   - type: markdown
     attributes:

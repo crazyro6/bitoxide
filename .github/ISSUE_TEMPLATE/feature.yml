@@ -1,0 +1,19 @@
+name: Idea / Propuesta
+description: Something you would like Bitoxide to do / Algo que te gustaría que hiciera
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [known limits](https://github.com/crazyro6/bitoxide/blob/main/docs/design.md) first, it may already be listed.
+        Mira antes los límites conocidos, puede que ya esté apuntado.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and cannot today? / ¿Qué quieres hacer y hoy no puedes?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work? / ¿Cómo debería funcionar?

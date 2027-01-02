@@ -97,7 +97,7 @@ It needs a keyring, which GNOME, KDE and most desktops already have. On GNOME th
 
 - **`bitoxide-macos.zip`** works on Apple and Intel chips. Unzip it and move Bitoxide to *Applications*. It is not signed by an Apple developer account, so the first time macOS blocks it: open *System Settings > Privacy & Security* and choose *Open Anyway*. After an update, macOS may ask again for permission to use its keychain entry.
 
-If there is no release yet, you can [build it yourself](#build).
+The files are in [Releases](https://github.com/crazyro6/bitoxide/releases). You can also [build it yourself](#build).
 
 ## First sign-in on bitwarden.com
 
