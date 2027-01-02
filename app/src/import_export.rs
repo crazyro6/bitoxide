@@ -1,6 +1,6 @@
 //! Exporting the vault to a file and importing those of other programs.
 
-use std::{path::PathBuf, rc::Rc, sync::Arc};
+use std::{io::Read, path::PathBuf, rc::Rc, sync::Arc};
 
 use bitoxide_core::{
     CoreError, CoreResult, Format, Import, LeftOut, Origin, Reading, Reason,
@@ -17,6 +17,8 @@ use crate::{
 
 /// A password file does not come anywhere near this.
 const MAX: u64 = 100 * 1024 * 1024;
+/// A ZIP brings the attachments too.
+const MAX_ARCHIVE: u64 = 2 * 1024 * 1024 * 1024;
 
 const ITEM_TYPES: [(CipherType, &str); 8] = [
     (CipherType::Login, "typeLogin"),
@@ -28,6 +30,13 @@ const ITEM_TYPES: [(CipherType, &str); 8] = [
     (CipherType::DriversLicense, "typeDriversLicense"),
     (CipherType::Passport, "typePassport"),
 ];
+
+/// What was in the chosen file.
+enum Opened {
+    Text(Zeroizing<String>),
+    KeePass(Zeroizing<Vec<u8>>),
+    List(Import),
+}
 
 /// The file being imported.
 pub struct Importing {
@@ -53,6 +62,7 @@ fn reason(m: &Reason) -> String {
         Reason::SshKeyPair => t("importSkipReasonSshKeyParse"),
         Reason::Unreadable => t("reasonUnreadable"),
         Reason::Detail(d) => format!("{} ({d})", t("reasonValue")),
+        Reason::Attachment => t("reasonAttachment"),
         Reason::Line(l) => with("reasonLine", *l),
     }
 }
@@ -68,6 +78,7 @@ fn whose(o: Origin) -> String {
         Origin::Dashlane => "Dashlane".into(),
         Origin::KeePassXc => "KeePassXC".into(),
         Origin::ProtonPass => "Proton Pass".into(),
+        Origin::NordPass => "NordPass".into(),
     }
 }
 
@@ -279,17 +290,30 @@ impl App {
                 let source = path.clone();
                 let read = async move {
                     let bad = |e: std::io::Error| CoreError::Other(e.into());
-                    if std::fs::metadata(&source).map_err(bad)?.len() > MAX {
+                    let size = std::fs::metadata(&source).map_err(bad)?.len();
+                    let mut file = std::fs::File::open(&source).map_err(bad)?;
+                    let mut start = [0; 4];
+                    let _ = file.read_exact(&mut start);
+                    let archive = bitoxide_core::is_archive(&start);
+                    if size > if archive { MAX_ARCHIVE } else { MAX } {
                         return Err(CoreError::BadFile(bitoxide_core::BadFile::Unknown));
                     }
                     let data = Zeroizing::new(std::fs::read(&source).map_err(bad)?);
-                    if bitoxide_core::is_keepass(&data) {
-                        return Ok((Zeroizing::default(), Some(data)));
+                    if archive {
+                        return Ok(Opened::List(bitoxide_core::read_archive(&data)?));
                     }
-                    Ok((bitoxide_core::read_text(&data)?, None))
+                    if bitoxide_core::is_keepass(&data) {
+                        return Ok(Opened::KeePass(data));
+                    }
+                    Ok(Opened::Text(bitoxide_core::read_text(&data)?))
                 };
                 app.job(read, |app, r| match r {
-                    Ok((text, keepass)) => {
+                    Ok(opened) => {
+                        let (text, list, keepass) = match opened {
+                            Opened::Text(t) => (t, None, None),
+                            Opened::List(l) => (Zeroizing::default(), Some(l), None),
+                            Opened::KeePass(d) => (Zeroizing::default(), None, Some(d)),
+                        };
                         let from_keepass = keepass.is_some();
                         let name = path.file_name().unwrap_or_default().to_string_lossy();
                         app.view(|e| e.set_import_file(name.as_ref().into()));
@@ -305,7 +329,13 @@ impl App {
                                 e.set_import_step(1);
                             });
                         }
-                        app.import_read(None);
+                        match list {
+                            Some(l) => {
+                                app.view(|e| e.set_busy(false));
+                                app.import_summary(l);
+                            }
+                            None => app.import_read(None),
+                        }
                     }
                     Err(f) => app.import_failed(&f),
                 });
@@ -350,9 +380,16 @@ impl App {
         if r.missing > 0 {
             l.push(with("importedMissing", r.missing));
         }
+        if r.attachments > 0 {
+            l.push(with("nAttachments", r.attachments));
+        }
+        if !r.lost.is_empty() {
+            l.push(t("attachmentsLost"));
+            l.extend(r.lost.iter().map(|n| format!("•  {n}")));
+        }
         let file = file.unwrap_or_default();
         l.push(t("importDeleteFileTip").replace("$FILENAME$", &file));
-        self.outcome("importSuccess", r.missing == 0, l);
+        self.outcome("importSuccess", r.missing == 0 && r.lost.is_empty(), l);
     }
 
     fn import_read(&self, password: Option<Zeroizing<String>>) {
@@ -371,6 +408,10 @@ impl App {
     }
 
     fn import_summary(&self, l: Import) {
+        let attachments = l.attachments();
+        // On bitwarden.com attachments are a paid feature. The items go in all the same.
+        let without = attachments > 0 && !self.view(|e| e.get_premium());
+        let l = if without { l.without_attachments() } else { l };
         let mut summary = vec![format!(
             "{} · {} · {}",
             whose(l.origin),
@@ -382,6 +423,12 @@ impl App {
             .map(|(item_type, n)| (l.of_type(*item_type), n));
         let item_types = item_types.filter(|(n, _)| *n > 0);
         summary.extend(item_types.map(|(n, c)| format!("•  {}: {n}", t(c))));
+        if attachments > 0 {
+            summary.push(format!("•  {}: {attachments}", t("attachments")));
+        }
+        if without {
+            summary.push(t("importWithoutAttachments"));
+        }
         let skipped = l.skipped.iter();
         let skipped = skipped.map(|o| match &o.reason {
             m @ Reason::Line(_) => reason(m),

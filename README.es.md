@@ -62,7 +62,7 @@ Lo que cambia de un sistema a otro:
 - Desbloqueo con la contraseña maestra, un PIN o el sistema (Windows Hello, Touch ID o polkit).
 
 **Importar y exportar**
-- Importa de Bitwarden, Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane y Proton Pass (CSV).
+- Importa de Bitwarden (también un ZIP con adjuntos), Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (`.1pux` con sus archivos, o CSV), NordPass, Dashlane y Proton Pass (CSV).
 - Exporta a JSON, CSV, JSON cifrado o ZIP con adjuntos.
 
 **En tu equipo**
@@ -165,7 +165,7 @@ Tus datos están en `%LOCALAPPDATA%\Bitoxide` en Windows, `~/.local/share/Bitoxi
 
 - No abre cuentas de empresa sin contraseña maestra (dispositivos de confianza o Key Connector).
 - No se puede entrar con una llave de acceso, igual que en la app de escritorio oficial. Tampoco sirve de proveedor de llaves de acceso de Windows, que exige un certificado de pago.
-- No importa el `.1pux` de 1Password, NordPass ni los programas menos comunes. Las copias ZIP de Bitwarden se exportan, pero no se importan.
+- No importa de los programas menos comunes.
 - Faltan el árabe, el persa y el hebreo, porque la ventana aún no se puede colocar de derecha a izquierda.
 - Cerca de un tercio de los textos solo está en español e inglés. En los demás idiomas salen en inglés.
 - En Linux y macOS las llaves de seguridad funcionan sin su PIN, y las que solo admiten el antiguo U2F no funcionan.

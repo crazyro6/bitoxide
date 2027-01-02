@@ -19,7 +19,7 @@ use chrono::Utc;
 use serde_json::Value;
 use zeroize::Zeroizing;
 
-use super::{Reason, Skipped, item_json, other_managers};
+use super::{Reason, Skipped, archive::Loose, item_json, other_managers};
 use crate::{
     CoreError, CoreResult,
     error::BadFile::{self, Damaged, Encoding, Encryption, OtherAccount, Password, Unknown},
@@ -39,6 +39,7 @@ pub enum Origin {
     Dashlane,
     KeePassXc,
     ProtonPass,
+    NordPass,
 }
 
 /// What would be imported. The account has not been touched yet.
@@ -49,6 +50,7 @@ pub struct Import {
     pub(super) folders: Vec<String>,
     /// Item and folder, by position.
     pub(super) relation: Vec<(usize, usize)>,
+    pub(super) attachments: Vec<Loose>,
     pub skipped: Vec<Skipped>,
 }
 
@@ -58,11 +60,14 @@ pub enum Reading {
     PasswordNeeded,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Imported {
     pub items: usize,
     /// Those the server accepted but do not appear afterwards.
     pub missing: usize,
+    pub attachments: usize,
+    /// The item and the name of each one that could not be uploaded.
+    pub lost: Vec<String>,
 }
 
 const fn bad(m: BadFile) -> CoreError {
@@ -76,6 +81,7 @@ impl Import {
             items: vec![],
             folders: vec![],
             relation: vec![],
+            attachments: vec![],
             skipped: vec![],
         }
     }
@@ -86,6 +92,16 @@ impl Import {
 
     pub fn folders(&self) -> usize {
         self.folders.len()
+    }
+
+    pub fn attachments(&self) -> usize {
+        self.attachments.len()
+    }
+
+    /// For accounts that cannot have them.
+    pub fn without_attachments(mut self) -> Self {
+        self.attachments.clear();
+        self
     }
 
     pub fn of_type(&self, item_type: CipherType) -> usize {
@@ -188,10 +204,7 @@ impl Session {
             r,
             Err(CoreError::BadFile(_) | CoreError::Rejected(_) | CoreError::SessionExpired)
         ) {
-            return r.map(|_| Imported {
-                items: 0,
-                missing: 0,
-            });
+            return r.map(|_| Imported::default());
         }
         // As in `import`: what really ended up there is what counts.
         let added = match (&r, self.sync_with_turn(true).await) {
@@ -207,6 +220,7 @@ impl Session {
         Ok(Imported {
             items,
             missing: items.saturating_sub(added),
+            ..Imported::default()
         })
     }
 
@@ -225,21 +239,63 @@ impl Session {
             };
             let plain = decrypt(text, password)?;
             let doc = serde_json::from_str(&plain).map_err(|_| bad(Damaged))?;
-            return read_plain(&doc).map(Reading::Ready);
+            return read_plain(&doc).map(|r| Reading::Ready(r.0));
         }
         if yes("encrypted") {
             return read_account_encrypted(&self.pm, &doc)
                 .await
                 .map(Reading::Ready);
         }
-        read_plain(&doc).map(Reading::Ready)
+        read_plain(&doc).map(|r| Reading::Ready(r.0))
     }
 
-    /// Puts the items in the account. All of them go in or none does: it is a single request.
+    /// Puts the items in the account. All of them go in or none does: it is a single request. Their
+    /// attachments go afterwards, one by one, and those that fail are named.
     ///
     /// With `destination`, what has no folder goes to that one and the file's folders end up inside
     /// it.
-    pub async fn import(&self, i: Import, destination: Option<FolderId>) -> CoreResult<Imported> {
+    pub async fn import(
+        &self,
+        mut i: Import,
+        destination: Option<FolderId>,
+    ) -> CoreResult<Imported> {
+        let attachments = std::mem::take(&mut i.attachments);
+        let owners: HashMap<usize, CipherView> = attachments
+            .iter()
+            .filter_map(|a| Some((a.item, i.items.get(a.item)?.clone())))
+            .collect();
+        let (mut r, new) = self.import_items(i, destination).await?;
+        if attachments.is_empty() {
+            return Ok(r);
+        }
+        let mut views = Vec::new();
+        for id in new {
+            // One that cannot be read cannot be recognised either.
+            views.extend(self.item(id).await.ok().map(|e| e.view));
+        }
+        let places = recognise(&owners, &views);
+        for a in attachments {
+            let sent = match places.get(&a.item) {
+                Some(id) => self.attach(*id, &a.name, &a.data).await,
+                None => Err(CoreError::NotFound),
+            };
+            match sent {
+                Ok(()) => r.attachments += 1,
+                Err(_) => {
+                    let owner = owners.get(&a.item).map_or("--", |v| v.name.as_str());
+                    r.lost.push(format!("{owner}: {}", a.name));
+                }
+            }
+        }
+        Ok(r)
+    }
+
+    /// And the items that are new.
+    async fn import_items(
+        &self,
+        i: Import,
+        destination: Option<FolderId>,
+    ) -> CoreResult<(Imported, Vec<CipherId>)> {
         self.require_open()?;
         let _turn = self.turn.lock().await;
         self.sync_with_turn(true).await?;
@@ -301,25 +357,29 @@ impl Session {
             }
         };
         let r = self.send_import(&request, &names).await;
-        if matches!(r, Err(CoreError::Rejected(_) | CoreError::SessionExpired)) {
-            return r.map(|()| Imported {
-                items: 0,
-                missing: 0,
-            });
+        if let Err(CoreError::Rejected(_) | CoreError::SessionExpired) = r {
+            return Err(r.unwrap_err());
         }
         // What really ended up there is checked, also if the connection was cut halfway.
         let synced = self.sync_with_turn(true).await;
         let added = match (&r, synced) {
-            (_, Ok(_)) => self.ids().await?.difference(&before).count(),
+            (_, Ok(_)) => {
+                let now = self.ids().await?;
+                now.difference(&before).copied().collect::<Vec<_>>()
+            }
             (Ok(()), Err(f)) => return Err(f),
             (Err(_), Err(_)) => return Err(CoreError::Uncertain),
         };
         match r {
-            Err(f) if added == 0 => Err(f),
-            _ => Ok(Imported {
-                items: names.len(),
-                missing: names.len().saturating_sub(added),
-            }),
+            Err(f) if added.is_empty() => Err(f),
+            _ => Ok((
+                Imported {
+                    items: names.len(),
+                    missing: names.len().saturating_sub(added.len()),
+                    ..Imported::default()
+                },
+                added,
+            )),
         }
     }
 
@@ -358,6 +418,44 @@ impl Session {
             _ => Err(anyhow::anyhow!("the server answers {state}").into()),
         }
     }
+}
+
+/// The server does not say which item is which: they are recognised by what they contain. Two
+/// identical ones are interchangeable.
+fn recognise(owners: &HashMap<usize, CipherView>, new: &[CipherView]) -> HashMap<usize, CipherId> {
+    let content = |v: &CipherView| {
+        let mut v = item_json::to_json(v);
+        for changes in [
+            "id",
+            "folderId",
+            "creationDate",
+            "revisionDate",
+            "archivedDate",
+            "passwordHistory",
+        ] {
+            v[changes] = Value::Null;
+        }
+        v
+    };
+    let mut free: Vec<(&CipherView, Value)> = new.iter().map(|v| (v, content(v))).collect();
+    let mut places = HashMap::new();
+    let mut positions: Vec<_> = owners.iter().collect();
+    positions.sort_by_key(|o| *o.0);
+    for (position, owner) in positions {
+        let whole = content(owner);
+        let same = free.iter().position(|(_, c)| *c == whole);
+        // If the server tidied something up, the name is enough when there is only one.
+        let same = same.or_else(|| {
+            let called = |v: &CipherView| v.name == owner.name && v.r#type == owner.r#type;
+            let mut with_name = free.iter().enumerate().filter(|(_, f)| called(f.0));
+            let first = with_name.next()?.0;
+            with_name.next().is_none().then_some(first)
+        });
+        if let Some(n) = same {
+            places.extend(free.swap_remove(n).0.id.map(|id| (*position, id)));
+        }
+    }
+    places
 }
 
 /// The server names the item it dislikes by its position. Here the name is added.
@@ -480,16 +578,22 @@ fn its_folder(v: &Value, by_id: &HashMap<String, usize>) -> Option<usize> {
     by_id.get(id).copied()
 }
 
-pub(super) fn read_plain(doc: &Value) -> CoreResult<Import> {
+/// And where each item of the file ended up, by its identifier there.
+pub(super) fn read_plain(doc: &Value) -> CoreResult<(Import, HashMap<String, usize>)> {
     if !doc["items"].is_array() {
         return Err(bad(Unknown));
     }
     let mut i = Import::new(Origin::Bitwarden);
     let by_id = folders(&mut i, doc, |n| Some(n.to_owned()));
+    let mut places = HashMap::new();
     for v in list(doc, "items") {
+        let place = i.items.len();
         i.put(item_json::from_json(&v), &name(&v), its_folder(&v, &by_id));
+        if let Some(id) = v["id"].as_str().filter(|_| i.items.len() > place) {
+            places.insert(id.to_owned(), place);
+        }
     }
-    Ok(i)
+    Ok((i, places))
 }
 
 pub(super) async fn read_account_encrypted(

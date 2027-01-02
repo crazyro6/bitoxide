@@ -55,8 +55,8 @@ pub use hello::TestHello;
 pub use hello::{Hello, SystemHello};
 pub use icons::site_of;
 pub use import_export::{
-    Export, Format, Import, Imported, LeftOut, Origin, Reading, Reason, Skipped, is_keepass,
-    read_text, save_file,
+    Export, Format, Import, Imported, LeftOut, Origin, Reading, Reason, Skipped, is_archive,
+    is_keepass, read_archive, read_text, save_file,
 };
 pub use items::{ItemList, VaultFolder, VaultItem};
 pub use login::{AccessRequest, LoginRequest, Pending, Step, TwoStepMethod, duo_code};

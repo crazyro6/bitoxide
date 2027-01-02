@@ -62,7 +62,7 @@ What changes from one system to another:
 - Unlock with the master password, a PIN or your system (Windows Hello, Touch ID or polkit).
 
 **Import and export**
-- Import from Bitwarden, Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (CSV), Dashlane and Proton Pass (CSV).
+- Import from Bitwarden (also a ZIP with attachments), Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari, LastPass, KeePass, KeePassXC, 1Password (`.1pux` with its files, or CSV), NordPass, Dashlane and Proton Pass (CSV).
 - Export as JSON, CSV, encrypted JSON, or a ZIP with attachments.
 
 **On your computer**
@@ -165,7 +165,7 @@ Your data is in `%LOCALAPPDATA%\Bitoxide` on Windows, `~/.local/share/Bitoxide` 
 
 - Company accounts without a master password (trusted devices or Key Connector) cannot be opened.
 - Signing in with a passkey is not available, as in the official desktop app. Neither is acting as a Windows passkey provider, which needs a paid certificate.
-- 1Password `.1pux`, NordPass and the less common importers are missing. Bitwarden ZIP backups can be exported but not imported.
+- The less common importers are missing.
 - Arabic, Persian and Hebrew are missing, because the window cannot be laid out right to left yet.
 - About a third of the texts are only in English and Spanish. Other languages show those in English.
 - On Linux and macOS, security keys work without their PIN. Keys that only support the old U2F standard do not work there.

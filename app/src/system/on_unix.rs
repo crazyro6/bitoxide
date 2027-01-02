@@ -166,7 +166,10 @@ pub fn choose_here(what: &super::Choose) -> Option<PathBuf> {
     let d = rfd::FileDialog::new();
     match what {
         Choose::Open => d
-            .add_filter("JSON, CSV", &["json", "csv"])
+            .add_filter(
+                "JSON, CSV, ZIP, 1PUX, KDBX",
+                &["json", "csv", "zip", "1pux", "kdbx"],
+            )
             .add_filter("*", &["*"])
             .pick_file(),
         Choose::Any => d.pick_file(),

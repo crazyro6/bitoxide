@@ -32,7 +32,7 @@ thiserror = "2"
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 uuid = { version = "1", features = ["serde", "v4"] }
-zip = { version = "8", default-features = false }
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 zeroize = { version = "1", features = ["serde"] }
 
 # Official SDK, pinned to an exact version. `bitwarden-license` is never turned on.

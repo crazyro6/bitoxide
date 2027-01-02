@@ -21,5 +21,6 @@ The `official_` steps go in order. `BITOXIDE_OFFICIAL` is the exchange folder; w
 ## Files in `official`
 
 - `account-v1.json` and `account-v2.json`: taken from `libs/importer/src/importers/spec-data/bitwarden-json/account-encrypted-v*.json.ts`, at github.com/bitwarden/clients (GPL-3.0). The account and the private keys they hold are its public examples, nobody's.
+- `onepassword.json`: the examples in `libs/importer/src/importers/spec-data/onepassword-1pux`, at the same place, joined in one file and without what is not read.
 - `openssl-*.json`: made with `encrypt_with_openssl.sh`, without our code.
 - `open_with_openssl.sh export.json password`: opens one of our exports with nothing but OpenSSL.

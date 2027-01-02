@@ -286,6 +286,48 @@ impl TestDesk {
     }
 }
 
+/// A ZIP without compression, written by hand: the app has nothing to make one.
+fn stored_zip(files: &[(&str, &str)]) -> Vec<u8> {
+    let crc = |data: &[u8]| {
+        let mut c = !0u32;
+        for b in data {
+            c ^= u32::from(*b);
+            for _ in 0..8 {
+                c = (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg());
+            }
+        }
+        !c
+    };
+    let (mut all, mut index) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let place = all.len() as u32;
+        let mut common = vec![20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0];
+        common.extend(crc(data.as_bytes()).to_le_bytes());
+        common.extend((data.len() as u32).to_le_bytes());
+        common.extend((data.len() as u32).to_le_bytes());
+        common.extend((name.len() as u16).to_le_bytes());
+        common.extend([0, 0]);
+        all.extend(b"PK\x03\x04");
+        all.extend(&common);
+        all.extend(name.as_bytes());
+        all.extend(data.as_bytes());
+        index.extend(b"PK\x01\x02\x14\0");
+        index.extend(&common);
+        index.extend([0; 10]);
+        index.extend(place.to_le_bytes());
+        index.extend(name.as_bytes());
+    }
+    let place = all.len() as u32;
+    all.extend(&index);
+    all.extend(b"PK\x05\x06\0\0\0\0");
+    let count = (files.len() as u16).to_le_bytes();
+    all.extend([count, count].concat());
+    all.extend((index.len() as u32).to_le_bytes());
+    all.extend(place.to_le_bytes());
+    all.extend([0, 0]);
+    all
+}
+
 /// What the final dialog says.
 fn outcome(m: &TestDesk) -> String {
     let l: Vec<String> = m.e().get_outcome().iter().map(Into::into).collect();
@@ -404,6 +446,49 @@ fn import_export() {
     let text = std::fs::read_to_string(&backup).unwrap();
     assert!(text.contains("passwordProtected") && !text.contains("one.test"));
 
+    // A 1Password file, with one attached: everything is announced first, and it goes in.
+    let doc = r#"{"accounts":[{"vaults":[{"items":[{"categoryUuid":"006",
+        "overview":{"title":"Invoice"},
+        "details":{"documentAttributes":{"fileName":"i.pdf","documentId":"aa"}}}]}]}]}"#;
+    let onepux = file("export.1pux", "");
+    std::fs::write(
+        &onepux,
+        stored_zip(&[("export.data", doc), ("files/aa__i.pdf", "pdf")]),
+    )
+    .unwrap();
+    a.invoke_import_open();
+    m.idle(50);
+    choose(&onepux);
+    assert_eq!((m.e().get_import_step(), m.e().get_import_count()), (2, 1));
+    assert!(m.any("1Password · Items: 1 · Folders: 0") && m.any("•  Attachments: 1"));
+    m.snapshot("import-1pux");
+    m.press("Import");
+    m.wait_for("imported", |m| m.e().get_dialog() == "outcome");
+    let r = outcome(&m);
+    assert!(
+        m.e().get_result_ok() && r.contains("Attachments imported: 1"),
+        "{r}"
+    );
+    m.press("OK");
+    m.wait_for("with its file", |m| {
+        m.e()
+            .get_rows()
+            .iter()
+            .any(|f| f.name == "Invoice" && f.attachments)
+    });
+    let invoice = m
+        .e()
+        .get_rows()
+        .iter()
+        .find(|f| f.name == "Invoice")
+        .unwrap()
+        .id;
+    a.invoke_view(invoice);
+    m.wait_for("opened", |m| m.e().get_panel() == "view");
+    a.invoke_move_to_trash();
+    a.invoke_confirm();
+    m.wait_for("as before", |m| m.names() == ["One", "Two"]);
+
     // It opens with its password. The folder is not repeated.
     a.invoke_import_open();
     m.idle(50);
@@ -443,7 +528,7 @@ fn import_export() {
         m.wait_for("outcome", |m| m.e().get_dialog() == "outcome");
         assert_eq!(m.e().get_result_ok(), ok, "{}", outcome(&m));
         if ok {
-            assert!(outcome(&m).contains("Items in the trash: 1"));
+            assert!(outcome(&m).contains("Items in the trash: 2"));
         }
         m.press("OK");
     }

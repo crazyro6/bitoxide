@@ -1746,7 +1746,7 @@ async fn exports_round_trip(new_encryption: bool) {
         r,
         Imported {
             items: 8,
-            missing: 0
+            ..Imported::default()
         }
     );
     let garbage = s.create(new("to the bin", login("x"))).await.unwrap();
@@ -1922,7 +1922,7 @@ fn import_and_lose_the_reply() {
             r,
             Imported {
                 items: 1,
-                missing: 0
+                ..Imported::default()
             }
         );
         assert_eq!(s.items().await.unwrap().items.len(), 1);
@@ -2190,6 +2190,42 @@ fn keepass_alias_and_export_with_attachments() {
         assert_eq!(open(&format!("attachments/{id}/note.txt")), b"hello");
         let json = String::from_utf8(open("data.json")).unwrap();
         assert_eq!(read(&s, &json, None).await.items(), 2);
+
+        // And it goes into another account with everything. There are two alike, with a file each.
+        let twin = s.create(new("twin", login("x"))).await.unwrap().id.unwrap();
+        let other = s.create(new("twin", login("x"))).await.unwrap().id.unwrap();
+        s.attach(twin, "a.txt", b"a").await.unwrap();
+        s.attach(other, "b.txt", b"b").await.unwrap();
+        let (_, zip) = s.export_with_attachments().await.unwrap();
+        assert!(is_archive(&zip));
+        let (d, c) = (Data::new(), register(false).await);
+        let t = log_in(&d.open(), &local(), &c).await;
+        // One of the same name that was already there is not touched.
+        t.create(new("Company", login("x"))).await.unwrap();
+        let i = read_archive(&zip).unwrap();
+        assert_eq!((i.items(), i.attachments()), (4, 4));
+        let r = t.import(i.clone(), None).await.unwrap();
+        assert_eq!((r.items, r.missing, r.attachments), (4, 0, 4), "{r:?}");
+        assert!(r.lost.is_empty());
+        let mut files = Vec::new();
+        for e in t.items().await.unwrap().items {
+            for a in e.view.attachments.into_iter().flatten() {
+                let id = e.view.id.unwrap();
+                let data = t.download_attachment(id, &a.id.unwrap()).await.unwrap();
+                files.push((e.view.name.clone(), a.file_name.unwrap(), data.to_vec()));
+            }
+        }
+        files.sort();
+        let expected = [
+            ("Company", "note.txt", &b"hello"[..]),
+            ("Company", "photo ñ.png", b"\x89PNG data"),
+            ("twin", "a.txt", b"a"),
+            ("twin", "b.txt", b"b"),
+        ];
+        let expected = expected.map(|(a, b, c)| (a.to_owned(), b.to_owned(), c.to_vec()));
+        assert_eq!(files, expected);
+        let r = t.import(i.without_attachments(), None).await.unwrap();
+        assert_eq!((r.items, r.attachments, r.lost.len()), (4, 0, 0));
 
         // The alias details are stored encrypted and cannot be seen while locked.
         assert!(s.alias().await.unwrap() == Alias::default());

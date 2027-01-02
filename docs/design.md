@@ -58,6 +58,7 @@ Every change has to keep these:
 - **Local files** are locked with DPAPI on Windows and with a key from the system keyring on Linux and macOS.
 - **Memory:** no other program of the same user can read this one's. On Linux, that is why the file dialog is opened by another copy without secrets.
 - **Browser extension:** it asks for the key every time, and only gets it after the system unlock.
+- **Importing a ZIP** (Bitwarden's, or 1Password's `.1pux`) never unpacks it to disk, and what it may take up once decompressed has a limit. The items go in first, in one request, and then the attachments one by one. The server does not say which new item is which, so each is recognised by its content. The ones that fail are named.
 - **SSH agent:** by default it asks every time. If it is told to remember, the yes is for one program, one key and one kind of thing, and it is forgotten on locking. What another computer asks for through `ssh -A` always asks, even with "never", because it arrives in the name of the local `ssh`.
 - **Single sign-on** comes back through `http://localhost`, one of the two ways the official app uses.
 - **Installer and portable version** are the same program: it installs itself when its name contains `setup`, and it is portable when there is a `data` folder next to it.
@@ -99,8 +100,8 @@ With 1,000 items on a local server: unlocking takes about 80 ms, decrypting them
 | Acting as a Windows passkey provider | Windows requires a package signed with a trusted, paid certificate |
 | Arabic, Persian and Hebrew | Slint cannot lay out the window from right to left |
 | Our own texts in other languages | About a third of the texts are ours, and only in English and Spanish (`app/locales/en.json` and `es.json`). The rest come from the official app |
-| 1Password `.1pux`, NordPass and the less common importers | Not written. NordPass files are rejected so as not to lose the cards. Proton Pass cards and identities are left out, with a warning |
-| KeePass key files, and importing a ZIP with attachments | Not written |
+| The less common importers | Not written. Proton Pass cards and identities are left out, with a warning |
+| KeePass key files | Not written |
 | Editing a Send that shares a whole item | It can be copied and deleted, not changed |
 | Importing, exporting or administering an organization's vault | Done on the web |
 | Autotype on Linux and macOS | The official app does not have it either |

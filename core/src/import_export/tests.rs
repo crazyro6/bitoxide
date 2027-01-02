@@ -1,5 +1,5 @@
 //! Without a server. The files in `tests/official` were not made by this program: `account-*` are
-//! those of the official app's tests and `openssl-*` come from `encrypt_with_openssl.sh`.
+//! those of the official app's tests, `onepassword` joins its examples of a `.1pux` and `openssl-*` come from `encrypt_with_openssl.sh`.
 
 use bitwarden_core::key_management::crypto::InitUserCryptoRequest;
 use bitwarden_crypto::Kdf;
@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::{
     Import, Origin, Reason,
+    archive::{is_archive, read_archive},
     export::{encrypt, to_csv},
     import::{decrypt, read_account_encrypted, read_plain, reasons},
     item_json, other_managers, read_text,
@@ -128,7 +129,7 @@ fn a_bit_of_everything() -> Vec<CipherView> {
             k.insert("keyFingerprint".into(), fingerprint);
         }
     }
-    let i = read_plain(&doc).unwrap();
+    let i = read_plain(&doc).unwrap().0;
     assert_eq!(i.skipped, []);
     i.items
 }
@@ -138,7 +139,7 @@ fn json_loses_nothing() {
     let all = a_bit_of_everything();
     assert_eq!(all.len(), 8);
     let doc = json!({ "items": all.iter().map(item_json::to_json).collect::<Vec<_>>() });
-    let read_back = read_plain(&doc).unwrap();
+    let read_back = read_plain(&doc).unwrap().0;
     assert_eq!(read_back.skipped, []);
     for (a, b) in all.iter().zip(&read_back.items) {
         assert_eq!(clean(&item_json::to_json(a)), clean(&item_json::to_json(b)));
@@ -155,7 +156,9 @@ fn opens_a_file_encrypted_with_openssl() {
         assert_eq!(bad(decrypt(&text, "other")), BadFile::Password);
         assert_eq!(bad(decrypt(&text, "")), BadFile::Password);
         let plain = decrypt(&text, "made-up password ñ").unwrap();
-        let i = read_plain(&serde_json::from_str(&plain).unwrap()).unwrap();
+        let i = read_plain(&serde_json::from_str(&plain).unwrap())
+            .unwrap()
+            .0;
         assert_eq!(i.folders, ["Home/Network", "Home"]);
         assert_eq!(i.items[0].name, "Made with OpenSSL");
         let l = i.items[0].login.as_ref().unwrap();
@@ -211,7 +214,7 @@ fn what_is_not_understood_is_reported() {
         { "type": 3, "name": "year as a number", "card": { "expYear": 2030, "other": 1 } },
         { "type": 8, "name": "odd date", "passport": { "surname": "A", "issueDate": "yesterday" } },
     ]});
-    let i = read_plain(&doc).unwrap();
+    let i = read_plain(&doc).unwrap().0;
     let reasons: Vec<_> = i
         .skipped
         .iter()
@@ -243,7 +246,10 @@ fn what_is_not_understood_is_reported() {
         (c.name.as_deref(), c.value.as_deref()),
         (Some("issueDate"), Some("yesterday"))
     );
-    assert_eq!(bad(read_plain(&json!({ "a": 1 }))), BadFile::Unknown);
+    assert_eq!(
+        bad(read_plain(&json!({ "a": 1 })).map(|r| r.0)),
+        BadFile::Unknown
+    );
 }
 
 fn read(text: &str, origin: Origin) -> Import {
@@ -561,7 +567,220 @@ fn other_managers() {
     assert_eq!(l.uris.as_ref().unwrap().len(), 2);
     assert_eq!(i.items[1].r#type, CipherType::SecureNote);
     assert_eq!(i.skipped.len(), 1);
-    // With cards inside it is not taken for one of Chrome's.
+    // With cards inside it is not taken for one of Chrome's, nor for NordPass's without its columns.
     let nord = "name,url,username,password,note,cardholdername,cardnumber\na,,b,c,,,1";
     assert_eq!(bad(other_managers::read(nord)), BadFile::Unknown);
+}
+
+/// A ZIP in memory, compressed.
+fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, data) in files {
+        zip.start_file(*name, options).unwrap();
+        zip.write_all(data).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+/// Every value of the official app's examples ends up somewhere in the item.
+#[test]
+fn onepassword_loses_nothing() {
+    let text = official("onepassword.json");
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    let i = read_archive(&zip_of(&[("export.data", text.as_bytes())])).unwrap();
+    // The examples have a document, but not its file.
+    let skipped: Vec<_> = i.skipped.iter().map(|s| &s.reason).collect();
+    assert_eq!(skipped, [&Reason::Attachment]);
+    let theirs = doc["accounts"][0]["vaults"][0]["items"].as_array().unwrap();
+    assert_eq!(i.items.len(), theirs.len());
+
+    let mut values = 0;
+    for (e, v) in i.items.iter().zip(theirs) {
+        let all = item_json::to_json(e).to_string();
+        let origin = &v["origin"];
+        let is_there = |t: &str| {
+            let t = Value::from(t.trim()).to_string();
+            // The name is split up, and an SSH key changes its format.
+            let parts = t[1..t.len() - 1].split(' ').all(|p| all.contains(p));
+            assert!(parts || t.contains("PRIVATE KEY"), "{origin}: {t} in {all}");
+        };
+        let d = &v["details"];
+        for f in d["loginFields"].as_array().into_iter().flatten() {
+            // A ticked box is kept as a yes.
+            let value = f["value"].as_str().filter(|t| *t != "✓");
+            value.into_iter().for_each(is_there);
+        }
+        d["password"].as_str().into_iter().for_each(is_there);
+        d["notesPlain"].as_str().into_iter().for_each(is_there);
+        let sections = d["sections"].as_array().into_iter().flatten();
+        for f in sections.flat_map(|s| s["fields"].as_array().into_iter().flatten()) {
+            for (kind, value) in f["value"].as_object().unwrap() {
+                values += 1;
+                match value {
+                    // The brand is worked out from the number.
+                    Value::String(_) if kind == "creditCardType" => {}
+                    Value::String(t) => is_there(t),
+                    Value::Object(o) if kind == "sshKey" => {
+                        is_there(o["metadata"]["publicKey"].as_str().unwrap());
+                    }
+                    Value::Object(o) => o.values().filter_map(Value::as_str).for_each(is_there),
+                    Value::Number(n) if kind == "monthYear" => {
+                        is_there(&n.to_string()[..4]);
+                    }
+                    Value::Number(n) => {
+                        let day = chrono::DateTime::from_timestamp(n.as_i64().unwrap(), 0);
+                        is_there(&day.unwrap().date_naive().to_string());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    assert!(values > 150, "{values}");
+}
+
+#[test]
+fn onepassword_puts_each_thing_in_its_place() {
+    let text = official("onepassword.json");
+    let i = read_archive(&zip_of(&[("export.data", text.as_bytes())])).unwrap();
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    let theirs = doc["accounts"][0]["vaults"][0]["items"].as_array().unwrap();
+    let from = |origin: &str| {
+        let n = theirs.iter().position(|v| v["origin"] == origin).unwrap();
+        item_json::to_json(&i.items[n])
+    };
+    let login = from("login-data");
+    assert_eq!(login["type"], 1);
+    assert!(login["login"]["username"].is_string() && login["login"]["totp"].is_string());
+    let card = from("credit-card");
+    assert_eq!(
+        (&card["type"], &card["card"]["brand"]),
+        (&json!(3), &json!("Discover"))
+    );
+    assert_eq!(card["card"]["expYear"].as_str().unwrap().len(), 4);
+    let bank = from("bank-account");
+    assert_eq!(bank["bankAccount"]["accountType"], "checking");
+    assert_eq!(bank["bankAccount"]["bankName"], "Super Credit Union");
+    let passport = from("passport");
+    assert!(passport["passport"]["expirationDate"].is_string());
+    assert!(passport["passport"]["surname"].is_string());
+    let licence = from("drivers-license");
+    assert!(licence["driversLicense"]["licenseNumber"].is_string());
+    let key = from("ssh-key");
+    let key = key["sshKey"]["privateKey"].as_str().unwrap();
+    assert!(key.starts_with("-----BEGIN OPENSSH PRIVATE KEY-----"));
+    assert_eq!(from("ssn")["type"], 4);
+    assert_eq!(from("software-license")["type"], 2);
+}
+
+/// The files go with their item, whatever their place in the ZIP, and the missing ones are named.
+#[test]
+fn archives_bring_their_files() {
+    let file = |id: &str, name: &str| json!({ "fileName": name, "documentId": id });
+    let doc = json!({ "accounts": [{ "vaults": [{ "items": [
+        { "categoryUuid": "114", "overview": { "title": "no key" }, "details": {} },
+        { "categoryUuid": "006", "overview": { "title": "doc" },
+          "details": { "documentAttributes": file("aa", "my invoice.pdf") } },
+        { "categoryUuid": "001", "overview": { "title": "web" }, "details": { "sections": [
+            { "fields": [{ "title": "f", "id": "x", "value": { "file": file("bb", "b.txt") } },
+                         { "title": "g", "id": "y", "value": { "file": file("cc", "gone") } }] },
+        ] } },
+    ] }] }] });
+    let zip = zip_of(&[
+        ("files/bb__b.txt", b"two"),
+        ("export.data", doc.to_string().as_bytes()),
+        ("files/aa__other name.pdf", b"one"),
+        ("files/../../evil__x", b"no"),
+    ]);
+    assert!(is_archive(&zip));
+    let i = read_archive(&zip).unwrap();
+    let files = |i: &Import| -> Vec<(String, String, Vec<u8>)> {
+        let all = i.attachments.iter();
+        all.map(|a| {
+            (
+                i.items[a.item].name.clone(),
+                a.name.clone(),
+                a.data.to_vec(),
+            )
+        })
+        .collect()
+    };
+    let expected = [
+        (
+            "doc".to_owned(),
+            "my invoice.pdf".to_owned(),
+            b"one".to_vec(),
+        ),
+        ("web".to_owned(), "b.txt".to_owned(), b"two".to_vec()),
+    ];
+    assert_eq!(files(&i), expected);
+    let skipped: Vec<_> = i.skipped.iter().map(|s| (&*s.name, &s.reason)).collect();
+    assert_eq!(
+        skipped,
+        [
+            ("no key", &Reason::SshKeyPair),
+            ("web: gone", &Reason::Attachment)
+        ]
+    );
+    assert_eq!(i.without_attachments().attachments(), 0);
+
+    // Bitwarden's: the folder of each file is its item's identifier.
+    let doc = json!({ "encrypted": false, "folders": [], "items": [
+        { "id": "zz", "type": 99, "name": "from the future" },
+        { "id": "a1", "type": 2, "name": "note" },
+    ] });
+    let zip = zip_of(&[
+        ("data.json", doc.to_string().as_bytes()),
+        ("attachments/a1/ñ.txt", b"1"),
+        ("attachments/zz/lost.txt", b"2"),
+    ]);
+    let i = read_archive(&zip).unwrap();
+    assert_eq!(
+        files(&i),
+        [("note".to_owned(), "ñ.txt".to_owned(), b"1".to_vec())]
+    );
+
+    assert_eq!(bad(read_archive(&zip[..40])), BadFile::Damaged);
+    assert_eq!(bad(read_archive(&zip_of(&[("x", b"y")]))), BadFile::Unknown);
+    assert_eq!(
+        bad(read_archive(&zip_of(&[("export.data", b"{")]))),
+        BadFile::Damaged
+    );
+}
+
+#[test]
+fn nordpass_with_all_its_kinds() {
+    let i = read(
+        "name,url,additional_urls,username,password,note,cardholdername,cardnumber,cvc,expirydate,zipcode,folder,full_name,phone_number,email,address1,address2,city,country,state,type,custom_fields\n\
+         Work,,,,,,,,,,,,,,,,,,,,,\n\
+         Web,https://a.test,\"[\"\"https://b.test\"\"]\",ann,x,n,,,,,,Work,,,,,,,,,password,\"[{\"\"label\"\":\"\"PIN\"\",\"\"type\"\":\"\"hidden\"\",\"\"value\"\":\"\"12\"\"}]\"\n\
+         Visa,,,,,,Ann,4024007103939509,123,01 / 22,12345,,,,,,,,,,credit_card,\n\
+         Me,,,,,n,,,,,99,,Ann B C,1,a@a.test,Street,,City,ES,,identity,\n\
+         Secret,,,,,text,,,,,,Work,,,,,,,,,note,\n\
+         Odd,,,,,,,,,,,,,,,,,,,,passkey,\n",
+        Origin::NordPass,
+    );
+    let all: Vec<Value> = i.items.iter().map(item_json::to_json).collect();
+    assert_eq!(all[0]["login"]["uris"].as_array().unwrap().len(), 2);
+    assert_eq!(all[0]["fields"][0]["type"], 1);
+    let card = &all[1]["card"];
+    assert_eq!(
+        (&card["expMonth"], &card["expYear"]),
+        (&json!("1"), &json!("2022"))
+    );
+    assert_eq!(
+        (&card["brand"], &card["code"]),
+        (&json!("Visa"), &json!("123"))
+    );
+    assert_eq!(all[2]["identity"]["lastName"], "C");
+    assert_eq!(
+        (&all[3]["type"], &all[3]["notes"]),
+        (&json!(2), &json!("text"))
+    );
+    assert_eq!((i.folders.len(), i.relation.len()), (1, 2));
+    assert_eq!(i.skipped.len(), 1);
+    assert_eq!(i.skipped[0].name, "Odd");
 }

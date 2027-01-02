@@ -27,6 +27,7 @@ pub(super) fn read(text: &str) -> CoreResult<Import> {
             Origin::Dashlane => dashlane(&mut i, f),
             Origin::KeePassXc => keepassxc(&mut i, f),
             Origin::ProtonPass => protonpass(&mut i, f),
+            Origin::NordPass => nordpass(&mut i, f),
             Origin::LastPass => lastpass(&mut i, f, t.has(&["profilename", "profilelanguage"])),
         }
     }
@@ -58,8 +59,10 @@ fn origin(t: &Table) -> Option<Origin> {
         Some(Origin::Dashlane)
     } else if t.has(&["type", "name", "url", "username", "password", "createtime"]) {
         Some(Origin::ProtonPass)
+    } else if t.has(&["type", "cardnumber", "full_name", "note"]) {
+        Some(Origin::NordPass)
     } else if t.has(&["cardnumber"]) {
-        // NordPass and similar: it includes cards, which would be lost if treated as Chrome's.
+        // Something similar to NordPass: its cards would be lost if treated as Chrome's.
         None
     } else if t.has(&["name"])
         && (is_bitwarden.iter().any(|c| t.has(&[c])) || t.has(&["type", "notes"]))
@@ -99,7 +102,7 @@ fn login(name: Option<String>, f: &Row, websites: Vec<String>) -> CipherView {
     e
 }
 
-fn with_protocol(web: &str) -> String {
+pub(super) fn with_protocol(web: &str) -> String {
     if !web.contains("://") && web.contains('.') {
         format!("http://{web}")
     } else {
@@ -233,6 +236,117 @@ fn protonpass(i: &mut Import, f: &Row) {
     put(i, e, folder);
 }
 
+fn nordpass(i: &mut Import, f: &Row) {
+    let name = f.datum("name");
+    let note = f.datum("note");
+    let item_type = match f.datum("type").as_deref() {
+        Some("password") => CipherType::Login,
+        Some("credit_card") => CipherType::Card,
+        Some("identity") => CipherType::Identity,
+        Some("note") => CipherType::SecureNote,
+        // A line with just the name of a folder.
+        None if note.is_none()
+            && f.first_of(&["username", "password", "cardnumber"])
+                .is_none() =>
+        {
+            return;
+        }
+        _ => {
+            i.skipped.push(Skipped {
+                name: name.unwrap_or_else(|| "--".into()),
+                reason: Reason::ItemType,
+            });
+            return;
+        }
+    };
+    let folder = f.datum("folder").and_then(|c| i.folder(&c));
+    let list = |column: &str| -> Result<Vec<Value>, Reason> {
+        let Some(t) = f.datum(column) else {
+            return Ok(vec![]);
+        };
+        serde_json::from_str(&t).map_err(|_| Reason::Detail(column.to_owned()))
+    };
+    let (more, custom) = match (list("additional_urls"), list("custom_fields")) {
+        (Ok(m), Ok(c)) => (m, c),
+        (Err(r), _) | (_, Err(r)) => {
+            let name = name.unwrap_or_else(|| "--".into());
+            return i.put(Err(r), &name, None);
+        }
+    };
+    let mut e = if item_type == CipherType::Login {
+        let more = more.iter().filter_map(Value::as_str).map(str::to_owned);
+        login(name, f, f.datum("url").into_iter().chain(more).collect())
+    } else {
+        empty(item_type, name)
+    };
+    let text = |v: &Value| match v {
+        Value::String(s) => s.clone(),
+        Value::Null => String::new(),
+        v => v.to_string(),
+    };
+    for c in &custom {
+        let mut new = field(&text(&c["label"]), text(&c["value"]));
+        if c["type"].as_str() == Some("hidden") {
+            new.r#type = bitwarden_vault::FieldType::Hidden;
+        }
+        e.fields.get_or_insert_default().push(new);
+    }
+    match item_type {
+        CipherType::Card => {
+            let number = f.datum("cardnumber");
+            // `01 / 22`, or with the whole year.
+            let expiry = f.datum("expirydate");
+            let parts = expiry.as_deref().and_then(|d| d.split_once('/'));
+            let parts = parts.map(|(m, y)| (m.trim().trim_start_matches('0'), y.trim()));
+            let good = parts.filter(|(m, y)| {
+                let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
+                digits(m) && !m.is_empty() && digits(y) && matches!(y.len(), 2 | 4)
+            });
+            if good.is_none() {
+                with_field(&mut e, "expirydate", expiry.clone());
+            }
+            let year = |y: &str| match y.len() {
+                2 => format!("20{y}"),
+                _ => y.to_owned(),
+            };
+            with_field(&mut e, "zipcode", f.datum("zipcode"));
+            let data = [
+                ("cardholderName", f.datum("cardholdername")),
+                (
+                    "brand",
+                    number.as_deref().and_then(brand).map(str::to_owned),
+                ),
+                ("number", number),
+                ("code", f.datum("cvc")),
+                ("expMonth", good.map(|(m, _)| m.to_owned())),
+                ("expYear", good.map(|(_, y)| year(y))),
+            ];
+            with_data(&mut e, object(data));
+        }
+        CipherType::Identity => {
+            let full = f.datum("full_name").unwrap_or_default();
+            let [first, middle, last] = super::onepassword::split_name(&full);
+            let data = [
+                ("firstName", first),
+                ("middleName", middle),
+                ("lastName", last),
+                ("address1", f.datum("address1")),
+                ("address2", f.datum("address2")),
+                ("city", f.datum("city")),
+                ("state", f.datum("state")),
+                ("postalCode", f.datum("zipcode")),
+                ("country", f.datum("country")),
+                ("email", f.datum("email")),
+                ("phone", f.datum("phone_number")),
+            ];
+            with_data(&mut e, object(data));
+        }
+        _ => {}
+    }
+    e.notes = note;
+    put(i, e, folder);
+}
+
 fn bitwarden(i: &mut Import, f: &Row) {
     // An organization's CSVs carry collections, separated by commas.
     let folder = f.datum("folder").or_else(|| {
@@ -307,7 +421,7 @@ fn object(pairs: impl IntoIterator<Item = (&'static str, Option<String>)>) -> Va
 }
 
 /// Puts in the item the data specific to its type.
-fn with_data(e: &mut CipherView, data: Value) {
+pub(super) fn with_data(e: &mut CipherView, data: Value) {
     let v = Value::Object(Map::from_iter([("x".to_owned(), data.clone())]));
     let keys: Vec<&str> = data
         .as_object()
@@ -327,7 +441,7 @@ fn with_data(e: &mut CipherView, data: Value) {
     }
 }
 
-fn brand(number: &str) -> Option<&'static str> {
+pub(super) fn brand(number: &str) -> Option<&'static str> {
     let n: String = number.chars().filter(char::is_ascii_digit).collect();
     let between = |digits: usize, start: u32, end: u32| {
         let prefix = n.get(..digits).and_then(|p| p.parse::<u32>().ok());

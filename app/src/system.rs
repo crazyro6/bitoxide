@@ -691,7 +691,8 @@ pub fn choose_file(window: isize, what: &Choose) -> Option<std::path::PathBuf> {
     let mut path = vec![0u16; 32 * 1024];
     let (filter, extension, more) = match what {
         Choose::Open => (
-            "*.json;*.csv\0*.json;*.csv\0*.*\0*.*\0".to_owned(),
+            "*.json;*.csv;*.zip;*.1pux;*.kdbx\0*.json;*.csv;*.zip;*.1pux;*.kdbx\0*.*\0*.*\0"
+                .to_owned(),
             "",
             OFN_FILEMUSTEXIST,
         ),
