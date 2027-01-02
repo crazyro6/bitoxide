@@ -69,7 +69,7 @@ export component LoginScreen inherits Frame {
         model: ["bitwarden.com", "bitwarden.eu", Texts.t("ownServer")];
         current-index <=> State.server-choice;
         accessible-label: Texts.t("server");
-        selected => { State.log-in-with = State.server-choice < 2 ? 1 : 0; State.problem = ""; }
+        selected => { State.problem = ""; }
     }
     if !root.official: VerticalLayout {
         spacing: 4px;

@@ -97,6 +97,7 @@ pub fn t(key: &str) -> String {
 pub fn failure(f: &CoreError) -> String {
     match f {
         CoreError::WrongPassword => t("errorPassword"),
+        CoreError::HiddenSettings => t("errorHiddenSettings"),
         CoreError::WrongPin => t("invalidPin"),
         CoreError::PinExhausted => t("tooManyInvalidPinEntryAttemptsLoggingOut"),
         CoreError::AliasKey => t("aliasBadKey"),
@@ -111,6 +112,10 @@ pub fn failure(f: &CoreError) -> String {
         CoreError::NotFound => t("errorNotFound"),
         CoreError::InUse => t("errorInUse"),
         CoreError::Rejected(m) if m.contains("invalid_client") => t("badApiKey").to_owned(),
+        // It is what the server answers to any wrong login, always in English.
+        CoreError::Rejected(m) if m.to_lowercase().contains("password is incorrect") => {
+            t("errorLogin")
+        }
         CoreError::Rejected(m) => format!("{} {m}", t("errorRejected")),
         CoreError::BadFile(m) => match m {
             BadFile::Unknown => t("fileUnknown"),

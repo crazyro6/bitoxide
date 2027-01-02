@@ -44,6 +44,8 @@ Lo que cambia de un sistema a otro:
 **Caja fuerte**
 - Entradas, tarjetas, identidades, notas seguras, claves SSH, cuentas bancarias, carnets de conducir y pasaportes: crear, editar, clonar, archivar, borrar y restaurar.
 - Carpetas, favoritos, campos personalizados, historial de contraseñas y códigos TOTP.
+- Un menú en cada elemento con el botón derecho, para copiar cualquiera de sus datos, abrir su web o cambiarlo sin abrirlo. Se pueden mover, archivar o borrar varios a la vez.
+- Comprueba si una contraseña ha salido en una filtración conocida, cuando se lo pides.
 - Adjuntos, de hasta 500 MB cada uno.
 - Organizaciones y carpetas compartidas, con sus permisos y normas.
 - Sincronización al momento. Si algo ha cambiado en otro equipo mientras lo editabas, Bitoxide avisa y no lo pisa.
@@ -101,12 +103,14 @@ Los archivos están en [Releases](https://github.com/crazyro6/bitoxide/releases)
 
 ## La primera vez en bitwarden.com
 
-Hoy bitwarden.com no acepta el correo y la contraseña desde Bitoxide, porque no reconoce el programa. La primera vez usa tu **clave API personal**:
+Elige el servidor de tu cuenta: **bitwarden.com y bitwarden.eu no comparten cuentas**. Después entra con tu correo y tu contraseña maestra.
 
-1. Abre la [web de Bitwarden](https://vault.bitwarden.com) y ve a *Ajustes > Seguridad > Claves > Ver clave API*.
+Si bitwarden.com los rechaza aunque estén bien, usa tu **clave API personal**. Pasa con las cuentas que usan Argon2id, lo normal en las más nuevas: bitwarden.com no le dice a Bitoxide cómo va cifrada cada cuenta y contesta siempre con los ajustes antiguos. En bitwarden.eu sí lo dice.
+
+1. Abre la caja fuerte web de tu servidor y ve a *Ajustes > Seguridad > Claves > Ver clave API*.
 2. En Bitoxide elige *Entrar con la clave API* y escribe el `client_id`, el `client_secret` y tu contraseña maestra.
 
-Solo se hace una vez por equipo. Los servidores propios aceptan correo y contraseña directamente. Tienen que usar `https`.
+Solo se hace una vez por equipo. Los servidores propios tienen que usar `https`.
 
 ## Usarlo en lugar de la app oficial
 
@@ -140,6 +144,7 @@ En Mac, `Cmd` en lugar de `Ctrl`.
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom |
 | `Ctrl+Mayús+T` | Siempre por encima |
 | `F11` | Pantalla completa |
+| `Ctrl+Shift+M` | Esconder junto al reloj |
 
 ## Seguridad
 
@@ -148,7 +153,7 @@ En Mac, `Cmd` en lugar de `Ctrl`.
 - **En el disco** la caja fuerte sigue cifrada, y además los archivos van cerrados con una clave que solo tiene tu usuario: DPAPI en Windows y el llavero en Linux y macOS. Al cerrar sesión se borran.
 - **En Linux, los programas que abras tú pueden leer el llavero.** Por eso, aunque uses el desbloqueo del sistema, al abrir el programa se pide la contraseña maestra, salvo que lo quites.
 - **Portapapeles:** lo copiado se borra al minuto, salvo que lo cambies, y no entra en el historial del portapapeles, si tu programa de historial respeta esa marca. La excepción es `Ctrl+C` sobre un texto a la vista, que puede llegar al historial un instante.
-- **Sin telemetría.** Se conecta al servidor de tu cuenta, a su servicio de iconos si los tienes puestos, y a un servicio de alias solo cuando lo usas.
+- **Sin telemetría.** Se conecta al servidor de tu cuenta, a su servicio de iconos si los tienes puestos, y a un servicio de alias solo cuando lo usas. Comprobar si una contraseña se ha filtrado pregunta a [Have I Been Pwned](https://haveibeenpwned.com/Passwords) con los cinco primeros caracteres de su resumen: ni la contraseña ni el resumen entero salen de tu equipo.
 - **Se identifica como lo que es** ante el servidor, sin hacerse pasar por la app oficial.
 - **Las actualizaciones** solo se aceptan si son más nuevas y van firmadas con la clave del proyecto. Sin esa clave están apagadas.
 
@@ -159,7 +164,7 @@ Tus datos están en `%LOCALAPPDATA%\Bitoxide` en Windows, `~/.local/share/Bitoxi
 ## Lo que falta
 
 - No abre cuentas de empresa sin contraseña maestra (dispositivos de confianza o Key Connector).
-- No se puede entrar con una llave de acceso. Tampoco sirve de proveedor de llaves de acceso de Windows, que exige un certificado de pago.
+- No se puede entrar con una llave de acceso, igual que en la app de escritorio oficial. Tampoco sirve de proveedor de llaves de acceso de Windows, que exige un certificado de pago.
 - No importa el `.1pux` de 1Password, NordPass ni los programas menos comunes. Las copias ZIP de Bitwarden se exportan, pero no se importan.
 - Faltan el árabe, el persa y el hebreo, porque la ventana aún no se puede colocar de derecha a izquierda.
 - Cerca de un tercio de los textos solo está en español e inglés. En los demás idiomas salen en inglés.

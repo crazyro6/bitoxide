@@ -10,6 +10,29 @@ export struct Row {
     organization: bool,
     has-username: bool,
     has-password: bool,
+    marked: bool,
+}
+
+/// Something that can be copied from an item without opening it.
+export struct CopyChoice { key: string, label: string }
+
+/// The menu of an item in the list: what it is and what can be done to it.
+export struct ItemMenu {
+    id: string,
+    favorite: bool,
+    deleted: bool,
+    archived: bool,
+    /// Its folder and favorite, at least.
+    editable: bool,
+    changeable: bool,
+    clonable: bool,
+    shareable: bool,
+    in-organization: bool,
+    deletable: bool,
+    restorable: bool,
+    /// Empty if it has none that can be opened.
+    website: string,
+    copies: [CopyChoice],
 }
 
 export struct FolderRowView { id: string, name: string, item-count: int, damaged: bool }
@@ -70,7 +93,7 @@ export global State {
     in-out property <int> server-choice;
     in-out property <string> address;
     /// 0 password, 1 API key
-    in-out property <int> log-in-with: 1;
+    in-out property <int> log-in-with;
     in-out property <[string]> methods;
     in-out property <int> method;
     in-out property <bool> method-email;
@@ -100,6 +123,11 @@ export global State {
     in-out property <[bool]> allowed-types;
     in-out property <bool> favorites-only;
     in-out property <[FolderRowView]> folder-list;
+    in-out property <ItemMenu> menu;
+    /// How many are ticked in the list.
+    in-out property <int> marked-count;
+    in-out property <[string]> move-folders;
+    in-out property <int> move-folder;
     in-out property <string> synced;
     in-out property <bool> offline;
     in-out property <int> unknown-items;
@@ -129,6 +157,7 @@ export global State {
     in-out property <int> code-seconds-left;
     in-out property <float> code-fraction;
     in-out property <int> old-password-count;
+    in-out property <bool> card-expired;
     in-out property <[FormSection]> form;
     in-out property <[string]> field-types;
     in-out property <bool> conflict;
@@ -228,6 +257,8 @@ export global State {
     in-out property <bool> setting-updates;
     in-out property <bool> updatable;
     in-out property <string> newer-version;
+    /// 0 nothing, 1 there is one, 2 downloading, 3 waiting to start over
+    in-out property <int> update-stage;
     // Of the visible account
     in-out property <bool> setting-pin;
     in-out property <bool> setting-pin-allowed;
@@ -278,6 +309,7 @@ export global Actions {
     callback replace-official();
     callback find-version(bool);
     callback update();
+    callback update-later();
     callback undo-replacement();
     callback open-browser();
     callback submit-code(string, bool);
@@ -299,10 +331,21 @@ export global Actions {
     callback sync();
     callback copy(string);
     callback copy-from(string, string);
+    callback prepare-menu(string);
+    callback from-menu(string, string);
+    callback open-from(string, string);
+    callback mark(string);
+    callback mark-all();
+    callback unmark-all();
+    callback act-on-marked(string);
+    callback move-marked();
+    /// Empty: the one of the open item.
+    callback check-password(string);
     callback reveal(string);
     callback open(string);
     callback open-website(string);
     callback support();
+    callback open-page(string);
 
     // Edit
     callback new(int);
@@ -387,5 +430,8 @@ export global Actions {
     callback zoom(int);
     callback full-screen();
     callback minimize();
+    callback hide();
+    callback close-window();
+    callback edit-key(string);
     callback close();
 }

@@ -1,4 +1,4 @@
-import { Theme, Texts, Icons, SiteIcons } from "theme.slint";
+import { Theme, Texts, Icons, SiteIcons, Tip } from "theme.slint";
 import { State } from "state.slint";
 
 export component AppIcon inherits Image {
@@ -59,9 +59,11 @@ export component AppButton inherits Clickable {
     in property <bool> primary;
     in property <bool> danger;
     in property <bool> flat;
+    /// For narrow places.
+    in property <bool> compact;
     property <color> ink: primary ? #ffffff : danger ? Theme.danger : Theme.brand;
     label: text;
-    min-height: 36px;
+    min-height: compact ? 30px : 36px;
     vertical-stretch: 0;
     horizontal-stretch: 0;
     opacity: root.enabled ? 1 : 0.5;
@@ -70,8 +72,8 @@ export component AppButton inherits Clickable {
     border-color: ink;
     border-radius: 18px;
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: root.compact ? 8px : 16px;
+        padding-right: root.compact ? 8px : 16px;
         spacing: 8px;
         alignment: center;
         if root.icon.width > 0: VerticalLayout {
@@ -85,6 +87,21 @@ export component AppButton inherits Clickable {
             vertical-alignment: center;
             accessible-role: none;
         }
+    }
+}
+
+export component TickBox inherits Clickable {
+    width: 28px;
+    height: 28px;
+    tickable: true;
+    Rectangle {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: root.ticked ? 0px : 1.5px;
+        border-color: root.hovered ? Theme.brand : Theme.muted;
+        background: root.ticked ? Theme.brand-background : transparent;
+        if root.ticked: AppIcon { source: @image-url("icons/check.svg"); color: #ffffff; width: 14px; height: 14px; }
     }
 }
 
@@ -108,16 +125,20 @@ export component IconButton inherits Clickable {
     opacity: root.enabled ? 1 : 0.4;
     background: root.hovered ? Theme.hovered : transparent;
     AppIcon { source: root.icon; color: root.hovered ? Theme.brand : root.tint; }
-    if root.hovered: Rectangle {
-        // The button's name, shown on hover.
-        y: root.height + 2px;
-        x: min(0px, root.width - self.width);
-        width: tip-text.preferred-width + 12px;
-        height: 22px;
-        background: Theme.text;
-        border-radius: 4px;
-        tip-text := Text { text: root.label; color: Theme.background; font-size: 11px; accessible-role: none; }
+    // The button's name is drawn by the window, so that nothing covers it or cuts it.
+    changed hovered => {
+        if (root.hovered) {
+            Tip.middle = root.absolute-position.x + root.width / 2;
+            Tip.top = root.absolute-position.y;
+            Tip.bottom = root.absolute-position.y + root.height;
+            Tip.text = root.label;
+        } else if (Tip.text == root.label && Tip.top == root.absolute-position.y) {
+            // Otherwise the pointer is already on another button.
+            Tip.text = "";
+        }
     }
+    // What is pressed may go away, and then nobody would take its name off.
+    changed pressed => { Tip.text = ""; }
 }
 
 export component CardBox inherits Rectangle {

@@ -88,6 +88,18 @@ export component FolderDialog inherits Card {
     }
 }
 
+export component MoveDialog inherits Card {
+    title: Texts.t("addToFolder");
+    AppLabel { text: Texts.t("folder"); }
+    ComboBox { model: State.move-folders; current-index <=> State.move-folder; accessible-label: Texts.t("selectFolder"); }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        AppButton { text: Texts.t("cancel"); clicked => { Actions.cancel(); } }
+        AppButton { text: Texts.t("moveButton"); primary: true; enabled: !State.busy; clicked => { Actions.move-marked(); } }
+    }
+}
+
 export component ShareDialog inherits Card {
     title: State.in-organization ? Texts.t("addToSharedFolder") : Texts.t("moveToOrganization");
     card-width: 500px;
@@ -346,12 +358,16 @@ export component AboutDialog inherits Card {
     Text { text: Texts.t("version") + " " + State.version; color: Theme.text; }
     Text { text: Texts.t("aboutText"); color: Theme.muted; wrap: word-wrap; }
     if State.newer-version != "": Text { text: State.newer-version; color: Theme.text; font-weight: 600; accessible-role: text; }
-    HorizontalLayout { alignment: start; AppButton { text: Texts.t("supportApp"); icon: @image-url("icons/kofi.svg"); icon-color: transparent; icon-side: 24px; primary: true; clicked => { Actions.support(); } } }
     ProblemBox { text: State.problem; }
-    if State.updatable: HorizontalLayout {
-        alignment: end;
-        if State.newer-version == "": AppButton { text: Texts.t("updateCheck"); clicked => { Actions.find-version(true); } }
-        if State.newer-version != "": AppButton { text: Texts.t("updateInstall"); primary: true; enabled: !State.busy; clicked => { Actions.update(); } }
+    HorizontalLayout {
+        alignment: start;
+        // As wide as the widest one.
+        VerticalLayout {
+            spacing: 10px;
+            if State.updatable && State.newer-version == "": AppButton { text: Texts.t("updateCheck"); clicked => { Actions.find-version(true); } }
+            if State.updatable && State.newer-version != "": AppButton { text: Texts.t("updateInstall"); primary: true; enabled: !State.busy && State.update-stage != 2; clicked => { Actions.update(); } }
+            AppButton { text: Texts.t("supportApp"); icon: @image-url("icons/kofi.svg"); icon-color: transparent; icon-side: 24px; primary: State.newer-version == ""; clicked => { Actions.support(); } }
+        }
     }
 }
 

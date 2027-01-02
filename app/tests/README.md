@@ -3,7 +3,7 @@
 Only with made-up accounts and the test servers on this computer (see `../../core/tests/README.md`). They open no window and do not touch the real clipboard.
 
 - `cargo test`: those that need no server.
-- The rest go one at a time, because the interface only supports one loop per process: `cargo test a_whole_day -- --ignored`, and the same with `dialogs_and_item_types`, `two_devices`, `other_ways_to_log_in`, `import_export`, `import_alias_and_keyboard`, `archive_attach_and_send`, `several_accounts`, `many_items`, `organizations_on_screen`, `lock_when_idle`, `company_account`, `icons_and_languages`, `unlock_with_pin_and_hello` and `with_other_apps`. The Windows Hello ones use a fake one.
+- The rest go one at a time, because the interface only supports one loop per process: `cargo test a_whole_day -- --ignored`, and the same with `dialogs_and_item_types`, `two_devices`, `other_ways_to_log_in`, `from_the_list`, `import_export`, `import_alias_and_keyboard`, `archive_attach_and_send`, `several_accounts`, `many_items`, `organizations_on_screen`, `lock_when_idle`, `new_version`, `company_account`, `icons_and_languages`, `unlock_with_pin_and_hello` and `with_other_apps`. The Windows Hello ones use a fake one.
 - `cargo test types_in_the_right_window -- --ignored`: this one does bring a window to the front for a moment and types in it.
 - With `SCREENSHOTS=<folder>` they save each screen to a `.ppm` file.
 

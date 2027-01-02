@@ -5,7 +5,10 @@ use std::rc::Rc;
 use bitoxide_core::{
     Alias, AliasService, PassphraseGeneratorRequest, PasswordGeneratorRequest, UsernameRecipe,
 };
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{
+    ComponentHandle, Model, ModelRc, SharedString, VecModel,
+    platform::{Key, WindowEvent},
+};
 
 use crate::{Generated, app::App, settings::Generator, system, texts::t};
 
@@ -42,6 +45,8 @@ impl App {
         self.last_generated.take();
         self.generator_for.take();
         self.list.borrow_mut().clear();
+        self.marked.borrow_mut().clear();
+        self.to_move.borrow_mut().clear();
         self.folders.borrow_mut().clear();
         self.sends.borrow_mut().clear();
         self.shared.take();
@@ -52,6 +57,9 @@ impl App {
             e.set_notice("".into());
             e.set_rows(ModelRc::default());
             e.set_total(0);
+            e.set_marked_count(0);
+            e.set_menu(crate::ItemMenu::default());
+            e.set_move_folders(ModelRc::default());
             e.set_folder_list(ModelRc::default());
             e.set_search_text("".into());
             e.set_section("all".into());
@@ -622,6 +630,45 @@ impl App {
 
     pub fn minimize(&self) {
         self.window().window().set_minimized(true);
+    }
+
+    /// Leaves it next to the clock, if it stays there.
+    pub fn hide(&self) {
+        if self.settings.borrow().run_in_background {
+            let _ = self.window().hide();
+        }
+    }
+
+    /// The same as the window's X.
+    pub fn close_window(&self) {
+        if self.settings.borrow().run_in_background {
+            self.hide();
+        } else {
+            self.close();
+        }
+    }
+
+    /// The Edit menu does what the keys do, in whatever is being written.
+    pub fn edit_key(&self, key: SharedString) {
+        let me = self.me();
+        // The menu closes first, and the keyboard goes back to where it was.
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            let v = me.window();
+            let shift = (key == "Z").then_some(Key::Shift);
+            let held: Vec<SharedString> = std::iter::once(Key::Control)
+                .chain(shift)
+                .map(Into::into)
+                .collect();
+            for text in &held {
+                let text = text.clone();
+                v.window().dispatch_event(WindowEvent::KeyPressed { text });
+            }
+            let text = key.clone();
+            v.window().dispatch_event(WindowEvent::KeyPressed { text });
+            for text in std::iter::once(key).chain(held) {
+                v.window().dispatch_event(WindowEvent::KeyReleased { text });
+            }
+        });
     }
 
     pub fn close(&self) {

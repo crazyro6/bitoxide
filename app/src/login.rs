@@ -150,7 +150,22 @@ impl App {
             }
             // With the API key, whose it is stays unknown until the end.
             Err(CoreError::InUse) => app.show_problem("accountAlreadyAdded"),
-            Err(f) => app.problem(&f),
+            Err(f) => {
+                app.problem(&f);
+                app.suggest_server(&f);
+            }
+        }
+    }
+
+    /// bitwarden.com and bitwarden.eu do not share accounts, and the answer does not say so.
+    pub fn suggest_server(&self, f: &CoreError) {
+        let official = self.view(|e| e.get_server_choice()) < 2;
+        let with_password = self.view(|e| e.get_log_in_with()) == 0;
+        // The text for hidden settings already mentions the server.
+        let rejected = matches!(f, CoreError::WrongPassword | CoreError::Rejected(_));
+        if official && with_password && rejected && self.view(|e| e.get_screen()) == "login" {
+            let text = format!("{}\n{}", texts::failure(f), t("checkServer"));
+            self.view(|e| e.set_problem(text.into()));
         }
     }
 

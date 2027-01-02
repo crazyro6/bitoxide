@@ -10,6 +10,7 @@ mod form;
 mod import_export;
 mod install;
 mod languages;
+mod list_actions;
 mod login;
 mod organizations;
 mod other_apps;

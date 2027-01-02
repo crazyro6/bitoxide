@@ -57,6 +57,9 @@ pub struct App {
     /// The icon that "arrives" in the tests.
     #[cfg(test)]
     pub test_icon: RefCell<Option<Vec<u8>>>,
+    /// How many breaches "are found" in the tests.
+    #[cfg(test)]
+    pub test_exposed: Cell<u32>,
     #[cfg(test)]
     pub test_hello: Arc<bitoxide_core::TestHello>,
     /// After SSO, with only the master password missing.
@@ -72,6 +75,10 @@ pub struct App {
     pub server: RefCell<Option<Server>>,
 
     pub list: RefCell<Vec<Summary>>,
+    /// The ticked items, always among those in view.
+    pub marked: RefCell<HashSet<CipherId>>,
+    /// The ones waiting for a folder to be chosen.
+    pub to_move: RefCell<Vec<CipherId>>,
     pub folders: RefCell<Vec<FolderRow>>,
     pub open_item: RefCell<Option<OpenItem>>,
     pub edit: RefCell<Option<Edit>>,
@@ -112,6 +119,12 @@ pub struct App {
     pub auto_type_hotkey: Cell<i32>,
     /// The new version that was found.
     pub new_version: RefCell<Option<bitoxide_core::NewVersion>>,
+    /// The one that is no longer announced until the next start.
+    pub dismissed_version: RefCell<String>,
+    pub version_checked: Cell<Duration>,
+    /// Its signature is already checked, and it only remains to start it.
+    #[cfg(windows)]
+    pub downloaded: RefCell<Option<Vec<u8>>>,
     /// On exit, open the version that was just installed.
     #[cfg(windows)]
     pub start_over: Cell<bool>,
@@ -168,6 +181,8 @@ impl App {
             #[cfg(test)]
             test_icon: RefCell::default(),
             #[cfg(test)]
+            test_exposed: Cell::default(),
+            #[cfg(test)]
             test_hello: Arc::default(),
             accounts: RefCell::default(),
             previous: Cell::default(),
@@ -175,6 +190,8 @@ impl App {
             duo: Cell::default(),
             server: RefCell::default(),
             list: RefCell::default(),
+            marked: RefCell::default(),
+            to_move: RefCell::default(),
             folders: RefCell::default(),
             open_item: RefCell::default(),
             edit: RefCell::default(),
@@ -202,6 +219,10 @@ impl App {
             agent: RefCell::default(),
             auto_type_hotkey: Cell::default(),
             new_version: RefCell::default(),
+            dismissed_version: RefCell::default(),
+            version_checked: Cell::default(),
+            #[cfg(windows)]
+            downloaded: RefCell::default(),
             #[cfg(windows)]
             start_over: Cell::default(),
             clock: Timer::default(),
@@ -269,7 +290,6 @@ impl App {
             e.set_setting_startup(!self.in_tests() && system::starts_with_system());
             e.set_always_on_top(a.always_on_top);
             e.set_server_choice(a.server_choice.clamp(0, 2));
-            e.set_log_in_with(i32::from(a.server_choice < 2));
             e.set_address(a.address.clone().into());
         });
         self.show_generator();
@@ -462,12 +482,31 @@ impl App {
         work: impl Future<Output = T> + Send + 'static,
         then_do: impl FnOnce(&Rc<App>, T) + 'static,
     ) -> AbortHandle {
+        self.run(work, Some(self.epoch.get()), then_do)
+    }
+
+    /// Like `job`, for what belongs to no account: locking or changing account does not drop it.
+    pub fn job_for_everyone<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        then_do: impl FnOnce(&Rc<App>, T) + 'static,
+    ) {
+        self.run(work, None, then_do);
+    }
+
+    fn run<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        epoch: Option<u64>,
+        then_do: impl FnOnce(&Rc<App>, T) + 'static,
+    ) -> AbortHandle {
         let thread = self.runtime.spawn(work);
         let cancel = thread.abort_handle();
-        let (me, epoch) = (self.me.clone(), self.epoch.get());
+        let me = self.me.clone();
         let wait = async move {
             let r = thread.await;
-            let Some(app) = me.upgrade().filter(|a| a.epoch.get() == epoch) else {
+            let same = |a: &Rc<App>| epoch.is_none_or(|e| a.epoch.get() == e);
+            let Some(app) = me.upgrade().filter(same) else {
                 return;
             };
             match r {
@@ -614,6 +653,7 @@ impl App {
             self.on_system_event(system::SystemEvent::Idle);
         }
         self.remember_window();
+        self.find_version_daily(system::clock());
     }
 
     /// `untouched` is `None` if our window is not in front: that does not count as activity.
@@ -706,10 +746,20 @@ impl App {
             on_sync => sync_by_hand(),
             on_copy => copy_value(key),
             on_copy_from => copy_from(id, what),
+            on_prepare_menu => prepare_menu(id),
+            on_from_menu => choose_in_menu(id, what),
+            on_open_from => open_from(id, key),
+            on_mark => mark(id),
+            on_mark_all => mark_all(),
+            on_unmark_all => unmark_all(),
+            on_act_on_marked => act_on_marked(what),
+            on_move_marked => move_marked(),
+            on_check_password => check_password(password),
             on_reveal => reveal(key),
             on_open => open(key),
             on_open_website => open_website(part),
             on_support => support(),
+            on_open_page => open_page(web),
             on_new => new_item(item_type),
             on_edit => edit(),
             on_save => save(),
@@ -744,6 +794,7 @@ impl App {
             on_view_settings => view_settings(),
             on_find_version => find_version(by_hand),
             on_update => update(),
+            on_update_later => update_later(),
             on_save_settings => change_settings(),
             on_change_startup => change_startup(),
             on_view_fingerprint => view_fingerprint(),
@@ -780,6 +831,9 @@ impl App {
             on_zoom => change_zoom(step),
             on_full_screen => full_screen(),
             on_minimize => minimize(),
+            on_hide => hide(),
+            on_close_window => close_window(),
+            on_edit_key => edit_key(key),
             on_close => close(),
         }
     }

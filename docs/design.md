@@ -43,7 +43,7 @@ Every change has to keep these:
 
 ## Things that are easy to get wrong
 
-- **bitwarden.com rejects email and password** from this app, most likely because it takes it for a bot. Vaultwarden does not, so testing only locally is not enough. The personal API key works. The way out is to ask Bitwarden for a client identifier of our own, not to imitate theirs.
+- **bitwarden.com rejects a correct email and password on newer accounts.** In the first login step the server has to say how the account is encrypted. bitwarden.eu does. bitwarden.com always gives this app the same answer, PBKDF2 with 600,000 rounds and without `kdfSettings`, even for an address that does not exist (checked on 2 January 2027 with made-up ones). An older account with those settings gets in; one with Argon2id, the SDK's default for new accounts, is rejected. Most likely it is what the server tells programs it does not know. Vaultwarden does not do this, so testing only locally is not enough. The app does not try other settings by itself, because it would be getting around what the server hides: it points to the personal API key. The way out is to ask Bitwarden for a client identifier of our own.
 - **What the server sees:** a name of our own in `User-Agent`, but `client_id=desktop` and the device type of the system, because the server only accepts identifiers it knows. The SDK also adds `Bitwarden-Client-Name: desktop`.
 - **Dates when saving:** up to one second of difference is accepted if the content is identical. Without it, bitwarden.com gave false conflicts.
 - **Notifications** need HTTP/1.1 for the WebSocket, and the SDK always offers HTTP/2.
@@ -60,7 +60,9 @@ Every change has to keep these:
 - **Browser extension:** it asks for the key every time, and only gets it after the system unlock.
 - **Single sign-on** comes back through `http://localhost`, one of the two ways the official app uses.
 - **Installer and portable version** are the same program: it installs itself when its name contains `setup`, and it is portable when there is a `data` folder next to it.
-- **Updates** must be newer, whole and signed with the project's key (`app/signing.pub`). While that file is empty they are off.
+- **Updates** must be newer, whole and signed with the project's key (`app/signing.pub`). While that file is empty they are off. They are looked for on opening and once a day, and announced in a gap of the sidebar that covers nothing. On Windows the program downloads the new one while it is still in use and restarts by itself, unless something is half done: then it waits to be told.
+- **Known breaches** are checked by the SDK, only when the button is pressed. Have I Been Pwned gets five characters of the hash and nothing about the account. If it does not answer, the app says so and never that the password is safe.
+- **Several items at once:** only what is in view can be ticked, and filtering unticks the rest. If one of them cannot be changed, nothing is done.
 - **Site icons** are asked for without the account's token, never for addresses on the local network, and are not kept on disk.
 
 ## What has been checked
@@ -69,6 +71,7 @@ Every change has to keep these:
 |---|---|
 | All 8 item types, written here and read by the official extension, and the other way round | Extension 2026.11.3, with the old and the new encryption. Its export leaves out two login details (password date and autofill on load), so those were not compared |
 | Writing on bitwarden.com and reading it on the official web vault | By hand, with a test account |
+| A real account on bitwarden.eu | By somebody else: signing in with email and password, creating an item that showed up in their browser extension, and deleting it there |
 | Login, two-step login, sync, organizations, Send, attachments, import and export | Automatic tests against Vaultwarden. See [core/tests](../core/tests/README.md) and [app/tests](../app/tests/README.md) |
 | Encrypted exports | Opened with OpenSSL, and the ones made with OpenSSL opened here |
 | Unlocking the extension | Unmodified, on a separate Chrome, in Windows and Linux |
@@ -86,7 +89,12 @@ With 1,000 items on a local server: unlocking takes about 80 ms, decrypting them
 
 | What | Why |
 |---|---|
-| Company accounts without a master password (trusted devices, Key Connector) and signing in with a passkey | The test server does not support them, and writing this without being able to check it is a risk |
+| Company accounts without a master password (trusted devices, Key Connector) | The test server does not support them, and writing this without being able to check it is a risk |
+| Signing in with a passkey | The official desktop app does not have it either, only the web vault |
+| Creating an account, the password hint, changing the master password and managing devices | Done on the web |
+| Creating shared folders and choosing who gets in | Done on the web |
+| Sorting by column and filtering by several folders | Not written |
+| Importing straight from an installed browser | Not written: it needs its exported file |
 | Acting as a Windows passkey provider | Windows requires a package signed with a trusted, paid certificate |
 | Arabic, Persian and Hebrew | Slint cannot lay out the window from right to left |
 | Our own texts in other languages | About a third of the texts are ours, and only in English and Spanish (`app/locales/en.json` and `es.json`). The rest come from the official app |

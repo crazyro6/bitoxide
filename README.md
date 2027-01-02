@@ -44,6 +44,8 @@ What changes from one system to another:
 **Vault**
 - Logins, cards, identities, secure notes, SSH keys, bank accounts, driving licences and passports: create, edit, clone, archive, delete and restore.
 - Folders, favourites, custom fields, password history and TOTP codes.
+- A menu on every item with the right button, to copy any of its values, open its website or change it without opening it. Several items can be moved, archived or deleted at once.
+- Checks whether a password has appeared in a known data breach, when you ask for it.
 - Attachments, up to 500 MB each.
 - Organizations and shared folders, following their permissions and policies.
 - Live sync. If an item was changed on another device while you were editing it, Bitoxide warns you and does not overwrite it.
@@ -101,12 +103,14 @@ The files are in [Releases](https://github.com/crazyro6/bitoxide/releases). You 
 
 ## First sign-in on bitwarden.com
 
-Today bitwarden.com does not accept email and password from Bitoxide, because it does not recognise the client. Use your **personal API key** the first time:
+Choose the server your account is on: **bitwarden.com and bitwarden.eu do not share accounts**. Then sign in with your email and master password.
 
-1. Open the [web vault](https://vault.bitwarden.com) and go to *Settings > Security > Keys > View API key*.
+If bitwarden.com turns them away even though they are correct, use your **personal API key**. It happens with accounts that use Argon2id, the usual for the newest ones: bitwarden.com does not tell Bitoxide how each account is encrypted, and always answers with the older settings. On bitwarden.eu it does.
+
+1. Open the web vault of your server and go to *Settings > Security > Keys > View API key*.
 2. In Bitoxide choose *Log in with API key* and type the `client_id`, the `client_secret` and your master password.
 
-You only do this once per computer. Self-hosted servers accept email and password directly. They must use `https`.
+You only do this once per computer. Self-hosted servers must use `https`.
 
 ## Use it instead of the official app
 
@@ -140,6 +144,7 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom |
 | `Ctrl+Shift+T` | Always on top |
 | `F11` | Full screen |
+| `Ctrl+Shift+M` | Hide next to the clock |
 
 ## Security
 
@@ -148,7 +153,7 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 - **On disk** the vault stays encrypted, and the local files are also locked with a key that only your user has: DPAPI on Windows, the keyring on Linux and macOS. Signing out deletes them.
 - **On Linux, programs you run yourself can read the keyring.** That is why the system unlock asks for your master password when the app starts, unless you turn that off.
 - **Clipboard:** copied secrets are cleared after one minute by default and stay out of the clipboard history, if your history program respects that mark. The exception is `Ctrl+C` on visible text, which may reach the history for an instant.
-- **No telemetry.** It connects to your account's server, to that server's icon service if website icons are on, and to an alias service only when you use it.
+- **No telemetry.** It connects to your account's server, to that server's icon service if website icons are on, and to an alias service only when you use it. Checking a password for breaches asks [Have I Been Pwned](https://haveibeenpwned.com/Passwords) with the first five characters of its hash: neither the password nor its full hash leaves your computer.
 - **It identifies itself honestly** to the server and does not pretend to be the official app.
 - **Updates** are only accepted if they are newer and signed with the project's key. They are switched off in builds without that key.
 
@@ -159,7 +164,7 @@ Your data is in `%LOCALAPPDATA%\Bitoxide` on Windows, `~/.local/share/Bitoxide` 
 ## Known limits
 
 - Company accounts without a master password (trusted devices or Key Connector) cannot be opened.
-- Signing in with a passkey is not available. Neither is acting as a Windows passkey provider, which needs a paid certificate.
+- Signing in with a passkey is not available, as in the official desktop app. Neither is acting as a Windows passkey provider, which needs a paid certificate.
 - 1Password `.1pux`, NordPass and the less common importers are missing. Bitwarden ZIP backups can be exported but not imported.
 - Arabic, Persian and Hebrew are missing, because the window cannot be laid out right to left yet.
 - About a third of the texts are only in English and Spanish. Other languages show those in English.

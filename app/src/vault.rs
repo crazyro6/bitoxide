@@ -23,9 +23,9 @@ pub struct Summary {
     detail: String,
     pub item_type: CipherType,
     pub folder: Option<FolderId>,
-    favorite: bool,
+    pub favorite: bool,
     pub deleted: bool,
-    archived: bool,
+    pub archived: bool,
     pub organization: Option<OrganizationId>,
     pub collections: Vec<CollectionId>,
     attachments: bool,
@@ -36,10 +36,23 @@ pub struct Summary {
     /// Name, detail and websites, without accents or capitals.
     searchable: String,
     sort_key: String,
+    /// It cannot be changed, or only its folder and favorite can.
+    pub fixed: bool,
+    pub own_only: bool,
+    pub clonable: bool,
+    pub deletable: bool,
+    pub restorable: bool,
+    /// It asks for the master password again.
+    pub protected: bool,
+    /// What can be copied from it: the key of each value and that of its name.
+    pub copies: Vec<(String, &'static str)>,
+    /// The key of the first website that can be opened, if any.
+    pub website: String,
 }
 
 impl Summary {
     fn from_item(e: VaultItem) -> Option<Self> {
+        let (fixed, own_only) = (e.read_only.is_some(), e.own_only());
         let v = e.view;
         let detail = form::subtitle(&v);
         let websites = v.login.iter().flat_map(|l| l.uris.iter().flatten());
@@ -65,6 +78,14 @@ impl Summary {
             sort_key: without_accents(&v.name),
             name: v.name.clone(),
             detail,
+            fixed,
+            own_only,
+            clonable: v.view_password && !v.partial,
+            deletable: !v.partial && bitoxide_core::can_delete(&v),
+            restorable: !v.partial && bitoxide_core::can_restore(&v),
+            protected: v.reprompt != CipherRepromptType::None,
+            copies: form::copy_choices(&v),
+            website: form::first_website(&v).unwrap_or_default(),
         })
     }
 }
@@ -223,6 +244,7 @@ impl App {
     pub fn filter_items(&self) {
         let folders = self.folders.borrow();
         let list = self.list.borrow();
+        let marked = self.marked.borrow().clone();
         let folder_name = |id: Option<FolderId>| {
             let c = folders.iter().find(|c| Some(c.id) == id);
             c.map(|c| c.name.clone()).unwrap_or_default()
@@ -272,6 +294,7 @@ impl App {
                 organization: r.organization.is_some(),
                 has_username: r.user,
                 has_password: r.password,
+                marked: marked.contains(&r.id),
             })
             .collect();
         let count = |c: &FolderRow| {
@@ -292,6 +315,7 @@ impl App {
             e.set_rows(ModelRc::new(VecModel::from(rows)));
             e.set_folder_list(ModelRc::new(VecModel::from(views)));
         });
+        self.keep_marked_in_view();
     }
 
     pub fn go_to(&self, section: SharedString) {
@@ -321,6 +345,14 @@ impl App {
         if already {
             return;
         }
+        self.open_then(id, |_| {});
+    }
+
+    /// Opens an item, asking for the master password if it wants it, and then does something.
+    pub fn open_then(&self, id: CipherId, then_do: impl FnOnce(&Rc<App>) + 'static) {
+        if self.open_id() == Some(id) && self.view(|e| e.get_panel()) == "view" {
+            return then_do(&self.me());
+        }
         self.if_no_changes(move |app| {
             app.drop_panel();
             app.view(|e| e.set_selected(id.to_string().into()));
@@ -328,6 +360,7 @@ impl App {
                 *app.open_item.borrow_mut() = Some(OpenItem { id, item });
                 app.view(|e| e.set_panel("view".into()));
                 app.show_detail();
+                then_do(app);
             });
         });
     }
@@ -405,11 +438,13 @@ impl App {
         let own = !suspended && a.item.own_only();
         let deletable = !suspended && !v.partial && bitoxide_core::can_delete(v);
         let restorable = !suspended && !v.partial && bitoxide_core::can_restore(v);
-        let shareable = reason.is_none() && self.can_share(v);
+        let shareable = reason.is_none() && self.can_share(v.organization_id);
         let whose = self.whose(v);
         let old_count = v.password_history.as_ref().map_or(0, Vec::len);
         let item_type = ITEM_TYPES[form::type_position(v.r#type)];
+        let expired = form::card_expired(v, chrono::Local::now().date_naive());
         self.view(|e| {
+            e.set_card_expired(expired);
             e.set_panel_title(t(item_type.1).into());
             e.set_name(v.name.clone().into());
             e.set_icon(item_type.2.into());
@@ -591,6 +626,11 @@ impl App {
 
     pub fn support(&self) {
         self.browser("https://ko-fi.com/roypara");
+    }
+
+    /// A page that is the same for every account.
+    pub fn open_page(&self, web: SharedString) {
+        self.browser(&web);
     }
 
     pub fn browser(&self, web: &str) {

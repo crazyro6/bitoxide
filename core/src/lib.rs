@@ -10,6 +10,7 @@
 //! [`runtime`].
 
 mod attachments;
+mod breaches;
 mod engine;
 mod error;
 mod extension;

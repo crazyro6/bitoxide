@@ -92,7 +92,7 @@ pub struct Pending {
     hints: Option<Value>,
     /// Proves that SSO was already passed, to request the code by email.
     email_permission: Option<String>,
-    /// bitwarden.com answered the way it answers programs it takes for bots.
+    /// The server did not say how the account is encrypted, only some general settings.
     generic: bool,
 }
 
@@ -142,8 +142,8 @@ pub struct LoginRequest {
 impl Engine {
     /// Logs in with email and master password.
     ///
-    /// bitwarden.com may reject it even when they are correct if it takes this program for a bot:
-    /// then the API key must be used.
+    /// On bitwarden.com it only works for accounts with the older encryption settings (see
+    /// `request_kdf`): for the rest the API key must be used.
     pub async fn log_in(&self, server: &Server, email: &str, password: &str) -> CoreResult<Step> {
         let email = email.trim().to_lowercase();
         let client = self.0.bare_client(server);
@@ -528,10 +528,7 @@ impl Pending {
             return Ok(Response::CodeNeeded);
         }
         Err(match rejection(state, &r) {
-            CoreError::Rejected(m) if self.generic => CoreError::Rejected(format!(
-                "{m}. The server gave a generic answer, so it may be taking us for a \
-                 bot: log in with the API key"
-            )),
+            CoreError::Rejected(_) if self.generic => CoreError::HiddenSettings,
             other => other,
         })
     }
@@ -763,8 +760,10 @@ pub(crate) fn reason_as_text(text: &str) -> String {
 
 /// Asks the server how this account's key is derived and with which salt.
 ///
-/// The last value is true if the response has no `kdfSettings`. bitwarden.com gives it to programs it
-/// takes for bots, always with the same settings, whether or not they are the account's.
+/// The last value is true if the response has no `kdfSettings`. bitwarden.com always answers this
+/// program like that, with PBKDF2 and 600,000 rounds, even for accounts that do not exist. They are
+/// right for older accounts; new ones use Argon2id and are rejected. bitwarden.eu tells the truth.
+/// Other settings are not tried on purpose: it would be getting around what the server hides.
 async fn request_kdf(client: &Client, email: &str) -> CoreResult<(Kdf, String, bool)> {
     let r = identity(client)
         .request(http::Method::POST, "/accounts/prelogin/password")

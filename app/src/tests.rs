@@ -901,6 +901,306 @@ fn a_whole_day() {
     assert!(!settings.contains(&email) && !settings.contains(&password));
 }
 
+/// What is done without opening anything: the menu of an item, several at once and the breaches.
+#[test]
+#[ignore = "needs the test server"]
+fn from_the_list() {
+    let m = TestDesk::new("list");
+    let (_, password) = m.inside();
+    m.wait_for("list loaded", |m| m.e().get_synced() != "");
+    let a = Actions::get(&m.v);
+    for (n, name) in ["Ant", "Bee", "Cat"].into_iter().enumerate() {
+        a.invoke_new(1);
+        m.write("Name", name);
+        m.write("Username", "u");
+        m.write("Password", "p");
+        m.press("Save");
+        m.wait_for("saved", |m| m.names().len() == n + 1);
+    }
+    a.invoke_new(2);
+    m.write("Name", "Zebra card");
+    m.write("Number", "4111111111111111");
+    m.write("Security code", "123");
+    m.write("Expiration year", "2020");
+    m.press("Master password re-prompt");
+    m.press("Save");
+    m.wait_for("four", |m| m.names().len() == 4);
+    // An expired card says so.
+    m.wait_for("detail", |m| m.e().get_panel() == "view");
+    assert!(m.e().get_card_expired());
+    m.snapshot("expired");
+    a.invoke_close_panel();
+    let id = |m: &TestDesk, name: &str| {
+        let row = m.e().get_rows().iter().find(|r| r.name == name);
+        row.unwrap_or_else(|| panic!("{name} is not there")).id
+    };
+    let labels = |m: &TestDesk| -> Vec<String> {
+        let copies = m.e().get_menu().copies;
+        copies.iter().map(|c| c.label.into()).collect()
+    };
+
+    // The right button opens the menu of that row, without opening the item.
+    let row = m.control("Ant, u");
+    let (place, size) = (row.absolute_position(), row.size());
+    let position = slint::LogicalPosition::new(place.x + 150., place.y + size.height / 2.);
+    let button = slint::platform::PointerEventButton::Right;
+    let w = m.v.window();
+    w.dispatch_event(WindowEvent::PointerMoved { position });
+    w.dispatch_event(WindowEvent::PointerPressed { position, button });
+    w.dispatch_event(WindowEvent::PointerReleased { position, button });
+    m.idle(100);
+    assert_eq!(m.e().get_menu().id, id(&m, "Ant"));
+    assert_eq!(m.e().get_panel(), "");
+    assert_eq!(labels(&m), ["Username", "Password"]);
+    m.snapshot_of("menu", TALL);
+    // It is drawn next to the pointer: clicking on what it says does it.
+    let click = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(position.x + x, position.y + y);
+        let button = slint::platform::PointerEventButton::Left;
+        w.dispatch_event(WindowEvent::PointerMoved { position });
+        w.dispatch_event(WindowEvent::PointerPressed { position, button });
+        w.dispatch_event(WindowEvent::PointerReleased { position, button });
+        m.idle(700);
+    };
+    click(30., 20.);
+    m.snapshot_of("submenu", TALL);
+    click(330., 60.);
+    m.wait_for("the password", |m| m.copied() == "p");
+
+    // Copying and the favourite, from there.
+    a.invoke_copy_from(id(&m, "Ant"), "d.0".into());
+    m.wait_for("copied", |m| m.copied() == "u");
+    a.invoke_from_menu(id(&m, "Bee"), "favorite".into());
+    let star = |m: &TestDesk| {
+        m.e()
+            .get_rows()
+            .iter()
+            .any(|r| r.name == "Bee" && r.favorite)
+    };
+    m.wait_for("favourite", star);
+    a.invoke_from_menu(id(&m, "Bee"), "favorite".into());
+    m.wait_for("not any more", |m| !star(m));
+    a.invoke_from_menu(id(&m, "Cat"), "clone".into());
+    m.wait_for("a copy", |m| m.e().get_panel() == "edit");
+    a.invoke_close_panel();
+    m.idle(50);
+    // A protected one asks for the master password, from the menu too.
+    a.invoke_prepare_menu(id(&m, "Zebra card"));
+    assert_eq!(labels(&m), ["Number", "Expiration year", "Security code"]);
+    a.invoke_from_menu(id(&m, "Zebra card"), "edit".into());
+    m.wait_for("asks", |m| m.e().get_dialog() == "password");
+    assert_eq!(m.e().get_panel(), "");
+    m.press("Cancel");
+
+    // Several at once. Filtering unticks what is no longer in view.
+    a.invoke_folder_save("Zoo".into());
+    m.wait_for("folder", |m| m.e().get_folder_list().row_count() == 1);
+    m.press("Select Ant");
+    m.press("Select Bee");
+    assert_eq!(m.e().get_marked_count(), 2);
+    let hover = |name: &str, part: f32| {
+        let b = m.control(name);
+        let (place, size) = (b.absolute_position(), b.size());
+        let position =
+            slint::LogicalPosition::new(place.x + size.width / 2., place.y + size.height * part);
+        w.dispatch_event(WindowEvent::PointerMoved { position });
+        m.idle(50);
+        // Its name shows under it, not on top of it.
+        let tip = crate::Tip::get(&m.v);
+        assert_eq!(tip.get_text(), *name);
+        assert!(tip.get_bottom() >= place.y + size.height);
+    };
+    hover("Add to folder", 0.1);
+    m.snapshot_of("marked", TALL);
+    hover("Copy password", 0.9);
+    m.snapshot_of("row-hover", TALL);
+    // Leaving the button takes it off.
+    let position = slint::LogicalPosition::new(600., 20.);
+    w.dispatch_event(WindowEvent::PointerMoved { position });
+    m.idle(50);
+    assert_eq!(crate::Tip::get(&m.v).get_text(), "");
+    m.write("Search vault", "ant");
+    a.invoke_filter_items();
+    assert_eq!(m.e().get_marked_count(), 1);
+    m.write("Search vault", "");
+    a.invoke_filter_items();
+    assert_eq!(m.e().get_marked_count(), 1);
+    m.press("Select Bee");
+    m.remove_notices();
+    m.press("Add to folder");
+    assert_eq!(m.e().get_dialog(), "move");
+    m.e().set_move_folder(1);
+    m.snapshot("move");
+    m.press("Move");
+    m.notice("Done. Items changed: 2");
+    m.wait_for("moved", |m| {
+        let rows = m.e().get_rows();
+        rows.iter().filter(|r| r.folder == "Zoo").count() == 2
+    });
+    assert_eq!(m.e().get_marked_count(), 0);
+
+    // With a protected one among them, the password comes first. Saying no changes nothing.
+    m.press("Select Ant");
+    m.press("Select all");
+    assert_eq!(m.e().get_marked_count(), 4);
+    a.invoke_act_on_marked("trash".into());
+    m.idle(30);
+    assert_eq!(m.e().get_dialog(), "password");
+    m.write("Master password", &password);
+    m.press("OK");
+    m.wait_for("question", |m| m.e().get_dialog() == "question");
+    assert!(m.e().get_question_text().contains('4'));
+    m.snapshot("question");
+    m.press("Cancel");
+    m.press("Clear selection");
+    assert_eq!((m.names().len(), m.e().get_marked_count()), (4, 0));
+    for name in ["Select Ant", "Select Bee"] {
+        m.press(name);
+    }
+    m.remove_notices();
+    a.invoke_act_on_marked("trash".into());
+    m.idle(30);
+    a.invoke_confirm();
+    m.notice("Done. Items changed: 2");
+    m.wait_for("two left", |m| m.names() == ["Cat", "Zebra card"]);
+
+    // From the trash, one goes back and the other goes for good.
+    a.invoke_go_to("trash".into());
+    m.wait_for("the trash", |m| m.names() == ["Ant", "Bee"]);
+    m.press("Select Ant");
+    a.invoke_act_on_marked("restore".into());
+    m.wait_for("one", |m| m.names() == ["Bee"]);
+    a.invoke_mark_all();
+    m.snapshot("marked-trash");
+    a.invoke_act_on_marked("delete".into());
+    m.idle(30);
+    a.invoke_confirm();
+    m.wait_for("empty", |m| m.names().is_empty());
+    a.invoke_go_to("all".into());
+    assert_eq!(m.names(), ["Ant", "Cat", "Zebra card"]);
+
+    // The breaches: the open item, and what is being written.
+    a.invoke_view(id(&m, "Cat"));
+    m.wait_for("detail", |m| m.e().get_panel() == "view");
+    m.remove_notices();
+    m.press("Check if password has been exposed.");
+    m.wait_for("safe", |m| m.e().get_notice().contains("not found"));
+    m.app.test_exposed.set(7);
+    m.press("Edit");
+    m.press("Check if password has been exposed.");
+    m.wait_for("exposed", |m| m.e().get_problem().contains(" 7 times"));
+    m.snapshot("exposed");
+
+    // The Edit menu does what the keys do.
+    m.write("Name", "Cat");
+    a.invoke_edit_key("a".into());
+    m.idle(50);
+    a.invoke_edit_key("x".into());
+    m.idle(50);
+    assert_eq!(m.control("Name").accessible_value().unwrap(), "");
+    a.invoke_edit_key("z".into());
+    m.idle(50);
+    assert_eq!(m.control("Name").accessible_value().unwrap(), "Cat");
+
+    // Locking leaves nothing ticked nor in the menu.
+    a.invoke_discard();
+    a.invoke_confirm();
+    a.invoke_mark_all();
+    a.invoke_lock();
+    assert_eq!(m.e().get_marked_count(), 0);
+    assert_eq!(m.e().get_menu().id, "");
+    assert!(m.app.marked.borrow().is_empty());
+}
+
+/// The notice of a new version: it goes away, downloads without getting in the way, and never
+/// restarts in the middle of something.
+#[test]
+#[ignore = "needs the test server"]
+fn new_version() {
+    use crate::install::Stage;
+    let m = TestDesk::new("update");
+    let (_, password) = m.inside();
+    m.wait_for("list loaded", |m| m.e().get_synced() != "");
+    let stage = |m: &TestDesk| m.e().get_update_stage();
+    let normal = PhysicalSize::new(1100, 720);
+    m.app.new_version_available("9.1.0");
+    assert_eq!(stage(&m), Stage::Available as i32);
+    // It does not take the keyboard from what is being written.
+    m.hotkey("f");
+    m.key_press("x");
+    assert_eq!(m.e().get_search_text(), "x");
+    m.key_press(Key::Backspace);
+    m.snapshot_of("available", normal);
+    m.snapshot_of("short-window", PhysicalSize::new(900, 620));
+    m.snapshot_of("smallest", PhysicalSize::new(760, 560));
+
+    // "Not now" lasts even if the same one is found again, but not for a newer one.
+    m.press("Not now");
+    assert_eq!(stage(&m), Stage::Hidden as i32);
+    m.app.new_version_available("9.1.0");
+    assert_eq!(stage(&m), Stage::Hidden as i32);
+    assert!(m.e().get_newer_version().contains("9.1.0"));
+    m.app.new_version_available("9.2.0");
+    assert_eq!(stage(&m), Stage::Available as i32);
+
+    // It is looked for once a day, counting from the last time.
+    let now = system::clock() - Duration::from_secs(10);
+    m.app.version_checked.set(now);
+    let day = Duration::from_secs(24 * 60 * 60);
+    m.app.find_version_daily(now + day - Duration::from_secs(1));
+    assert_eq!(m.app.version_checked.get(), now);
+    m.app.find_version_daily(now + day);
+    assert!(m.app.version_checked.get() != now);
+
+    // Locking does not lose a download that is under way.
+    let done = Rc::new(std::cell::Cell::new(false));
+    let other = done.clone();
+    let work = async { tokio::time::sleep(Duration::from_millis(200)).await };
+    m.app.job_for_everyone(work, move |_, ()| other.set(true));
+    Actions::get(&m.v).invoke_lock();
+    m.wait_for("it goes on", |_| done.get());
+    m.write("Master password", &password);
+    m.press("Unlock");
+    m.wait_for("inside", |m| m.e().get_screen() == "vault");
+
+    #[cfg(windows)]
+    {
+        let a = Actions::get(&m.v);
+        let failed = || Err(bitoxide_core::CoreError::Offline);
+        m.app.stage(Stage::Downloading);
+        m.snapshot_of("downloading", normal);
+        // If it fails it says so, and it can be tried again.
+        m.app.version_downloaded(failed());
+        assert_eq!(stage(&m), Stage::Available as i32);
+        assert!(m.e().get_notice().contains("could not be done"));
+        m.remove_notices();
+
+        // With something half written it waits. Restarting asks, and saying no loses nothing.
+        a.invoke_new(1);
+        m.write("Name", "Half written");
+        m.app.version_downloaded(Ok(b"program".to_vec()));
+        assert_eq!(stage(&m), Stage::Ready as i32);
+        assert!(!m.app.start_over.get() && m.e().get_dialog() == "");
+        m.snapshot_of("ready", normal);
+        m.press("Restart now");
+        assert_eq!(m.e().get_dialog(), "question");
+        m.key_press(Key::Escape);
+        assert_eq!(m.e().get_dialog(), "");
+        assert!(!m.app.start_over.get());
+        assert_eq!(m.e().get_panel(), "edit");
+        // Nothing has to be downloaded again.
+        m.press("Save");
+        m.notice("Item added");
+        m.press("Restart now");
+        assert!(m.app.start_over.get());
+
+        // With nothing half done, it restarts as soon as it arrives: it was already accepted.
+        m.app.start_over.set(false);
+        m.app.version_downloaded(Ok(b"program".to_vec()));
+        assert!(m.app.start_over.get());
+    }
+}
+
 /// The other dialogs, Spanish, the dark theme, the zoom and the remaining types.
 #[test]
 #[ignore = "needs the test server"]
@@ -1198,6 +1498,56 @@ fn saving_untouched_changes_nothing() {
 }
 
 #[test]
+fn a_card_is_good_until_its_month_ends() {
+    let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+    let expired = |month: &str, year: &str, today| {
+        let card = serde_json::json!({
+            "type": 3, "card": { "expMonth": month, "expYear": year }
+        });
+        form::card_expired(&made_up_view(card), today)
+    };
+    assert!(!expired("5", "2027", day(2027, 5, 31)));
+    assert!(expired("5", "2027", day(2027, 6, 1)));
+    assert!(expired("12", "26", day(2027, 1, 1)));
+    assert!(!expired("", "2027", day(2027, 12, 31)));
+    // What is not a date does not expire.
+    assert!(!expired("5", "", day(2027, 6, 1)) && !expired("x", "soon", day(2027, 6, 1)));
+}
+
+/// The list copies values by their key: it must never be the one that generates the codes.
+#[test]
+fn what_can_be_copied_from_the_list() {
+    let login = serde_json::json!({
+        "type": 1, "notes": "n",
+        "login": { "username": "u", "password": "p", "totp": "JBSWY3DPEHPK3PXP",
+            "uris": [{ "uri": "androidapp://x" }, { "uri": "https://a.test" }] }
+    });
+    let mut v = made_up_view(login);
+    let keys = |v: &_| -> Vec<String> {
+        let all = form::copy_choices(v).into_iter();
+        all.map(|c| c.0).collect()
+    };
+    assert_eq!(keys(&v), ["d.0", "d.1", "totp", "notes-text"]);
+    assert_eq!(form::value(&v, "d.1").as_deref(), Some("p"));
+    assert_eq!(form::first_website(&v).as_deref(), Some("uri.1"));
+    v.view_password = false;
+    assert_eq!(keys(&v), ["d.0", "totp", "notes-text"]);
+}
+
+/// An item with the given data and everything else as usual.
+fn made_up_view(data: serde_json::Value) -> bitoxide_core::vault::CipherView {
+    let mut j = serde_json::json!({
+        "id": "b5a2c3d4-0000-4000-8000-000000000001", "collectionIds": [], "name": "n",
+        "favorite": false, "reprompt": 0, "organizationUseTotp": false, "edit": true,
+        "viewPassword": true, "creationDate": "2024-01-01T00:00:00Z",
+        "revisionDate": "2024-01-01T00:00:00Z"
+    });
+    let all = j.as_object_mut().unwrap();
+    all.extend(data.as_object().unwrap().clone());
+    serde_json::from_value(j).unwrap()
+}
+
+#[test]
 fn only_web_pages_are_opened() {
     let web = form::web_address;
     assert_eq!(
@@ -1246,7 +1596,31 @@ fn other_ways_to_log_in() {
     m.wait_for("login screen", |m| m.e().get_screen() == "login");
     m.snapshot("bitwarden-com");
     m.snapshot_of("small", PhysicalSize::new(760, 560));
+    // Email and password come first. If they are rejected there, the other server is mentioned.
+    assert_eq!(m.e().get_log_in_with(), 0);
+    let wrong = bitoxide_core::CoreError::WrongPassword;
+    m.app.suggest_server(&wrong);
+    assert!(m.e().get_problem().contains("bitwarden.eu are separate"));
+    // One message in one language, whatever the server says.
+    let rejected =
+        bitoxide_core::CoreError::Rejected("Username or password is incorrect. Try again.".into());
+    assert_eq!(
+        crate::texts::failure(&rejected),
+        "The email or the password is not correct."
+    );
+    let hidden = bitoxide_core::CoreError::HiddenSettings;
+    m.app.problem(&hidden);
+    m.app.suggest_server(&hidden);
+    assert!(m.e().get_problem().contains("the newest accounts need it"));
+    m.snapshot("other-server");
+    m.e().set_problem("".into());
+    m.app.suggest_server(&bitoxide_core::CoreError::Offline);
+    assert_eq!(m.e().get_problem(), "");
     m.e().set_server_choice(2);
+    m.app.suggest_server(&wrong);
+    assert_eq!(m.e().get_problem(), "");
+    m.e().set_log_in_with(1);
+    m.idle(50);
     m.e().set_address("ftp://x".into());
     m.write("client_id", &accesses.id);
     m.press("Log in");

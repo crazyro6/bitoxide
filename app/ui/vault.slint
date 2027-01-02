@@ -1,10 +1,49 @@
 import { LineEdit, ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { Theme, Texts } from "theme.slint";
-import { AppButton, IconButton, CardBox, AppLabel, Title, AppIcon, SiteIcon, ProblemBox, NavButton } from "common.slint";
+import { AppButton, IconButton, TickBox, CardBox, AppLabel, Title, AppIcon, SiteIcon, ProblemBox, NavButton } from "common.slint";
 import { SendList } from "sends.slint";
 import { AccountMenu } from "accounts.slint";
 import { State, Actions, Row } from "state.slint";
 import { Panel } from "panel.slint";
+
+/// Tells that there is a new version, in the gap of the sidebar: it covers nothing and does not take
+/// the keyboard.
+component UpdateNotice inherits Rectangle {
+    in property <length> room;
+    property <bool> fits: root.room >= card.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: State.newer-version;
+    card := CardBox {
+        visible: root.fits;
+        y: root.height - self.height;
+        width: 100%;
+        height: self.preferred-height;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 5px;
+            Text { text: State.newer-version; color: Theme.text; font-weight: 600; wrap: word-wrap; accessible-role: text; accessible-live-region: polite; }
+            Text {
+                text: State.update-stage == 2 ? Texts.t("updateDownloading") : State.update-stage == 3 ? Texts.t("updateReady") : Texts.t("updateRestarts");
+                color: Theme.muted;
+                font-size: 12px;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-live-region: polite;
+            }
+            if State.update-stage != 2: AppButton { text: State.update-stage == 3 ? Texts.t("updateRestart") : Texts.t("updateInstall"); primary: true; compact: true; clicked => { Actions.update(); } }
+            if State.update-stage == 1: AppButton { text: Texts.t("updateLater"); flat: true; compact: true; min-height: 24px; clicked => { Actions.update-later(); } }
+        }
+    }
+    // In a short window there is only room for this. At the smallest size, not even that: it is
+    // still in the About dialog.
+    if !root.fits && root.room >= 38px: NavButton {
+        y: root.height - self.height;
+        width: 100%;
+        text: State.newer-version;
+        icon: @image-url("icons/download.svg");
+        clicked => { State.problem = ""; State.dialog = "about"; }
+    }
+}
 
 component Sidebar inherits Rectangle {
     width: 220px;
@@ -29,7 +68,10 @@ component Sidebar inherits Rectangle {
         NavButton { text: Texts.t("myFolders"); icon: @image-url("icons/folder.svg"); current: State.section == "folders"; clicked => { Actions.go-to("folders"); } }
         NavButton { text: Texts.t("archiveNoun"); icon: @image-url("icons/archive.svg"); current: State.section == "archive"; clicked => { Actions.go-to("archive"); } }
         NavButton { text: Texts.t("trash"); icon: @image-url("icons/trash.svg"); current: State.section == "trash"; clicked => { Actions.go-to("trash"); } }
-        Rectangle { vertical-stretch: 1; }
+        gap := Rectangle {
+            vertical-stretch: 1;
+            if State.update-stage != 0: UpdateNotice { width: 100%; height: 100%; room: gap.height; }
+        }
         if State.offline: HorizontalLayout {
             spacing: 6px;
             padding: 6px;
@@ -48,8 +90,11 @@ component ItemRow inherits Rectangle {
     in property <bool> selected;
     in property <bool> wide-window;
     callback clicked;
+    /// Where its menu opens, from the corner of the window.
+    callback menu-at(length, length);
+    property <bool> with-control;
     height: 56px;
-    background: selected ? Theme.chosen : touch.has-hover ? Theme.hovered : transparent;
+    background: selected || entry.marked ? Theme.chosen : touch.has-hover ? Theme.hovered : transparent;
     accessible-role: list-item;
     accessible-label: entry.detail == "" ? entry.name : entry.name + ", " + entry.detail;
     accessible-item-selectable: true;
@@ -57,11 +102,20 @@ component ItemRow inherits Rectangle {
     accessible-item-index: position;
     accessible-item-count: State.total;
     accessible-action-default => { root.clicked(); }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind != PointerEventKind.down) { return; }
+            root.with-control = e.modifiers.control;
+            if (e.button == PointerEventButton.right) { root.menu-at(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+        }
+        clicked => { if (root.with-control) { Actions.mark(root.entry.id); } else { root.clicked(); } }
+    }
     HorizontalLayout {
-        padding-left: 14px;
+        padding-left: 6px;
         padding-right: 10px;
-        spacing: 12px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; TickBox { label: Texts.t("select") + " " + root.entry.name; ticked: root.entry.marked; clicked => { Actions.mark(root.entry.id); } } }
         VerticalLayout { alignment: center; SiteIcon { site: root.entry.site; item-type: root.entry.icon; } }
         VerticalLayout {
             alignment: center;
@@ -79,11 +133,12 @@ component ItemRow inherits Rectangle {
         }
         if root.wide-window: Text { text: root.entry.folder == "" ? "—" : root.entry.folder; width: 160px; color: Theme.muted; vertical-alignment: center; overflow: elide; accessible-role: none; }
         HorizontalLayout {
-            width: 68px;
+            width: 104px;
             spacing: 4px;
             alignment: end;
             if root.entry.has-username: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/person.svg"); label: Texts.t("copyUsername"); clicked => { Actions.copy-from(root.entry.id, "user"); } } }
             if root.entry.has-password: VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/key.svg"); label: Texts.t("copyPassword"); clicked => { Actions.copy-from(root.entry.id, "password"); } } }
+            VerticalLayout { alignment: center; more := IconButton { icon: @image-url("icons/more.svg"); label: Texts.t("options") + " " + root.entry.name; clicked => { root.menu-at(more.absolute-position.x, more.absolute-position.y + more.height); } } }
         }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-line; }
@@ -109,6 +164,24 @@ component NewItemButton inherits Rectangle {
                 NavButton { height: 34px; text: Texts.t("folder"); icon: @image-url("icons/folder.svg"); clicked => { menu.close(); Actions.folder-new(); } }
             }
         }
+    }
+}
+
+/// What is done to everything ticked.
+component MarkedBar inherits CardBox {
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 14px;
+        spacing: 4px;
+        Text { text: Texts.t("markedItems") + ": " + State.marked-count; color: Theme.text; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: text; accessible-live-region: polite; }
+        if State.marked-count < State.total: AppButton { text: Texts.t("selectAll"); flat: true; clicked => { Actions.mark-all(); } }
+        if State.section != "trash": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/folder.svg"); label: Texts.t("addToFolder"); enabled: !State.busy; clicked => { Actions.act-on-marked("folder"); } } }
+        if State.section == "all": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/archive.svg"); label: Texts.t("archiveVerb"); enabled: !State.busy; clicked => { Actions.act-on-marked("archive"); } } }
+        if State.section == "archive": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/restore.svg"); label: Texts.t("unArchive"); enabled: !State.busy; clicked => { Actions.act-on-marked("unarchive"); } } }
+        if State.section == "trash": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/restore.svg"); label: Texts.t("restore"); enabled: !State.busy; clicked => { Actions.act-on-marked("restore"); } } }
+        if State.section != "trash": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("delete"); enabled: !State.busy; clicked => { Actions.act-on-marked("trash"); } } }
+        if State.section == "trash": VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/trash.svg"); tint: Theme.danger; label: Texts.t("permanentlyDelete"); enabled: !State.busy; clicked => { Actions.act-on-marked("delete"); } } }
+        VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/close.svg"); label: Texts.t("unselectAll"); clicked => { Actions.unmark-all(); } } }
     }
 }
 
@@ -155,6 +228,7 @@ component ItemList inherits VerticalLayout {
         vertical-stretch: 1;
         Text { text: State.search-text != "" || State.item-type > 0 || State.folder > 0 || State.owner > 0 || State.favorites-only ? Texts.t("noMatchingItems") : Texts.t("vaultEmpty"); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
     }
+    if State.marked-count > 0: MarkedBar { vertical-stretch: 0; }
     key-presses := FocusScope {
         property <int> position: -1;
         visible: State.total > 0;
@@ -170,7 +244,42 @@ component ItemList inherits VerticalLayout {
                 if ((n + 1) * 56px + list.content-y > list.visible-height) { list.content-y = list.visible-height - (n + 1) * 56px; }
             }
         }
+        function open-menu(id: string, x: length, y: length) {
+            Actions.prepare-menu(id);
+            menu.show({ x: x - menu.absolute-position.x, y: y - menu.absolute-position.y });
+        }
+        // One for the whole list. It has no size: it only opens when told to.
+        menu := ContextMenuArea {
+            x: 0px;
+            y: 0px;
+            width: 0px;
+            height: 0px;
+            Menu {
+                if State.menu.website != "" && !State.menu.deleted: MenuItem { title: Texts.t("launch"); activated => { Actions.open-from(State.menu.id, State.menu.website); } }
+                if State.menu.copies.length > 0: Menu {
+                    title: Texts.t("copy");
+                    for c in State.menu.copies: MenuItem { title: c.label; activated => { Actions.copy-from(State.menu.id, c.key); } }
+                }
+                if State.menu.copies.length > 0 || State.menu.website != "": MenuSeparator { }
+                if !State.menu.deleted && State.menu.editable: MenuItem { title: State.menu.favorite ? Texts.t("unfavorite") : Texts.t("favorite"); activated => { Actions.from-menu(State.menu.id, "favorite"); } }
+                MenuItem { title: Texts.t("viewItem"); activated => { Actions.from-menu(State.menu.id, "view"); } }
+                if !State.menu.deleted && State.menu.editable: MenuItem { title: Texts.t("edit"); activated => { Actions.from-menu(State.menu.id, "edit"); } }
+                if !State.menu.deleted && State.menu.clonable: MenuItem { title: Texts.t("clone"); activated => { Actions.from-menu(State.menu.id, "clone"); } }
+                if !State.menu.deleted && State.menu.shareable: MenuItem { title: State.menu.in-organization ? Texts.t("addToSharedFolder") : Texts.t("moveToOrganization"); activated => { Actions.from-menu(State.menu.id, "share"); } }
+                if !State.menu.deleted && !State.menu.archived && State.menu.changeable: MenuItem { title: Texts.t("archiveVerb"); activated => { Actions.from-menu(State.menu.id, "archive"); } }
+                if !State.menu.deleted && State.menu.archived && State.menu.changeable: MenuItem { title: Texts.t("unArchive"); activated => { Actions.from-menu(State.menu.id, "unarchive"); } }
+                if State.menu.deleted && State.menu.restorable: MenuItem { title: Texts.t("restore"); activated => { Actions.from-menu(State.menu.id, "restore"); } }
+                if !State.menu.deleted && State.menu.deletable: MenuItem { title: Texts.t("delete"); activated => { Actions.from-menu(State.menu.id, "trash"); } }
+                if State.menu.deleted && State.menu.deletable: MenuItem { title: Texts.t("permanentlyDelete"); activated => { Actions.from-menu(State.menu.id, "delete"); } }
+            }
+        }
         key-pressed(e) => {
+            if (e.text == " " && self.position >= 0 && self.position < State.total) { Actions.mark(State.rows[self.position].id); return accept; }
+            if (e.modifiers.control && e.text == "a") { Actions.mark-all(); return accept; }
+            if (e.text == Key.Menu && self.position >= 0 && self.position < State.total) {
+                self.open-menu(State.rows[self.position].id, self.absolute-position.x + 40px, self.absolute-position.y + list.content-y + (self.position + 1) * 56px);
+                return accept;
+            }
             if (e.text == Key.DownArrow) { self.go(self.position + 1); return accept; }
             if (e.text == Key.UpArrow) { self.go(self.position - 1); return accept; }
             if (e.text == Key.Home) { self.go(0); return accept; }
@@ -186,6 +295,7 @@ component ItemList inherits VerticalLayout {
                 wide-window: root.wide-window;
                 selected: f.id == State.selected;
                 clicked => { key-presses.position = i; key-presses.focus(); Actions.view(f.id); }
+                menu-at(x, y) => { key-presses.open-menu(f.id, x, y); }
             }
         }
     }

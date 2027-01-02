@@ -53,6 +53,12 @@ component DetailRow inherits VerticalLayout {
                 Rectangle { }
             }
         }
+        if root.datum.label == Texts.t("password") && root.datum.kind == 1 && State.icon == "key": VerticalLayout { alignment: center; IconButton {
+            icon: @image-url("icons/shield.svg");
+            label: Texts.t("checkPassword");
+            enabled: !State.busy;
+            clicked => { Actions.check-password(""); }
+        } }
         if root.datum.kind == 1: VerticalLayout { alignment: center; IconButton {
             icon: root.datum.visible ? @image-url("icons/hide.svg") : @image-url("icons/view.svg");
             label: Texts.t("toggleVisibility") + " " + root.datum.label;
@@ -137,6 +143,11 @@ component DetailView inherits VerticalLayout {
         VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/lock.svg"); color: Theme.notice; } }
         Text { text: State.read-only; color: Theme.notice; wrap: word-wrap; horizontal-stretch: 1; }
     }
+    if State.card-expired: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: start; AppIcon { source: @image-url("icons/warning.svg"); color: Theme.notice; } }
+        Text { text: Texts.t("cardExpiredTitle") + ". " + Texts.t("cardExpiredMessage"); color: Theme.notice; wrap: word-wrap; horizontal-stretch: 1; accessible-role: text; }
+    }
     for s[n] in State.sections: VerticalLayout {
         spacing: 16px;
         // The last one is the history, which is always there.
@@ -202,6 +213,12 @@ component ItemForm inherits VerticalLayout {
                             icon: c.visible ? @image-url("icons/hide.svg") : @image-url("icons/view.svg");
                             label: Texts.t("toggleVisibility") + " " + c.label;
                             clicked => { c.visible = !c.visible; }
+                        }
+                        if c.generates == "password": IconButton {
+                            icon: @image-url("icons/shield.svg");
+                            label: Texts.t("checkPassword");
+                            enabled: c.value != "" && !State.busy;
+                            clicked => { Actions.check-password(c.value); }
                         }
                         if c.generates != "": IconButton {
                             icon: @image-url("icons/generate.svg");

@@ -68,7 +68,7 @@
 <div><dt>No home-made cryptography</dt><dd>All vault encryption goes through Bitwarden's own open source SDK, pinned to an exact version.</dd></div>
 <div><dt>Encrypted on your disk</dt><dd>The vault stays encrypted, and the files are also locked with a key kept by your system. Signing out deletes them.</dd></div>
 <div><dt>It never saves what it does not understand</dt><dd>An item with unknown or damaged data becomes read-only, so saving can never damage it.</dd></div>
-<div><dt>No telemetry</dt><dd>It talks to your account's server, and to an alias service only when you use one.</dd></div>
+<div><dt>No telemetry</dt><dd>It talks to your account's server, and to an alias or breach checking service only when you use one.</dd></div>
 <div><dt>Honest with the server</dt><dd>It says what it is and does not pretend to be the official app.</dd></div>
 </dl>
 </div>
@@ -84,7 +84,7 @@
 </section>
 <section class="steps band">
 <h2>The first time on bitwarden.com</h2>
-<p class="intro">bitwarden.com does not accept email and password from Bitoxide yet, so you sign in once with your personal API key. Self-hosted servers and Vaultwarden take your email and password directly.</p>
+<p class="intro">Choose the server your account is on, because bitwarden.com and bitwarden.eu do not share accounts, and sign in with your email and master password. If the server turns them away even though they are correct, use your personal API key once.</p>
 <ol>
 <li><h3>Get your key</h3><p>In the <a href="https://vault.bitwarden.com">web vault</a>, go to Settings, Security, Keys, View API key.</p></li>
 <li><h3>Type it in Bitoxide</h3><p>Choose “Log in with API key” and enter the key and your master password.</p></li>

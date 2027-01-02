@@ -117,7 +117,7 @@ impl App {
         });
     }
 
-    fn without_premium(&self) -> bool {
+    pub fn without_premium(&self) -> bool {
         let missing = !self.view(|e| e.get_premium());
         if missing {
             self.view(|e| e.set_problem(t("premiumRequiredDesc").into()));

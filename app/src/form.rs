@@ -12,7 +12,7 @@ use bitoxide_core::{
         UriMatchType,
     },
 };
-use chrono::{DateTime, Local, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Local, NaiveDate, Utc};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::{Detail, FormField, FormSection, Section, texts::t};
@@ -503,6 +503,56 @@ pub fn value(v: &CipherView, key: &str) -> Option<String> {
         _ => return None,
     };
     (!r.is_empty()).then_some(r)
+}
+
+/// What can be copied from an item without opening it: the key of each value and that of its name.
+pub fn copy_choices(v: &CipherView) -> Vec<(String, &'static str)> {
+    let mut all = Vec::new();
+    if let Some(mut data) = data_of(v) {
+        let fields = groups(v.r#type).iter().flat_map(|g| g.fields);
+        for (n, d) in fields.enumerate() {
+            let empty = (d.slot)(&mut data).is_none_or(|s| text_of(s).is_empty());
+            if empty || d.kind == LIST || (d.label == "password" && !v.view_password) {
+                continue;
+            }
+            all.push(match d.label {
+                // The code is copied, not the key that generates it.
+                "authenticatorKey" => ("totp".to_owned(), "verificationCodeTotp"),
+                label => (format!("d.{n}"), label),
+            });
+        }
+    }
+    let others = [
+        ("private", "sshPrivateKey"),
+        ("public-key", "sshPublicKey"),
+        ("fingerprint", "sshFingerprint"),
+        ("notes-text", "notes"),
+    ];
+    let others = others
+        .into_iter()
+        .filter(|(key, _)| value(v, key).is_some());
+    all.extend(others.map(|(key, label)| (key.to_owned(), label)));
+    all
+}
+
+/// The key of the first website that the browser can open.
+pub fn first_website(v: &CipherView) -> Option<String> {
+    let mut uris = v.login.as_ref()?.uris.iter().flatten();
+    let n = uris.position(|u| u.uri.as_deref().is_some_and(can_open))?;
+    Some(format!("uri.{n}"))
+}
+
+/// A card is good until the end of its month.
+pub fn card_expired(v: &CipherView, today: NaiveDate) -> bool {
+    let Some(c) = &v.card else { return false };
+    let number = |t: &Option<String>| filled(t)?.trim().parse::<i32>().ok();
+    let Some(year) = number(&c.exp_year) else {
+        return false;
+    };
+    let year = if year < 100 { year + 2000 } else { year };
+    let month = number(&c.exp_month).filter(|m| (1..=12).contains(m));
+    // Without a month, until the end of the year.
+    (year, month.unwrap_or(12)) < (today.year(), today.month() as i32)
 }
 
 /// The detail view. Hidden values travel without their content until someone asks to see them.

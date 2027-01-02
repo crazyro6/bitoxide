@@ -161,8 +161,8 @@ impl App {
     }
 
     /// Whether its collections can be changed, or it can move to an organization.
-    pub fn can_share(&self, v: &CipherView) -> bool {
-        match v.organization_id {
+    pub fn can_share(&self, owner: Option<OrganizationId>) -> bool {
+        match owner {
             Some(o) => self.is_active(o),
             None => self.shared.borrow().writable().next().is_some(),
         }
@@ -273,7 +273,7 @@ impl App {
         let view = {
             let open_item = self.open_item.borrow();
             let Some(a) = open_item.as_ref() else { return };
-            if a.item.read_only.is_some() || !self.can_share(&a.item.view) {
+            if a.item.read_only.is_some() || !self.can_share(a.item.view.organization_id) {
                 return;
             }
             a.item.view.clone()

@@ -1,12 +1,12 @@
 import { Palette } from "std-widgets.slint";
-import { Theme, Texts, Icons, SiteIcons } from "theme.slint";
+import { Theme, Texts, Icons, SiteIcons, Tip } from "theme.slint";
 import { AppButton, AppIcon } from "common.slint";
 import { State, Actions } from "state.slint";
 import { LoginScreen, CodeScreen, ApprovalScreen, BrowserScreen, PasswordScreen, LockScreen } from "login.slint";
 import { VaultScreen } from "vault.slint";
-import { QuestionDialog, PasswordDialog, FolderDialog, ShareDialog, GeneratorDialog, ListDialog, SettingsDialog, PinDialog, KeyPasswordDialog, FingerprintDialog, LoginRequestDialog, AboutDialog, ExportDialog, ImportDialog, WorkingDialog, ResultDialog } from "dialogs.slint";
+import { QuestionDialog, PasswordDialog, FolderDialog, MoveDialog, ShareDialog, GeneratorDialog, ListDialog, SettingsDialog, PinDialog, KeyPasswordDialog, FingerprintDialog, LoginRequestDialog, AboutDialog, ExportDialog, ImportDialog, WorkingDialog, ResultDialog } from "dialogs.slint";
 
-export { State, Actions, Texts, Theme, SiteIcons }
+export { State, Actions, Texts, Theme, SiteIcons, Tip }
 
 /// The tray icon. It is separate from the window, so its texts arrive already translated.
 export component Tray inherits SystemTrayIcon {
@@ -109,6 +109,14 @@ export component AppWindow inherits Window {
         }
         Menu {
             title: Texts.t("edit");
+            MenuItem { title: Texts.t("undo"); activated => { Actions.edit-key("z"); } }
+            MenuItem { title: Texts.t("redo"); activated => { Actions.edit-key(State.on-windows ? "y" : "Z"); } }
+            MenuSeparator { }
+            MenuItem { title: Texts.t("cut"); activated => { Actions.edit-key("x"); } }
+            MenuItem { title: Texts.t("copy"); activated => { Actions.edit-key("c"); } }
+            MenuItem { title: Texts.t("paste"); activated => { Actions.edit-key("v"); } }
+            MenuItem { title: Texts.t("selectAll"); activated => { Actions.edit-key("a"); } }
+            MenuSeparator { }
             MenuItem { title: Texts.t("copyUsername"); shortcut: @keys(Control + U); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "user"); } }
             MenuItem { title: Texts.t("copyPassword"); shortcut: @keys(Control + P); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "password"); } }
             MenuItem { title: Texts.t("copyVerificationCodeTotp"); shortcut: @keys(Control + T); enabled: root.free && State.selected != ""; activated => { Actions.copy-from(State.selected, "totp"); } }
@@ -134,28 +142,55 @@ export component AppWindow inherits Window {
             }
             MenuItem { title: Texts.t("addAccount"); enabled: root.with-account; activated => { Actions.account-add(); } }
             MenuSeparator { }
+            MenuItem { title: Texts.t("premiumMembership"); enabled: root.free && !State.premium; activated => { Actions.open-website("#/settings/subscription/premium"); } }
             MenuItem { title: Texts.t("fingerprintPhrase"); enabled: root.free; activated => { Actions.view-fingerprint(); } }
             MenuItem { title: Texts.t("changeMasterPassword"); enabled: root.free; activated => { Actions.open-website("#/settings/security/password"); } }
             MenuItem { title: Texts.t("twoStepLogin"); enabled: root.free; activated => { Actions.open-website("#/settings/security/two-factor"); } }
             MenuItem { title: Texts.t("devices"); enabled: root.free; activated => { Actions.open-website("#/settings/security/device-management"); } }
+            MenuSeparator { }
+            MenuItem { title: Texts.t("deleteAccount"); enabled: root.free; activated => { Actions.open-website("#/settings/account"); } }
         }
         Menu {
             title: Texts.t("window");
             MenuItem { title: Texts.t("minimize"); activated => { Actions.minimize(); } }
+            MenuItem { title: Texts.t("hideToTray"); shortcut: @keys(Control + Shift + M); enabled: State.setting-run-in-background; activated => { Actions.hide(); } }
             MenuItem { title: Texts.t("alwaysOnTop"); shortcut: @keys(Control + Shift + T); checkable: true; checked: State.always-on-top; activated => { State.always-on-top = !State.always-on-top; } }
+            MenuSeparator { }
+            MenuItem { title: Texts.t("close"); activated => { Actions.close-window(); } }
         }
         Menu {
             title: Texts.t("help");
+            MenuItem { title: Texts.t("helpAndFeedback"); activated => { Actions.open-page("https://bitwarden.com/help"); } }
+            MenuItem { title: Texts.t("fileBugReport"); activated => { Actions.open-page("https://github.com/crazyro6/bitoxide/issues"); } }
+            MenuSeparator { }
+            MenuItem { title: Texts.t("goToWebVault"); enabled: State.screen != "login" || State.server-choice < 2; activated => { Actions.open-website(""); } }
+            Menu {
+                title: Texts.t("getMobileApp");
+                for p in [
+                    { name: "iOS", web: "https://itunes.apple.com/app/bitwarden-free-password-manager/id1137397744?mt=8" },
+                    { name: "Android", web: "https://play.google.com/store/apps/details?id=com.x8bit.bitwarden" },
+                ]: MenuItem { title: p.name; activated => { Actions.open-page(p.web); } }
+            }
+            Menu {
+                title: Texts.t("getBrowserExtension");
+                for p in [
+                    { name: "Chrome", web: "https://chromewebstore.google.com/detail/bitwarden-free-password-m/nngceckbapebfimnlniiiahkandclblb" },
+                    { name: "Firefox", web: "https://addons.mozilla.org/firefox/addon/bitwarden-password-manager/" },
+                    { name: "Opera", web: "https://addons.opera.com/extensions/details/bitwarden-free-password-manager/" },
+                    { name: "Edge", web: "https://microsoftedge.microsoft.com/addons/detail/jbkfoedolllekgbhcbcoahefnbanhhlh" },
+                ]: MenuItem { title: p.name; activated => { Actions.open-page(p.web); } }
+            }
+            MenuSeparator { }
             MenuItem { title: Texts.t("aboutApp"); enabled: State.dialog == ""; activated => { State.problem = ""; State.dialog = "about"; } }
         }
     }
 
     // When a dialog closes or the screen changes, the keyboard goes back to the window.
     property <string> dialog: State.dialog;
-    changed dialog => { if (root.dialog == "" && root.unlocked) { focus-root.focus(); } }
+    changed dialog => { Tip.text = ""; if (root.dialog == "" && root.unlocked) { focus-root.focus(); } }
     property <string> panel: State.panel;
-    changed panel => { if (root.panel != "edit" && root.dialog == "" && !focus-root.has-focus && root.unlocked) { focus-root.restore-focus(); } }
-    changed unlocked => { if (root.unlocked) { focus-root.focus(); } }
+    changed panel => { Tip.text = ""; if (root.panel != "edit" && root.dialog == "" && !focus-root.has-focus && root.unlocked) { focus-root.restore-focus(); } }
+    changed unlocked => { Tip.text = ""; if (root.unlocked) { focus-root.focus(); } }
 
     focus-root := FocusScope {
         focus-on-click: false;
@@ -184,6 +219,7 @@ export component AppWindow inherits Window {
         if State.dialog == "question": QuestionDialog { }
         if State.dialog == "password": PasswordDialog { }
         if State.dialog == "folder": FolderDialog { }
+        if State.dialog == "move": MoveDialog { }
         if State.dialog == "share": ShareDialog { }
         if State.dialog == "generator": GeneratorDialog { }
         if State.dialog == "generator-history": ListDialog { }
@@ -214,6 +250,17 @@ export component AppWindow inherits Window {
                 VerticalLayout { alignment: center; AppIcon { source: @image-url("icons/check.svg"); color: Theme.background; } }
                 notice-text := Text { text: State.notice; color: Theme.background; vertical-alignment: center; overflow: elide; accessible-role: none; }
             }
+        }
+        // Under its button, or above it if there is no room. Always whole inside the window.
+        if Tip.text != "": Rectangle {
+            property <length> under: Tip.bottom + 4px - parent.absolute-position.y;
+            x: max(4px, min(parent.width - self.width - 4px, Tip.middle - self.width / 2));
+            y: self.under + self.height <= parent.height ? self.under : Tip.top - self.height - 4px - parent.absolute-position.y;
+            width: min(parent.width - 8px, tip-name.preferred-width + 12px);
+            height: 22px;
+            border-radius: 4px;
+            background: Theme.text;
+            tip-name := Text { width: parent.width - 12px; text: Tip.text; color: Theme.background; font-size: 11px; overflow: elide; horizontal-alignment: center; accessible-role: none; }
         }
     }
     property <int> search-requests;

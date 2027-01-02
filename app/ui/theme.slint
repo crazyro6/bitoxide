@@ -27,6 +27,14 @@ export global Texts {
     public pure function t(key: string) -> string { translate(key, language) }
 }
 
+/// The name of the button under the pointer, and where that button is in the window.
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> middle;
+    in-out property <length> top;
+    in-out property <length> bottom;
+}
+
 /// The site icons. The number changes when one arrives.
 export global SiteIcons {
     pure callback icon(string, int) -> image;

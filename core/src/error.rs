@@ -11,6 +11,10 @@ pub enum CoreError {
     OldAttachment,
     #[error("the master password is not correct")]
     WrongPassword,
+    /// Rejected, and the server did not say how this account is really encrypted: either something is
+    /// wrong, or it was worked out with settings that are not the account's.
+    #[error("the login was rejected, and the server hid the account's encryption settings")]
+    HiddenSettings,
     #[error("the PIN is not correct")]
     WrongPin,
     /// Too many wrong PINs: it is no longer accepted and the account must be logged out.
