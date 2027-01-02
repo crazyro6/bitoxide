@@ -487,7 +487,7 @@
   "replaceOfficial": "Usar en lugar de Bitwarden",
   "replaceOfficialHelp": "La extensión del navegador y los enlaces «bitwarden://» llegarán a este programa y no a la app oficial, que sigue instalada. Se guarda lo que hay ahora para poder volver atrás. Si abres la app oficial, puede recuperarlos.",
   "replacementUndo": "Volver a la app oficial",
-  "replacementUndone": "Todo está como antes.",
+  "replacementUndone": "Todo está como antes. Cierra el navegador y ábrelo otra vez.",
   "replacementHelp": "Para desbloquear la extensión del navegador con Windows Hello desde este programa, y para entrar con Duo.",
   "replacementHelpOnLinux": "Para desbloquear la extensión del navegador desde este programa, y para entrar con Duo.",
   "replacementHelpOnMac": "Para desbloquear la extensión del navegador con Touch ID desde este programa, y para entrar con Duo.",

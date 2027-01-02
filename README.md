@@ -112,7 +112,7 @@ You only do this once per computer. Self-hosted servers accept email and passwor
 
 Nothing on your system changes until you ask for it. In *Settings* there is a button called **Use instead of Bitwarden**: the browser extension and the `bitwarden://` links then go to Bitoxide. It saves what was there before, and another button puts it back.
 
-To unlock the browser extension, turn on the system unlock (Windows Hello, Touch ID or polkit) for that account in Bitoxide first.
+To unlock the browser extension, turn on the system unlock (Windows Hello, Touch ID or polkit) for that account in Bitoxide first. Keep the extension up to date: it has been tested with version 2026.11.3, and older ones may not connect.
 
 On Linux, browsers installed as Flatpak cannot reach Bitoxide.
 
@@ -165,7 +165,7 @@ Your data is in `%LOCALAPPDATA%\Bitoxide` on Windows, `~/.local/share/Bitoxide` 
 - About a third of the texts are only in English and Spanish. Other languages show those in English.
 - On Linux and macOS, security keys work without their PIN. Keys that only support the old U2F standard do not work there.
 - On Linux, Bitoxide locks after a period without use on GNOME, KDE and any X11 desktop. On other Wayland desktops it only counts the time since you last touched its window.
-- Not tried yet against the real thing: Duo, a physical security key, the alias services, and unlocking the extension in Edge and Firefox. Many features have only been tested against Vaultwarden.
+- Not tried yet against the real thing: Duo, a physical security key, the alias services, and unlocking the extension in Edge and in Firefox itself (it works in Zen, which is made from it). Many features have only been tested against Vaultwarden.
 
 The full list, with the reason for each one, is in [docs/design.md](docs/design.md).
 

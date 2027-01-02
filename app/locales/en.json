@@ -487,7 +487,7 @@
   "replaceOfficial": "Use instead of Bitwarden",
   "replaceOfficialHelp": "The browser extension and “bitwarden://” links will come to this app and not to the official one, which stays installed. The current setup is saved so you can go back. If you open the official app, it may take them back.",
   "replacementUndo": "Go back to the official app",
-  "replacementUndone": "Everything is as it was.",
+  "replacementUndone": "Everything is as it was. Close your browser and open it again.",
   "replacementHelp": "To unlock the browser extension with Windows Hello through this app, and to log in with Duo.",
   "replacementHelpOnLinux": "To unlock the browser extension through this app, and to log in with Duo.",
   "replacementHelpOnMac": "To unlock the browser extension with Touch ID through this app, and to log in with Duo.",

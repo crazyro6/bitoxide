@@ -112,7 +112,7 @@ Solo se hace una vez por equipo. Los servidores propios aceptan correo y contras
 
 Nada cambia en tu equipo hasta que lo pides. En *Ajustes* está el botón **Usar en lugar de Bitwarden**: la extensión del navegador y los enlaces `bitwarden://` pasan a llegar a Bitoxide. Guarda lo que había antes, y otro botón lo deja como estaba.
 
-Para desbloquear la extensión, activa antes el desbloqueo del sistema (Windows Hello, Touch ID o polkit) para esa cuenta en Bitoxide.
+Para desbloquear la extensión, activa antes el desbloqueo del sistema (Windows Hello, Touch ID o polkit) para esa cuenta en Bitoxide. Ten la extensión al día: se ha probado con la versión 2026.11.3, y las más viejas pueden no conectar.
 
 En Linux, los navegadores instalados como Flatpak no llegan a Bitoxide.
 
@@ -165,7 +165,7 @@ Tus datos están en `%LOCALAPPDATA%\Bitoxide` en Windows, `~/.local/share/Bitoxi
 - Cerca de un tercio de los textos solo está en español e inglés. En los demás idiomas salen en inglés.
 - En Linux y macOS las llaves de seguridad funcionan sin su PIN, y las que solo admiten el antiguo U2F no funcionan.
 - En Linux se bloquea por falta de uso en GNOME, KDE y cualquier escritorio con X11. En otros escritorios con Wayland solo cuenta el tiempo desde que tocaste su ventana.
-- Sin probar con lo de verdad: Duo, una llave de seguridad física, los servicios de alias y abrir la extensión en Edge y Firefox. Muchas funciones solo se han probado con Vaultwarden.
+- Sin probar con lo de verdad: Duo, una llave de seguridad física, los servicios de alias y abrir la extensión en Edge y en el propio Firefox (funciona en Zen, que está hecho a partir de él). Muchas funciones solo se han probado con Vaultwarden.
 
 La lista completa, con el motivo de cada ausencia, está en [docs/design.md](docs/design.md) (en inglés).
 

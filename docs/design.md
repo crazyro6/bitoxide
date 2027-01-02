@@ -72,13 +72,15 @@ Every change has to keep these:
 | Login, two-step login, sync, organizations, Send, attachments, import and export | Automatic tests against Vaultwarden. See [core/tests](../core/tests/README.md) and [app/tests](../app/tests/README.md) |
 | Encrypted exports | Opened with OpenSSL, and the ones made with OpenSSL opened here |
 | Unlocking the extension | Unmodified, on a separate Chrome, in Windows and Linux |
+| The extension with the real Windows Hello window | By hand on Windows 11, with *Use instead of Bitwarden* and extension 2026.11.3, in Zen (made from Firefox) and Helium (made from Chromium) |
+| *Go back to the official app* | By hand on Windows 11: the registry ended up as it was before, and the files of Bitoxide for the browsers were gone |
 | SSH agent | With the system's `ssh`, `ssh-add` and `ssh-keygen` |
 | `.deb` | Install, sign in, unlock and remove on clean Debian 12 and Ubuntu 24.04 |
 | macOS | On a GitHub machine with macOS 15: the tests that need no server, opening, the keychain and the second copy |
 
 With 1,000 items on a local server: unlocking takes about 80 ms, decrypting them all 16 to 27 ms, and a change made on another device shows up in about 30 ms.
 
-**Not checked yet:** the real Windows Hello window, Duo, a physical security key, the alias services, Sends for specific people, the extension in Edge and Firefox, whole GNOME and KDE desktops, a computer that really goes to sleep, and signing in to an account on a Mac.
+**Not checked yet:** Duo, a physical security key, the alias services, Sends for specific people, the extension in Edge and in Firefox itself, whole GNOME and KDE desktops, a computer that really goes to sleep, and signing in to an account on a Mac.
 
 ## What is missing, and why
 
