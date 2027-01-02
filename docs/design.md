@@ -58,6 +58,7 @@ Every change has to keep these:
 - **Local files** are locked with DPAPI on Windows and with a key from the system keyring on Linux and macOS.
 - **Memory:** no other program of the same user can read this one's. On Linux, that is why the file dialog is opened by another copy without secrets.
 - **Browser extension:** it asks for the key every time, and only gets it after the system unlock.
+- **SSH agent:** by default it asks every time. If it is told to remember, the yes is for one program, one key and one kind of thing, and it is forgotten on locking. What another computer asks for through `ssh -A` always asks, even with "never", because it arrives in the name of the local `ssh`.
 - **Single sign-on** comes back through `http://localhost`, one of the two ways the official app uses.
 - **Installer and portable version** are the same program: it installs itself when its name contains `setup`, and it is portable when there is a `data` folder next to it.
 - **Updates** must be newer, whole and signed with the project's key (`app/signing.pub`). While that file is empty they are off. They are looked for on opening and once a day, and announced in a gap of the sidebar that covers nothing. On Windows the program downloads the new one while it is still in use and restarts by itself, unless something is half done: then it waits to be told.

@@ -321,6 +321,8 @@
 "show": "చూపించు",
 "specialCharactersDescription": "ప్రత్యేక అక్షరాలను చేర్చండి",
 "specificPeople": "నిర్దిష్ట వ్యక్తులు",
+"sshAgentPromptBehaviorAlways": "ఎల్లప్పుడూ",
+"sshAgentPromptBehaviorNever": "ఎప్పుడూ వద్దు",
 "sshFingerprint": "వేలిముద్ర",
 "sshKeyWrongPassword": "మీరు నమోదు చేసిన పాస్‌వర్డ్ తప్పు.",
 "sshPrivateKey": "ప్రైవేట్ కీ",

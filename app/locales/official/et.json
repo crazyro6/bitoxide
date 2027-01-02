@@ -316,6 +316,8 @@
 "show": "Näita",
 "specialCharactersDescription": "Kasuta sümboleid",
 "specificPeople": "Konkreetsed isikud",
+"sshAgentPromptBehaviorAlways": "Alati",
+"sshAgentPromptBehaviorNever": "Mitte kunagi",
 "sshFingerprint": "Sõrmejälg",
 "sshKeyWrongPassword": "Sinu sisestatud salasõna pole õige.",
 "sshPrivateKey": "Privaatvõti",

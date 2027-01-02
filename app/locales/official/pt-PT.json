@@ -329,6 +329,8 @@
 "show": "Mostrar",
 "specialCharactersDescription": "Incluir caracteres especiais",
 "specificPeople": "Pessoas específicas",
+"sshAgentPromptBehaviorAlways": "Sempre",
+"sshAgentPromptBehaviorNever": "Nunca",
 "sshFingerprint": "Impressão digital",
 "sshKeyWrongPassword": "A palavra-passe que introduziu está incorreta.",
 "sshPrivateKey": "Chave privada",

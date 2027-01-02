@@ -322,6 +322,8 @@
 "show": "Zobrazit",
 "specialCharactersDescription": "Zahrnout speciální znaky",
 "specificPeople": "Vybraní lidé",
+"sshAgentPromptBehaviorAlways": "Vždy",
+"sshAgentPromptBehaviorNever": "Nikdy",
 "sshFingerprint": "Otisk prstu",
 "sshKeyWrongPassword": "Zadané heslo není správné.",
 "sshPrivateKey": "Soukromý klíč",

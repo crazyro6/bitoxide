@@ -275,6 +275,7 @@ export component SettingsDialog inherits Card {
             if State.on-windows: Choice { text: Texts.t("autoType"); ComboBox { width: 200px; model: [Texts.t("never"), "Ctrl + Alt + B", "Ctrl + Alt + P", "Ctrl + Alt + U", "Ctrl + Alt + Y"]; current-index <=> State.setting-auto-type; accessible-label: Texts.t("autoType"); selected => { Actions.save-settings(); } } }
             if State.on-windows: Text { text: Texts.t("autoTypeHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
             CheckBox { text: Texts.t("sshSetting"); checked <=> State.setting-ssh; toggled => { Actions.save-settings(); } }
+            if State.setting-ssh: Choice { text: Texts.t("sshAgentPromptBehavior"); ComboBox { width: 200px; model: [Texts.t("sshAgentPromptBehaviorAlways"), Texts.t("sshUntilLocked"), Texts.t("sshAgentPromptBehaviorNever")]; current-index <=> State.setting-ssh-asks; accessible-label: Texts.t("sshAgentPromptBehavior"); selected => { Actions.save-settings(); } } }
             Text { text: Texts.t("sshHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }
             Rectangle { height: 1px; background: Theme.border-line; }
             Text { text: State.replacement-active ? Texts.t("replacementActive") : Texts.t("replacementHelp"); color: Theme.muted; font-size: 12px; wrap: word-wrap; }

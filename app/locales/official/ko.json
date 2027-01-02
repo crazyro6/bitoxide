@@ -321,6 +321,8 @@
 "show": "표시",
 "specialCharactersDescription": "특수 문자 포함",
 "specificPeople": "지정한 인원",
+"sshAgentPromptBehaviorAlways": "항상",
+"sshAgentPromptBehaviorNever": "절대 안 함",
 "sshFingerprint": "지문",
 "sshKeyWrongPassword": "입력된 비밀번호가 올바르지 않습니다.",
 "sshPrivateKey": "비공개 키",

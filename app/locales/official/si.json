@@ -322,6 +322,8 @@
 "show": "පෙන්වන්න",
 "specialCharactersDescription": "විශේෂ අක්ෂර ඇතුළත් කරන්න",
 "specificPeople": "නිශ්චිත පුද්ගලයින්",
+"sshAgentPromptBehaviorAlways": "සැමවිටම",
+"sshAgentPromptBehaviorNever": "කිසිවිටෙක නැත",
 "sshFingerprint": "ඇඟිලි සලකුණ",
 "sshKeyWrongPassword": "ඔබ ඇතුළත් කළ මුරපදය වැරදියි.",
 "sshPrivateKey": "පෞද්ගලික යතුර",

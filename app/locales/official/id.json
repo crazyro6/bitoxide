@@ -313,6 +313,8 @@
 "show": "Tampilkan",
 "specialCharactersDescription": "Sertakan karakter khusus",
 "specificPeople": "Orang tertentu",
+"sshAgentPromptBehaviorAlways": "Selalu",
+"sshAgentPromptBehaviorNever": "Tidak pernah",
 "sshFingerprint": "Sidik jari",
 "sshKeyWrongPassword": "Kata sandi yang Anda masukkan salah.",
 "sshPrivateKey": "Kunci pribadi",

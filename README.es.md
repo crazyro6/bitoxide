@@ -67,7 +67,7 @@ Lo que cambia de un sistema a otro:
 
 **En tu equipo**
 - Desbloquea la extensión oficial del navegador con el sistema, en Chrome, Edge, Firefox, Brave y otros.
-- Agente SSH que pregunta en cada uso.
+- Agente SSH que pregunta en cada uso, o solo una vez hasta que se bloquee la caja fuerte.
 - Autoescritura en otros programas con un atajo (Windows).
 - Icono junto al reloj, inicio con la sesión y bloqueo al bloquear o suspender el equipo.
 - Impedir las capturas de pantalla, si quieres.

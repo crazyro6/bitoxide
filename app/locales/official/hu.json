@@ -325,6 +325,8 @@
 "show": "Megjelenítés",
 "specialCharactersDescription": "Speciális karakterek bevonása",
 "specificPeople": "Adott személyek",
+"sshAgentPromptBehaviorAlways": "Mindig",
+"sshAgentPromptBehaviorNever": "Soha",
 "sshFingerprint": "Ujjlenyomat",
 "sshKeyWrongPassword": "A megadott jelszó helytelen.",
 "sshPrivateKey": "Személyes kulcs",

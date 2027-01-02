@@ -329,6 +329,8 @@
 "show": "显示",
 "specialCharactersDescription": "包含特殊字符",
 "specificPeople": "指定的人员",
+"sshAgentPromptBehaviorAlways": "始终",
+"sshAgentPromptBehaviorNever": "从不",
 "sshFingerprint": "指纹",
 "sshKeyWrongPassword": "您输入的密码不正确。",
 "sshPrivateKey": "私钥",

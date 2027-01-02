@@ -315,6 +315,8 @@
 "show": "Visa",
 "specialCharactersDescription": "Inkludera specialtecken",
 "specificPeople": "Specifika personer",
+"sshAgentPromptBehaviorAlways": "Alltid",
+"sshAgentPromptBehaviorNever": "Aldrig",
 "sshFingerprint": "Fingeravtryck",
 "sshKeyWrongPassword": "Lösenordet du har angett är felaktigt.",
 "sshPrivateKey": "Privat nyckel",

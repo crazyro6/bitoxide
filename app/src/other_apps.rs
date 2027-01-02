@@ -17,6 +17,16 @@ const WINDOW_TITLE_PREFIX: &str = "apptitle://";
 /// The letter that goes with Ctrl and Alt. The first is the official app's.
 const LETTERS: [u8; 4] = *b"BPUY";
 
+/// A yes that is reused: to that program, with that key and for the same kind of thing.
+pub type Allowed = (Vec<u8>, String, bool);
+
+/// `None` if a yes to this must not be reused: it is not known who asks, or it may be another
+/// computer.
+fn to_remember(p: &SshRequest) -> Option<Allowed> {
+    let program = p.program.clone().filter(|_| p.from_here)?;
+    Some((p.public_key.clone(), program, p.is_git))
+}
+
 struct SshGuard;
 
 #[async_trait::async_trait]
@@ -50,10 +60,39 @@ impl SshGate for SshGuard {
     }
 
     async fn allow_it(&self, p: SshRequest) -> bool {
+        let known = to_remember(&p);
+        let (asked, p_from_here) = (known.clone(), p.from_here);
+        let now = in_app(move |app| {
+            let yes = match app.settings.borrow().ssh_asks {
+                1 => asked.is_some_and(|a| app.ssh_allowed.borrow().contains(&a)),
+                // Another computer always has to ask.
+                2 => p_from_here,
+                _ => false,
+            };
+            Some((yes, app.ssh_turn.get()))
+        });
+        let Some((already, turn)) = now.await else {
+            return false;
+        };
+        if already {
+            return true;
+        }
         let text = question(&p);
         let title = t("sshkeyApprovalTitle");
         let r = tokio::task::spawn_blocking(move || system::ask_on_top(&title, &text));
-        r.await.unwrap_or(false)
+        let yes = r.await.unwrap_or(false);
+        if let Some(known) = known.filter(|_| yes) {
+            let keep = in_app(move |app| {
+                let until_locked = app.settings.borrow().ssh_asks == 1;
+                // It may have been locked while it was asking.
+                if until_locked && app.ssh_turn.get() == turn {
+                    app.ssh_allowed.borrow_mut().insert(known);
+                }
+                Some(())
+            });
+            keep.await;
+        }
+        yes
     }
 }
 
@@ -64,6 +103,12 @@ fn question(p: &SshRequest) -> String {
 }
 
 impl App {
+    /// The next time, every program has to ask again.
+    pub fn forget_ssh(&self) {
+        self.ssh_allowed.borrow_mut().clear();
+        self.ssh_turn.set(self.ssh_turn.get() + 1);
+    }
+
     /// Leaves the SSH agent as the settings say.
     pub fn set_ssh(&self) {
         let yes = self.settings.borrow().ssh;

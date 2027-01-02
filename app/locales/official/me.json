@@ -316,6 +316,8 @@
 "show": "Prikaži",
 "specialCharactersDescription": "Uključi specijalne znakove",
 "specificPeople": "Određene osobe",
+"sshAgentPromptBehaviorAlways": "Uvijek",
+"sshAgentPromptBehaviorNever": "Nikada",
 "sshFingerprint": "Otisak prsta",
 "sshKeyWrongPassword": "Lozinka koju ste unijeli nije ispravna.",
 "sshPrivateKey": "Privatni ključ",

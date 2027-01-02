@@ -320,6 +320,8 @@
 "show": "Dangos",
 "specialCharactersDescription": "Cynnwys nodau arbennig",
 "specificPeople": "Pobl benodol",
+"sshAgentPromptBehaviorAlways": "Bob amser",
+"sshAgentPromptBehaviorNever": "Byth",
 "sshFingerprint": "Olion bysedd",
 "sshKeyWrongPassword": "Mae'r cyfrinair a nodoch yn anghywir.",
 "sshPrivateKey": "Allwedd breifat",

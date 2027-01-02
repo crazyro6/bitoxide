@@ -325,6 +325,8 @@
 "show": "Göstər",
 "specialCharactersDescription": "Xüsusi xarakterləri daxil et",
 "specificPeople": "Xüsusi insanlar",
+"sshAgentPromptBehaviorAlways": "Həmişə",
+"sshAgentPromptBehaviorNever": "Heç vaxt",
 "sshFingerprint": "Barmaq izi",
 "sshKeyWrongPassword": "Daxil etdiyiniz parol yanlışdır.",
 "sshPrivateKey": "Private açar",

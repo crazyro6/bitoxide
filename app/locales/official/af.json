@@ -317,6 +317,8 @@
 "show": "Wys",
 "specialCharactersDescription": "Sluit spesiale karakters in",
 "specificPeople": "Spesifieke mense",
+"sshAgentPromptBehaviorAlways": "Altyd",
+"sshAgentPromptBehaviorNever": "Nooit",
 "sshFingerprint": "Vingerafdruk",
 "sshKeyWrongPassword": "Die wagwoord wat jy ingetik het, is verkeerd.",
 "sshPrivateKey": "Privaatsleutel",

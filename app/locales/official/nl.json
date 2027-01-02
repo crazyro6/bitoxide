@@ -319,6 +319,8 @@
 "show": "Weergeven",
 "specialCharactersDescription": "Speciale tekens toevoegen",
 "specificPeople": "Specifieke mensen",
+"sshAgentPromptBehaviorAlways": "Altijd",
+"sshAgentPromptBehaviorNever": "Nooit",
 "sshFingerprint": "Vingerafdruk",
 "sshKeyWrongPassword": "Het door jou ingevoerde wachtwoord is onjuist.",
 "sshPrivateKey": "Privésleutel",

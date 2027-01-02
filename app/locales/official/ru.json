@@ -327,6 +327,8 @@
 "show": "Показать",
 "specialCharactersDescription": "Включить специальные символы",
 "specificPeople": "Конкретные пользователи",
+"sshAgentPromptBehaviorAlways": "Всегда",
+"sshAgentPromptBehaviorNever": "Никогда",
 "sshFingerprint": "Отпечаток",
 "sshKeyWrongPassword": "Введенный пароль неверен.",
 "sshPrivateKey": "Приватный ключ",

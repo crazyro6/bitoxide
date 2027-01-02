@@ -325,6 +325,8 @@
 "show": "Montri",
 "specialCharactersDescription": "Inkluzive la specialajn signojn",
 "specificPeople": "Specifaj personoj",
+"sshAgentPromptBehaviorAlways": "Ĉiam",
+"sshAgentPromptBehaviorNever": "Neniam",
 "sshFingerprint": "Fingrospuro",
 "sshKeyWrongPassword": "La enigita pasvorto malĝustas.",
 "sshPrivateKey": "Privata ŝlosilo",

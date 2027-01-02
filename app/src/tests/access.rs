@@ -315,7 +315,24 @@ fn with_other_apps() {
         }
     }
 
-    // Locked, it waits for the person to unlock it.
+    // "Once, until it locks": the second time it does not ask.
+    let asked = || crate::system::QUESTIONS.lock().unwrap().0.len();
+    let signs = |m: &TestDesk| {
+        let thread = sign(true);
+        m.wait_for("ssh-keygen", |_| thread.is_finished());
+        thread.join().unwrap()
+    };
+    m.app.settings.borrow_mut().ssh_asks = 1;
+    let before = asked();
+    assert!(signs(&m) && signs(&m));
+    assert_eq!(asked(), before + 1);
+    // "Never" does not ask.
+    m.app.settings.borrow_mut().ssh_asks = 2;
+    assert!(signs(&m));
+    assert_eq!(asked(), before + 1);
+    m.app.settings.borrow_mut().ssh_asks = 1;
+
+    // Locked, it waits for the person to unlock it, and then it asks again.
     a.invoke_lock();
     m.wait_for("closed", |m| m.opened() == 0);
     let thread = sign(true);
@@ -325,6 +342,7 @@ fn with_other_apps() {
     m.press("Unlock");
     m.wait_for("ssh-keygen", |_| thread.is_finished());
     assert!(thread.join().unwrap());
+    assert_eq!(asked(), before + 2);
 
     // The extension can ask for it while locked, and confirming does not unlock it here.
     m.wait_for("inside", |m| m.e().get_screen() == "vault");

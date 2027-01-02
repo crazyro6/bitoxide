@@ -329,6 +329,8 @@
 "show": "Показване",
 "specialCharactersDescription": "Включване на специални знаци",
 "specificPeople": "Определени хора",
+"sshAgentPromptBehaviorAlways": "Винаги",
+"sshAgentPromptBehaviorNever": "Никога",
 "sshFingerprint": "Отпечатък",
 "sshKeyWrongPassword": "Въведената парола е неправилна.",
 "sshPrivateKey": "Частен ключ",

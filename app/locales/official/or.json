@@ -321,6 +321,8 @@
 "show": "ଦେଖାନ୍ତୁ",
 "specialCharactersDescription": "ବିଶେଷ ଅକ୍ଷର ଅନ୍ତର୍ଭୁକ୍ତ କରନ୍ତୁ",
 "specificPeople": "ନିର୍ଦ୍ଦିଷ୍ଟ ଲୋକ",
+"sshAgentPromptBehaviorAlways": "ସର୍ବଦା",
+"sshAgentPromptBehaviorNever": "କେବେ ନୁହେଁ",
 "sshFingerprint": "ଆଙ୍ଗୁଠି ଛାପ",
 "sshKeyWrongPassword": "ଆପଣ ଦେଇଥିବା ପାସୱର୍ଡ ଭୁଲ୍।",
 "sshPrivateKey": "ବ୍ୟକ୍ତିଗତ କୀ",

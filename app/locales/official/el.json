@@ -320,6 +320,8 @@
 "show": "Εμφάνιση",
 "specialCharactersDescription": "Συμπερίληψη ειδικών χαρακτήρων",
 "specificPeople": "Συγκεκριμένα άτομα",
+"sshAgentPromptBehaviorAlways": "Πάντα",
+"sshAgentPromptBehaviorNever": "Ποτέ",
 "sshFingerprint": "Αποτύπωμα",
 "sshKeyWrongPassword": "Ο κωδικός πρόσβασης που εισάγατε είναι λάθος.",
 "sshPrivateKey": "Ιδιωτικό κλειδί",

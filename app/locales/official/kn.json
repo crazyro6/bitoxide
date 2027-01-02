@@ -322,6 +322,8 @@
 "show": "ತೋರಿಸು",
 "specialCharactersDescription": "ವಿಶೇಷ ಅಕ್ಷರಗಳನ್ನು ಸೇರಿಸು",
 "specificPeople": "ನಿರ್ದಿಷ್ಟ ವ್ಯಕ್ತಿಗಳು",
+"sshAgentPromptBehaviorAlways": "ಯಾವಾಗಲೂ",
+"sshAgentPromptBehaviorNever": "ಎಂದಿಗೂ",
 "sshFingerprint": "ಫಿಂಗರ್ಪ್ರಿಂಟ್",
 "sshKeyWrongPassword": "ನೀವು ನಮೂದಿಸಿದ ಪಾಸ್ವರ್ಡ್ ತಪ್ಪಾಗಿದೆ.",
 "sshPrivateKey": "ಖಾಸಗಿ ಕೀ",

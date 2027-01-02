@@ -324,6 +324,8 @@
 "show": "表示",
 "specialCharactersDescription": "特殊記号を含める",
 "specificPeople": "特定の人",
+"sshAgentPromptBehaviorAlways": "常に表示する",
+"sshAgentPromptBehaviorNever": "表示しない",
 "sshFingerprint": "フィンガープリント",
 "sshKeyWrongPassword": "入力されたパスワードが間違っています。",
 "sshPrivateKey": "秘密鍵",

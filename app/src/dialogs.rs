@@ -30,6 +30,7 @@ impl App {
     /// Clears everything about the open account from the screen and from here.
     pub fn clear(&self) {
         self.epoch.set(self.epoch.get() + 1);
+        self.forget_ssh();
         if let Some(job) = self.wait.take() {
             job.abort();
         }
@@ -524,6 +525,10 @@ impl App {
             a.run_in_background = e.get_setting_run_in_background();
             a.screenshots = e.get_setting_screenshots();
             a.ssh = e.get_setting_ssh();
+            if a.ssh_asks != e.get_setting_ssh_asks() {
+                a.ssh_asks = e.get_setting_ssh_asks();
+                self.forget_ssh();
+            }
             a.auto_type_hotkey = e.get_setting_auto_type();
             a.updates = e.get_setting_updates();
         });
@@ -542,6 +547,7 @@ impl App {
                 e.set_setting_on_lock(a.on_lock);
                 e.set_setting_clipboard(a.clipboard);
                 e.set_setting_auto_type(a.auto_type_hotkey);
+                e.set_setting_ssh_asks(a.ssh_asks);
             });
         }
         self.set_tray();

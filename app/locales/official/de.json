@@ -314,6 +314,8 @@
 "show": "Anzeigen",
 "specialCharactersDescription": "Sonderzeichen einschließen",
 "specificPeople": "Bestimmte Personen",
+"sshAgentPromptBehaviorAlways": "Immer",
+"sshAgentPromptBehaviorNever": "Nie",
 "sshFingerprint": "Fingerabdruck",
 "sshKeyWrongPassword": "Dein eingegebenes Passwort ist falsch.",
 "sshPrivateKey": "Privater Schlüssel",

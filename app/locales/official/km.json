@@ -322,6 +322,8 @@
 "show": "បង្ហាញ",
 "specialCharactersDescription": "រួមបញ្ចូលតួអក្សរពិសេស",
 "specificPeople": "បុគ្គលជាក់លាក់",
+"sshAgentPromptBehaviorAlways": "ជានិច្ច",
+"sshAgentPromptBehaviorNever": "មិនដែល",
 "sshFingerprint": "ស្នាមម្រាមដៃ",
 "sshKeyWrongPassword": "ពាក្យសម្ងាត់ដែលអ្នកបានបញ្ចូលមិនត្រឹមត្រូវទេ។",
 "sshPrivateKey": "កូនសោឯកជន",

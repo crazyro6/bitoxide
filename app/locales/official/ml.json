@@ -322,6 +322,8 @@
 "show": "കാണിക്കുക",
 "specialCharactersDescription": "പ്രത്യേക പ്രതീകങ്ങൾ ഉൾപ്പെടുത്തുക",
 "specificPeople": "പ്രത്യേക വ്യക്തികൾ",
+"sshAgentPromptBehaviorAlways": "എല്ലായ്പ്പോഴും",
+"sshAgentPromptBehaviorNever": "ഒരിക്കലും",
 "sshFingerprint": "ഫിംഗർപ്രിന്റ്",
 "sshKeyWrongPassword": "നിങ്ങൾ നൽകിയ പാസ്വേഡ് തെറ്റാണ്.",
 "sshPrivateKey": "സ്വകാര്യ കീ",

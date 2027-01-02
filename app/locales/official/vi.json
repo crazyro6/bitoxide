@@ -322,6 +322,8 @@
 "show": "Hiển thị",
 "specialCharactersDescription": "Bao gồm các ký tự đặc biệt",
 "specificPeople": "Những người cụ thể",
+"sshAgentPromptBehaviorAlways": "Luôn luôn",
+"sshAgentPromptBehaviorNever": "Không bao giờ",
 "sshFingerprint": "Vân tay",
 "sshKeyWrongPassword": "Mật khẩu bạn đã nhập không đúng.",
 "sshPrivateKey": "Khóa riêng tư",

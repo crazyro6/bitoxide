@@ -26,6 +26,10 @@ const REQUEST_KEYS: u8 = 11;
 const KEYS: u8 = 12;
 const REQUEST_SIGNATURE: u8 = 13;
 const SIGNING_KEY: u8 = 14;
+const EXTENSION: u8 = 27;
+const SUCCESS: u8 = 6;
+/// How `ssh` tells which connection it is for (PROTOCOL.agent).
+const SESSION_BIND: &[u8] = b"session-bind@openssh.com";
 const WITH_SHA256: u32 = 2;
 const WITH_SHA512: u32 = 4;
 
@@ -33,6 +37,11 @@ const WITH_SHA512: u32 = 4;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SshRequest {
     pub key: String,
+    /// The public key. Two items can have the same name.
+    pub public_key: Vec<u8>,
+    /// It is known to come from this computer. What another computer asks through `ssh -A` arrives
+    /// in the name of the local `ssh`, so a yes given to that one must not be reused.
+    pub from_here: bool,
     /// The program's name, if known.
     pub program: Option<String>,
     /// It signs something for git, and not a connection.
@@ -73,6 +82,7 @@ async fn converse(
     program: Option<String>,
     app: Arc<dyn SshGate>,
 ) -> std::io::Result<()> {
+    let mut binding = Binding::Unknown;
     loop {
         let n = channel.read_u32().await? as usize;
         if n > MAX {
@@ -80,7 +90,7 @@ async fn converse(
         }
         let mut request = vec![0; n];
         channel.read_exact(&mut request).await?;
-        let r = reply_with(&request, &program, &*app).await;
+        let r = reply_with(&request, &program, &mut binding, &*app).await;
         let r = r.unwrap_or_else(|| vec![FAILURE]);
         let mut everything = Vec::with_capacity(r.len() + 4);
         put(&mut everything, &r);
@@ -88,10 +98,39 @@ async fn converse(
     }
 }
 
+/// What `ssh` has said about the connection it is signing for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Binding {
+    Unknown,
+    Direct,
+    /// Another computer is on the other side. It never stops being so.
+    Forwarded,
+}
+
+impl Binding {
+    /// `None` if the message is not understood.
+    fn after(self, mut message: &[u8]) -> Option<Self> {
+        if remove(&mut message)? != SESSION_BIND {
+            return None;
+        }
+        // The server's key, the session and its signature. It is not checked: whoever talks here is
+        // already a program of this person, and saying "forwarded" only makes it ask more.
+        for _ in 0..3 {
+            remove(&mut message)?;
+        }
+        match message {
+            [0] if self != Self::Forwarded => Some(Self::Direct),
+            [_] => Some(Self::Forwarded),
+            _ => None,
+        }
+    }
+}
+
 /// `None` if it cannot or the person does not want to.
 async fn reply_with(
     request: &[u8],
     program: &Option<String>,
+    binding: &mut Binding,
     app: &dyn SshGate,
 ) -> Option<Vec<u8>> {
     let (what, mut rest) = request.split_first()?;
@@ -112,10 +151,19 @@ async fn reply_with(
             let how = u32::from_be_bytes(rest.try_into().ok()?);
             let keys = keys(app).await;
             let (_, key, private) = keys.into_iter().find(|(p, ..)| p == requested)?;
+            let is_git = is_for_git(data);
             let p = SshRequest {
                 key,
+                public_key: requested.to_vec(),
+                // `ssh-keygen`, which signs for git, does not connect anywhere and says nothing. An
+                // `ssh` that says nothing is old: it might be forwarding, for git too.
+                from_here: match *binding {
+                    Binding::Direct => true,
+                    Binding::Unknown => is_git && !is_ssh(program.as_deref()),
+                    Binding::Forwarded => false,
+                },
                 program: program.clone(),
-                is_git: is_for_git(data),
+                is_git,
             };
             if !app.allow_it(p).await {
                 return None;
@@ -123,6 +171,10 @@ async fn reply_with(
             let mut r = vec![SIGNING_KEY];
             put(&mut r, &sign(&private, data, how)?);
             Some(r)
+        }
+        EXTENSION => {
+            *binding = binding.after(rest)?;
+            Some(vec![SUCCESS])
         }
         _ => None,
     }
@@ -165,6 +217,14 @@ fn sign(private: &str, data: &[u8], how: u32) -> Option<Vec<u8>> {
         None => private.try_sign(data).ok()?,
     };
     signature.try_into().ok()
+}
+
+/// Whether it is the program that connects to other computers, or it is not known.
+fn is_ssh(program: Option<&str>) -> bool {
+    program.is_none_or(|p| {
+        let p = p.to_lowercase();
+        p.strip_suffix(".exe").unwrap_or(&p) == "ssh"
+    })
 }
 
 /// What is signed for git starts like this (PROTOCOL.sshsig).
@@ -210,4 +270,32 @@ fn signs_only_what_it_understands() {
     assert!(!is_for_git(b""));
     let mut bad: &[u8] = &[0xff, 0xff, 0xff, 0xff, 1];
     assert_eq!(remove(&mut bad), None);
+}
+
+#[cfg(test)]
+#[test]
+fn what_is_forwarded_stays_forwarded() {
+    assert!(is_ssh(Some("ssh.exe")) && is_ssh(Some("ssh")) && is_ssh(None));
+    assert!(!is_ssh(Some("ssh-keygen.exe")));
+    let message = |name: &[u8], end: &[u8]| {
+        let mut m = Vec::new();
+        for chunk in [name, b"key", b"session", b"signature"] {
+            put(&mut m, chunk);
+        }
+        m.extend(end);
+        m
+    };
+    let (direct, forwarded) = (message(SESSION_BIND, &[0]), message(SESSION_BIND, &[1]));
+    assert_eq!(Binding::Unknown.after(&direct), Some(Binding::Direct));
+    assert_eq!(Binding::Direct.after(&forwarded), Some(Binding::Forwarded));
+    // The other computer could add its own, to look as if it were here.
+    assert_eq!(Binding::Forwarded.after(&direct), Some(Binding::Forwarded));
+    for bad in [
+        message(b"other@openssh.com", &[0]),
+        message(SESSION_BIND, &[]),
+        message(SESSION_BIND, &[0, 0]),
+        vec![0, 0, 0, 9],
+    ] {
+        assert_eq!(Binding::Unknown.after(&bad), None);
+    }
 }

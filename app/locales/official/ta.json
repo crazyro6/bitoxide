@@ -322,6 +322,8 @@
 "show": "காட்டு",
 "specialCharactersDescription": "சிறப்பு எழுத்துக்களைச் சேர்க்கவும்",
 "specificPeople": "குறிப்பிட்ட நபர்கள்",
+"sshAgentPromptBehaviorAlways": "எப்போதும்",
+"sshAgentPromptBehaviorNever": "ஒருபோதும் இல்லை",
 "sshFingerprint": "கைரேகை",
 "sshKeyWrongPassword": "நீங்கள் உள்ளிடப்பட்ட கடவுச்சொல் தவறானது.",
 "sshPrivateKey": "தனிப்பட்ட விசை",

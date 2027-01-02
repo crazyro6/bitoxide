@@ -322,6 +322,8 @@
 "show": "Pokaż",
 "specialCharactersDescription": "Znaki specjalne",
 "specificPeople": "Konkretni użytkownicy",
+"sshAgentPromptBehaviorAlways": "Zawsze",
+"sshAgentPromptBehaviorNever": "Nigdy",
 "sshFingerprint": "Odcisk klucza",
 "sshKeyWrongPassword": "Hasło jest nieprawidłowe.",
 "sshPrivateKey": "Klucz prywatny",

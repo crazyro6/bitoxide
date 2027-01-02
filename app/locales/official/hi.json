@@ -322,6 +322,8 @@
 "show": "दिखाएँ",
 "specialCharactersDescription": "विशेष वर्ण शामिल करें",
 "specificPeople": "विशिष्ट लोग",
+"sshAgentPromptBehaviorAlways": "हमेशा",
+"sshAgentPromptBehaviorNever": "कभी नहीं",
 "sshFingerprint": "फ़िंगरप्रिंट",
 "sshKeyWrongPassword": "आपके द्वारा दर्ज किया गया पासवर्ड गलत है।",
 "sshPrivateKey": "निजी कुंजी",

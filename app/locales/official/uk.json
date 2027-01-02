@@ -329,6 +329,8 @@
 "show": "Показати",
 "specialCharactersDescription": "Спеціальні символи",
 "specificPeople": "Певні користувачі",
+"sshAgentPromptBehaviorAlways": "Завжди",
+"sshAgentPromptBehaviorNever": "Ніколи",
 "sshFingerprint": "Цифровий відбиток",
 "sshKeyWrongPassword": "Ви ввели неправильний пароль.",
 "sshPrivateKey": "Закритий ключ",

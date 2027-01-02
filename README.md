@@ -67,7 +67,7 @@ What changes from one system to another:
 
 **On your computer**
 - Unlocks the official browser extension with your system, for Chrome, Edge, Firefox, Brave and other browsers.
-- SSH agent that asks before every use.
+- SSH agent that asks before every use, or only once until the vault locks.
 - Autotype into other programs with a shortcut (Windows).
 - Tray icon, start with your session, and lock when the computer locks or sleeps.
 - Optional screen capture blocking.

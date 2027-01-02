@@ -313,6 +313,8 @@
 "show": "Afișează",
 "specialCharactersDescription": "Include caractere speciale",
 "specificPeople": "Persoane specifice",
+"sshAgentPromptBehaviorAlways": "Întotdeauna",
+"sshAgentPromptBehaviorNever": "Niciodată",
 "sshFingerprint": "Amprentă",
 "sshKeyWrongPassword": "Parola introdusă este incorectă.",
 "sshPrivateKey": "Cheie privată",

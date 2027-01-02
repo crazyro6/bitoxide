@@ -321,6 +321,8 @@
 "show": "दाखवा",
 "specialCharactersDescription": "विशेष वर्ण समाविष्ट करा",
 "specificPeople": "विशिष्ट लोक",
+"sshAgentPromptBehaviorAlways": "नेहमी",
+"sshAgentPromptBehaviorNever": "कधीही नाही",
 "sshFingerprint": "फिंगरप्रिंट",
 "sshKeyWrongPassword": "तुम्ही प्रविष्ट केलेला संकेतशब्द अयोग्य आहे.",
 "sshPrivateKey": "खाजगी की",

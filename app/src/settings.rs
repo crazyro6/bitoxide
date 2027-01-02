@@ -31,6 +31,8 @@ pub struct Settings {
     pub screenshots: bool,
     /// Let other programs use the SSH keys, asking for permission.
     pub ssh: bool,
+    /// When it asks: 0 always, 1 once until the vault is locked, 2 never.
+    pub ssh_asks: i32,
     /// 0 off, and then the position of the hotkey that types the user name and password.
     pub auto_type_hotkey: i32,
     /// Check on start whether there is a new version.
@@ -146,6 +148,7 @@ impl Default for Settings {
             run_in_background: true,
             screenshots: true,
             ssh: false,
+            ssh_asks: 0,
             auto_type_hotkey: 0,
             updates: true,
             zoom: 100,

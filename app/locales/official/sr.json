@@ -323,6 +323,8 @@
 "show": "Prikaži",
 "specialCharactersDescription": "Укључити специјална слова",
 "specificPeople": "Određene osobe",
+"sshAgentPromptBehaviorAlways": "Увек",
+"sshAgentPromptBehaviorNever": "Никада",
 "sshFingerprint": "Отисак",
 "sshKeyWrongPassword": "Лозинка коју сте унели није тачна.",
 "sshPrivateKey": "Приватни кључ",

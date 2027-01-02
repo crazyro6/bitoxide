@@ -320,6 +320,8 @@
 "show": "แสดง",
 "specialCharactersDescription": "รวมอักขระพิเศษ",
 "specificPeople": "บุคคลที่เจาะจง",
+"sshAgentPromptBehaviorAlways": "ใช้เสมอ",
+"sshAgentPromptBehaviorNever": "ไม่เลย",
 "sshFingerprint": "ลายนิ้วมือ",
 "sshKeyWrongPassword": "รหัสผ่านที่คุณป้อนไม่ถูกต้อง",
 "sshPrivateKey": "คีย์ส่วนตัว",

@@ -322,6 +322,8 @@
 "show": "Паказаць",
 "specialCharactersDescription": "Уключыць спецыяльныя сімвалы",
 "specificPeople": "Канкрэтныя людзі",
+"sshAgentPromptBehaviorAlways": "Заўсёды",
+"sshAgentPromptBehaviorNever": "Ніколі",
 "sshFingerprint": "Адбітак",
 "sshKeyWrongPassword": "Уведзены няправільны пароль.",
 "sshPrivateKey": "Прыватны ключ",

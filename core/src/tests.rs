@@ -2097,6 +2097,9 @@ fn real_ssh_uses_our_keys() {
             let program = p.program.unwrap();
             assert!(program.starts_with("ssh-keygen"), "{program}");
             assert_eq!(p.is_git, purpose == "git");
+            // Without saying what it is for, only git is known to be from here.
+            assert_eq!(p.from_here, p.is_git);
+            assert!(!p.public_key.is_empty());
         }
 
         // If it says no, or the account is locked, there is no signature.

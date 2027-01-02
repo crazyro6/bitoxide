@@ -115,6 +115,10 @@ pub struct App {
     screenshots: Cell<Option<bool>>,
     /// The SSH agent, if it is on.
     pub agent: RefCell<Option<AbortHandle>>,
+    /// Who was told yes until the vault is locked.
+    pub ssh_allowed: RefCell<HashSet<crate::other_apps::Allowed>>,
+    /// Changes when they are forgotten: a yes from before is no longer kept.
+    pub ssh_turn: Cell<u64>,
     /// The hotkey the system has now, as in the settings.
     pub auto_type_hotkey: Cell<i32>,
     /// The new version that was found.
@@ -217,6 +221,8 @@ impl App {
             tray: RefCell::default(),
             screenshots: Cell::default(),
             agent: RefCell::default(),
+            ssh_allowed: RefCell::default(),
+            ssh_turn: Cell::default(),
             auto_type_hotkey: Cell::default(),
             new_version: RefCell::default(),
             dismissed_version: RefCell::default(),
@@ -282,6 +288,7 @@ impl App {
             e.set_setting_run_in_background(a.run_in_background);
             e.set_setting_screenshots(a.screenshots);
             e.set_setting_ssh(a.ssh);
+            e.set_setting_ssh_asks(a.ssh_asks);
             e.set_setting_auto_type(a.auto_type_hotkey);
             e.set_on_windows(cfg!(windows));
             e.set_on_linux(cfg!(target_os = "linux"));

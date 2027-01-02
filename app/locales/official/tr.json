@@ -326,6 +326,8 @@
 "show": "Göster",
 "specialCharactersDescription": "Özel karakterleri dahil et",
 "specificPeople": "Belirli kişiler",
+"sshAgentPromptBehaviorAlways": "Her zaman",
+"sshAgentPromptBehaviorNever": "Hiçbir zaman",
 "sshFingerprint": "Parmak izi",
 "sshKeyWrongPassword": "Girdiğiniz parola yanlış.",
 "sshPrivateKey": "Özel anahtar",

@@ -325,6 +325,8 @@
 "show": "দেখান",
 "specialCharactersDescription": "বিশেষ অক্ষর অন্তর্ভুক্ত করুন",
 "specificPeople": "নির্দিষ্ট ব্যক্তি",
+"sshAgentPromptBehaviorAlways": "সর্বদা",
+"sshAgentPromptBehaviorNever": "কখনই না",
 "sshFingerprint": "ফিঙ্গারপ্রিন্ট",
 "sshKeyWrongPassword": "আপনি যে পাসওয়ার্ড দিয়েছেন তা সঠিক নয়।",
 "sshPrivateKey": "ব্যক্তিগত কী",

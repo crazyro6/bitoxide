@@ -315,6 +315,8 @@
 "show": "Afficher",
 "specialCharactersDescription": "Inclure des caractères spéciaux",
 "specificPeople": "Personnes spécifiques",
+"sshAgentPromptBehaviorAlways": "Toujours",
+"sshAgentPromptBehaviorNever": "Jamais",
 "sshFingerprint": "Empreinte digitale",
 "sshKeyWrongPassword": "Le mot de passe saisi est incorrect.",
 "sshPrivateKey": "Clé privée",

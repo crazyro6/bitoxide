@@ -322,6 +322,8 @@
 "show": "ჩვენება",
 "specialCharactersDescription": "სპეციალური სიმბოლოების ჩართვა",
 "specificPeople": "კონკრეტული პირები",
+"sshAgentPromptBehaviorAlways": "ყოველთვის",
+"sshAgentPromptBehaviorNever": "არასდროს",
 "sshFingerprint": "ანაბეჭდი",
 "sshKeyWrongPassword": "თქვენ მიერ შეყვანილი პაროლი არასწორია.",
 "sshPrivateKey": "პირადი გასაღები",

@@ -323,6 +323,8 @@
 "show": "Rodyti",
 "specialCharactersDescription": "Įtraukti specialiuosius simbolius",
 "specificPeople": "Konkretūs asmenys",
+"sshAgentPromptBehaviorAlways": "Visada",
+"sshAgentPromptBehaviorNever": "Niekada",
 "sshKeyWrongPassword": "Įvestas slaptažodis neteisingas.",
 "sshPrivateKey": "Privatus raktas",
 "sshPublicKey": "Viešasis raktas",

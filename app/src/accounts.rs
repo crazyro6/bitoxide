@@ -302,6 +302,7 @@ impl App {
     }
 
     fn lock_accounts(&self, users: &[UserId]) {
+        self.forget_ssh();
         let active = self.active();
         let mut others = Vec::new();
         for c in &mut *self.accounts.borrow_mut() {
@@ -330,6 +331,7 @@ impl App {
 
     /// Removes the account from the list. Returns its session, if it had one.
     pub fn remove_account(&self, user: UserId) -> Option<Arc<Session>> {
+        self.forget_ssh();
         let mut accounts = self.accounts.borrow_mut();
         let position = accounts.iter().position(|c| c.user == user)?;
         accounts.remove(position).session.take()

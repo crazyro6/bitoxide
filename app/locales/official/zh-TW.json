@@ -326,6 +326,8 @@
 "show": "顯示",
 "specialCharactersDescription": "包含特殊字元",
 "specificPeople": "特定人員",
+"sshAgentPromptBehaviorAlways": "總是",
+"sshAgentPromptBehaviorNever": "永不",
 "sshFingerprint": "指紋",
 "sshKeyWrongPassword": "您輸入的密碼錯誤。",
 "sshPrivateKey": "私密金鑰",

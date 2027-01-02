@@ -322,6 +322,8 @@
 "show": "ပြသရန်",
 "specialCharactersDescription": "အထူးစာလုံးများ ထည့်သွင်းရန်",
 "specificPeople": "သတ်မှတ်ထားသောလူများ",
+"sshAgentPromptBehaviorAlways": "အမြဲတမ်း",
+"sshAgentPromptBehaviorNever": "တစ်ခါမှမဟုတ်",
 "sshFingerprint": "လက်ဗွေ",
 "sshKeyWrongPassword": "သင်ထည့်သွင်းထားသော စကားဝှက်မှားယွင်းနေသည်။",
 "sshPrivateKey": "သီးသန့်သော့",

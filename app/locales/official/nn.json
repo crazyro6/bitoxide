@@ -317,6 +317,8 @@
 "show": "Vis",
 "specialCharactersDescription": "Inkluder spesialteikn",
 "specificPeople": "Spesifikke personar",
+"sshAgentPromptBehaviorAlways": "Alltid",
+"sshAgentPromptBehaviorNever": "Aldri",
 "sshFingerprint": "Fingeravtrykk",
 "sshKeyWrongPassword": "Passordet du skreiv inn er feil.",
 "sshPrivateKey": "Privat nøkkel",

@@ -322,6 +322,8 @@
 "show": "Näytä",
 "specialCharactersDescription": "Sisällytä erikoismerkkejä",
 "specificPeople": "Tietyt henkilöt",
+"sshAgentPromptBehaviorAlways": "Aina",
+"sshAgentPromptBehaviorNever": "Ei koskaan",
 "sshFingerprint": "Sormenjälki",
 "sshKeyWrongPassword": "Syöttämäsi salasana on virheellinen.",
 "sshPrivateKey": "Yksityinen avain",

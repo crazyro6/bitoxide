@@ -320,6 +320,8 @@
 "show": "देखाउनुहोस्",
 "specialCharactersDescription": "विशेष अक्षरहरू समावेश गर्नुहोस्",
 "specificPeople": "विशिष्ट मानिसहरू",
+"sshAgentPromptBehaviorAlways": "सधैं",
+"sshAgentPromptBehaviorNever": "कहिल्यै",
 "sshFingerprint": "फिंगरप्रिन्ट",
 "sshKeyWrongPassword": "तपाईंले प्रविष्ट गर्नुभएको पासवर्ड गलत छ।",
 "sshPrivateKey": "निजी कुञ्जी",

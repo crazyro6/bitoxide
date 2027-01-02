@@ -323,6 +323,8 @@
 "show": "Erakutsi",
 "specialCharactersDescription": "Sartu karaktere bereziak",
 "specificPeople": "Pertsona jakin batzuk",
+"sshAgentPromptBehaviorAlways": "Beti",
+"sshAgentPromptBehaviorNever": "Inoiz ez",
 "sshFingerprint": "Hatz-marka",
 "sshKeyWrongPassword": "Sartutako pasahitza okerra da.",
 "sshPrivateKey": "Gako pribatua",

@@ -297,6 +297,8 @@
 "show": "Ipakita",
 "specialCharactersDescription": "Isama ang mga espesyal na character",
 "specificPeople": "Mga partikular na tao",
+"sshAgentPromptBehaviorAlways": "Palagi",
+"sshAgentPromptBehaviorNever": "Hindi kailanman",
 "sshKeyWrongPassword": "Mali ang password na inilagay mo.",
 "sshPrivateKey": "Pribadong key",
 "sshPublicKey": "Pampublikong key",

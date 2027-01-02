@@ -313,6 +313,8 @@
 "show": "Vis",
 "specialCharactersDescription": "Inkludér specialtegn",
 "specificPeople": "Specifikke personer",
+"sshAgentPromptBehaviorAlways": "Altid",
+"sshAgentPromptBehaviorNever": "Aldrig",
 "sshFingerprint": "Fingeraftryk",
 "sshKeyWrongPassword": "Den angivne adgangskode er forkert.",
 "sshPrivateKey": "Privat nøgle",

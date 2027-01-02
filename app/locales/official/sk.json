@@ -320,6 +320,8 @@
 "show": "Zobraziť",
 "specialCharactersDescription": "Zahrnúť špeciálne znaky",
 "specificPeople": "Konkrétne osoby",
+"sshAgentPromptBehaviorAlways": "Vždy",
+"sshAgentPromptBehaviorNever": "Nikdy",
 "sshFingerprint": "Odtlačok",
 "sshKeyWrongPassword": "Zadané heslo je nesprávne.",
 "sshPrivateKey": "Súkromný kľúč",
